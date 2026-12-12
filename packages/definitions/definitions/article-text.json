@@ -1,0 +1,76 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "article-text",
+  "description": "The readable main text of an article page (Mozilla Readability): title, byline, excerpt, plain text, and cleaned HTML. Requires the optional peer dependencies @mozilla/readability and linkedom.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "content",
+    "tags": ["article", "readability", "text", "reader-mode"],
+    "requires": ["@mozilla/readability", "linkedom"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "The article page."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://news.example/2024/05/solar-record"
+  },
+  "source": {
+    "type": "html",
+    "url": "{+url}"
+  },
+  "extract": {
+    "from": "article",
+    "missing": "error",
+    "fields": {
+      "title": {
+        "path": "/title"
+      },
+      "byline": {
+        "path": "/byline"
+      },
+      "excerpt": {
+        "path": "/excerpt"
+      },
+      "siteName": {
+        "path": "/siteName"
+      },
+      "publishedAt": {
+        "path": "/publishedTime",
+        "transform": "date"
+      },
+      "language": {
+        "path": "/lang"
+      },
+      "text": {
+        "path": "/textContent",
+        "transform": "collapseWhitespace"
+      },
+      "html": {
+        "path": "/content"
+      },
+      "length": {
+        "path": "/length"
+      }
+    }
+  },
+  "example": {
+    "title": "Solar output hits record high",
+    "byline": "Priya Shah, Tom Okafor",
+    "excerpt": "Grid operators reported record solar generation on Sunday.",
+    "siteName": "Example News",
+    "publishedAt": "2024-05-12T06:30:00.000Z",
+    "language": "en-GB",
+    "text": "By Priya Shah and Tom Okafor, 12 May 2024 Grid operators reported record solar generation on Sunday, with panels supplying 48% of national demand at midday, the highest share since records began. The milestone came during a clear, cool spell that analysts say is ideal for photovoltaic output, because panels work more efficiently at lower temperatures. Battery storage installed over the past two years helped shift some of the surplus into the evening peak, when demand rises as people return home. Industry groups said the figures showed the pace of new installations was accelerating, and called for faster grid connections for new projects.",
+    "html": "<DIV class=\"page\" id=\"readability-page-1\"><DIV>\n    <article>\n      \n      <p>By <span>Priya Shah</span> and <span>Tom Okafor</span>, <time datetime=\"2024-05-12T07:30:00+01:00\">12 May 2024</time></p>\n      <p>Grid operators reported record solar generation on Sunday, with panels supplying 48% of national demand at midday, the highest share since records began.</p>\n      <p>The milestone came during a clear, cool spell that analysts say is ideal for photovoltaic output, because panels work more efficiently at lower temperatures.</p>\n      <p>Battery storage installed over the past two years helped shift some of the surplus into the evening peak, when demand rises as people return home.</p>\n      <p>Industry groups said the figures showed the pace of new installations was accelerating, and called for faster grid connections for new projects.</p>\n    </article>\n  </DIV></DIV>",
+    "length": 696
+  }
+}

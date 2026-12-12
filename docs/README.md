@@ -1,0 +1,45 @@
+# ScrapeLoom documentation
+
+## Start here
+
+1. **[`@scrapeloom/core` README](../packages/core/README.md)**: install, quick start, and the API at a glance.
+2. **[Examples](./examples.md)**: 32 tested definitions, from a single JSON API call to RSC pages, crawls, and GraphQL.
+3. **[Inspecting pages](./inspect.md)**: point `inspect()` at a URL and start from a definition that already works.
+
+## Guides
+
+| Guide                                                    | When you need to...                                                                                        |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [Requests, headers, and authentication](./requests.md)   | send headers, user agents, API tokens, cookies, POST bodies, or `fetch` options; tune retries and timeouts |
+| [Inspecting pages](./inspect.md)                         | find out what a page contains and get draft definitions                                                    |
+| [Run reports, coverage, and tracing](./reports.md)       | understand why a field is `null`, monitor scraper health, read diagnostics                                 |
+| [Testing definitions](./testing.md)                      | snapshot-test definitions against their `example`, and record and replay fixtures                          |
+| [Curated definitions](../packages/definitions/README.md) | reuse ready-made definitions (metadata, products, recipes, feeds, Shopify, GitHub, ...)                    |
+
+## Reference
+
+| Document                                 | Contents                                                                                              |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [Definition reference](./definitions.md) | Every property: sources, requests, pagination, extractors, `from`, transforms, embedded kinds, limits |
+| [Standards](./standards.md)              | Each standard ScrapeLoom adopts (RFC 6570, JSON Schema, JSONata, XPath, CSV, feeds, ...) and how      |
+| [Architecture](./architecture.md)        | Packages, module map, pipeline, dependencies, error and security model, tradeoffs                     |
+| [Research](./research.md)                | What we learned from x-ray, scrape-it, Fitter, Scrapit, extruct, and scrape-ts                        |
+
+## Cheat sheet
+
+```text
+run(definition, { inputs?, url?, schema?, fetchOptions?, fetch? })    → data
+runWithReport(definition, { ...same, trace? })                          → { data, diagnostics, requests, fields, trace? }
+inspect(url | { content, url? }, { fetch?, request?, limit? })          → { format, embedded, lists, tables, pagination, suggestions, ... }
+validateDefinition(definition)                                          → DefinitionIssue[]
+matchDefinitionUrl(definition, url)                                     → { inputs, match } | undefined
+@scrapeloom/core/testing:
+  testScraper / assertScraper(definition, { fixtures?, mode?, ignore?, minCoverage? })
+  recordFetch(fetch?) · replayFetch(fixtures) · saveFixtures(path, fixtures) · loadFixtures(path)
+
+sources:     json · graphql · html · embedded-json · rsc · xml · feed · sitemap · csv · text
+extractors:  css · xpath · jsonata · path · const · first · merge · if/then/else · pipe · follow · $ref
+modifiers:   from · let · all · fields · extract · filter · transform · default · missing
+from:        document · response · inputs · jsonLd · jsonScripts · embedded · nextData · rsc · metadata
+             openGraph · openGraphObjects · microdata · microformats · rdfa · article · {embedded} · {rsc} · {source} · {var}
+```

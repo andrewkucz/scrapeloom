@@ -1,0 +1,132 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "event",
+  "description": "Events (concerts, conferences, meetups) from any page with schema.org Event JSON-LD: name, dates, status, attendance mode, venue and address, organizer, performers, and ticket offers. Returns every event on the page.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "content",
+    "tags": ["event", "calendar", "tickets", "json-ld", "schema.org"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "A page listing one or more events."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://venue.example/events"
+  },
+  "source": {
+    "type": "html",
+    "url": "{+url}"
+  },
+  "extract": {
+    "from": "jsonLd",
+    "jsonata": "$[$contains($string(`@type`), 'Event')]",
+    "all": true,
+    "fields": {
+      "name": {
+        "path": "/name"
+      },
+      "description": {
+        "jsonata": "description",
+        "transform": "stripTags"
+      },
+      "startDate": {
+        "path": "/startDate"
+      },
+      "endDate": {
+        "path": "/endDate"
+      },
+      "status": {
+        "path": "/eventStatus",
+        "transform": {
+          "replace": "^https?://schema\\.org/",
+          "with": ""
+        }
+      },
+      "attendanceMode": {
+        "path": "/eventAttendanceMode",
+        "transform": {
+          "replace": "^https?://schema\\.org/|EventAttendanceMode$",
+          "with": ""
+        }
+      },
+      "venue": {
+        "jsonata": "($l := (location)[0]; $l.`@type` = 'VirtualLocation' ? null : $l.name)"
+      },
+      "address": {
+        "jsonata": "($a := (location)[0].address; $type($a) = 'string' ? $a : $join([$a.streetAddress, $a.addressLocality, $a.addressRegion, $a.postalCode, ($a.addressCountry.name ? $a.addressCountry.name : $a.addressCountry)].$string($)[$ != ''], ', '))"
+      },
+      "url": {
+        "path": "/url",
+        "transform": "url"
+      },
+      "image": {
+        "jsonata": "($i := (image)[0]; $type($i) = 'string' ? $i : ($i.url ? $i.url : $i.contentUrl))",
+        "transform": "url"
+      },
+      "organizer": {
+        "jsonata": "($o := (organizer)[0]; $type($o) = 'string' ? $o : $o.name)"
+      },
+      "performers": {
+        "jsonata": "[performer.($type($) = 'string' ? $ : name)]",
+        "default": []
+      },
+      "offers": {
+        "jsonata": "[offers.{ 'price': $parseNumber($exists(price) ? price : lowPrice), 'currency': priceCurrency, 'availability': $replace(availability, /^https?:\\/\\/schema\\.org\\//, ''), 'url': url }]",
+        "default": []
+      }
+    }
+  },
+  "example": [
+    {
+      "name": "The Example Quartet",
+      "description": null,
+      "startDate": "2024-07-19T20:00:00-04:00",
+      "endDate": "2024-07-19T23:00:00-04:00",
+      "status": "EventScheduled",
+      "attendanceMode": "Offline",
+      "venue": "Harbor Hall",
+      "address": "1 Pier Rd, Portland, ME, 04101, US",
+      "url": "https://venue.example/events/example-quartet",
+      "image": "https://venue.example/img/quartet.jpg",
+      "organizer": "Harbor Hall Presents",
+      "performers": ["The Example Quartet"],
+      "offers": [
+        {
+          "price": 35,
+          "currency": "USD",
+          "availability": "InStock",
+          "url": "https://tickets.example/eq"
+        }
+      ]
+    },
+    {
+      "name": "Data Night (online)",
+      "description": null,
+      "startDate": "2024-08-02T18:00:00Z",
+      "endDate": null,
+      "status": "EventMovedOnline",
+      "attendanceMode": "Online",
+      "venue": null,
+      "address": null,
+      "url": null,
+      "image": null,
+      "organizer": "Data Club",
+      "performers": [],
+      "offers": [
+        {
+          "price": 0,
+          "currency": "USD"
+        }
+      ]
+    }
+  ]
+}

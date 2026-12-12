@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://video.example/watch/abc123"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8"
+        },
+        "body": "<!doctype html><html><head><title>Sunrise timelapse</title>\n<link rel=\"alternate\" type=\"application/json+oembed\" href=\"https://video.example/oembed?url=https%3A%2F%2Fvideo.example%2Fwatch%2Fabc123&amp;format=json\" title=\"Sunrise timelapse\">\n</head><body><video src=\"/v/abc123.mp4\"></video></body></html>"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://video.example/oembed?url=https%3A%2F%2Fvideo.example%2Fwatch%2Fabc123&format=json"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\n \"version\": \"1.0\",\n \"type\": \"video\",\n \"title\": \"Sunrise timelapse\",\n \"author_name\": \"Lena Park\",\n \"author_url\": \"https://video.example/@lena\",\n \"provider_name\": \"Example Video\",\n \"provider_url\": \"https://video.example/\",\n \"thumbnail_url\": \"https://video.example/thumbs/abc123.jpg\",\n \"thumbnail_width\": 480,\n \"thumbnail_height\": 270,\n \"width\": 640,\n \"height\": \"360\",\n \"html\": \"<iframe width=\\\"640\\\" height=\\\"360\\\" src=\\\"https://video.example/embed/abc123\\\" allowfullscreen></iframe>\"\n}"
+      }
+    }
+  ]
+}

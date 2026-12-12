@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example/robots.txt"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "User-agent: *\nDisallow: /cart\n\nSitemap: https://shop.example/sitemap_index.xml\n"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example/sitemap_index.xml"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/xml"
+        },
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <sitemap><loc>https://shop.example/sitemap_products_1.xml</loc><lastmod>2024-05-10</lastmod></sitemap>\n  <sitemap><loc>https://shop.example/sitemap_pages_1.xml</loc></sitemap>\n</sitemapindex>\n"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example/sitemap_products_1.xml"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/xml"
+        },
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://shop.example/products/trail-runner</loc><lastmod>2024-05-09T12:00:00Z</lastmod></url>\n  <url><loc>https://shop.example/products/camp-mug</loc><lastmod>2024-04-01</lastmod></url>\n</urlset>\n"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example/sitemap_pages_1.xml"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/xml"
+        },
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://shop.example/pages/about</loc></url>\n</urlset>\n"
+      }
+    }
+  ]
+}

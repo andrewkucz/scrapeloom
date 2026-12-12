@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://cook.example/recipes/lemon-pasta"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8"
+        },
+        "body": "<!doctype html><html><head><title>Lemon Pasta</title>\n<script type=\"application/ld+json\">\n{\"@context\": \"https://schema.org\", \"@graph\": [\n  {\"@type\": \"WebSite\", \"name\": \"Cook Example\"},\n  {\"@type\": \"Recipe\",\n   \"name\": \"Lemon Ricotta Pasta\",\n   \"description\": \"A bright, <em>15-minute</em> weeknight pasta.\",\n   \"author\": {\"@type\": \"Person\", \"name\": \"Sam Rivera\"},\n   \"image\": {\"@type\": \"ImageObject\", \"url\": \"https://cook.example/img/lemon-pasta.jpg\"},\n   \"datePublished\": \"2023-03-14\",\n   \"prepTime\": \"PT5M\", \"cookTime\": \"PT10M\", \"totalTime\": \"PT15M\",\n   \"recipeYield\": [\"4\", \"4 servings\"],\n   \"recipeCategory\": \"Main course\",\n   \"recipeCuisine\": \"Italian\",\n   \"keywords\": \"pasta, lemon, quick\",\n   \"recipeIngredient\": [\"400 g spaghetti\", \" 250 g ricotta \", \"2 lemons, zested and juiced\", \"50 g parmesan\"],\n   \"recipeInstructions\": [\n     {\"@type\": \"HowToStep\", \"text\": \"Cook the spaghetti in salted water.\"},\n     {\"@type\": \"HowToSection\", \"name\": \"Sauce\", \"itemListElement\": [\n       {\"@type\": \"HowToStep\", \"text\": \"Whisk ricotta with lemon zest and juice.\"},\n       {\"@type\": \"HowToStep\", \"text\": \"Toss with pasta and <strong>parmesan</strong>.\"}\n     ]}\n   ],\n   \"nutrition\": {\"@type\": \"NutritionInformation\", \"calories\": \"520 kcal\"},\n   \"aggregateRating\": {\"@type\": \"AggregateRating\", \"ratingValue\": 4.8, \"ratingCount\": 312}\n  }\n]}\n</script></head><body><h1>Lemon Ricotta Pasta</h1></body></html>\n"
+      }
+    }
+  ]
+}

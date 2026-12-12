@@ -1,0 +1,32 @@
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+
+catalogMode: prefer
+
+catalog:
+  "@cfworker/json-schema": ^4.1.6
+  "@mozilla/readability": ^0.6.0
+  "@rsc-parser/react-client": ^1.1.2
+  "@standard-schema/spec": ^1.1.0
+  "@types/node": ^26.6.5
+  acorn: ^8.19.0
+  arktype: ^2.2.10
+  cheerio: ^1.2.0
+  domhandler: ^5.0.3
+  jsonata: ^2.2.2
+  linkedom: ^0.18.15
+  microformats-parser: ^2.0.6
+  parse5: ^7.3.0
+  parse5-htmlparser2-tree-adapter: ^7.1.0
+  ts-json-schema-generator: ^2.10.0
+  typescript: ^7.0.2
+  urlpattern-polyfill: ^10.1.0
+  valibot: ^1.5.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
+  vite-plus: 1.7.0
+  xpath: ^0.0.36
+  zod: ^4.6.7
+overrides:
+  vite@*: "catalog:"

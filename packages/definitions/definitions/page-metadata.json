@@ -1,0 +1,300 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "page-metadata",
+  "description": "Normalized metadata for any web page — title, description, image, site name, type, author, dates, canonical URL, language, keywords, icon and feeds — with fallbacks across Open Graph, Twitter Cards, JSON-LD, Dublin Core, and plain HTML.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "web",
+    "tags": ["metadata", "open-graph", "twitter-cards", "json-ld", "seo"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "The page to describe."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://news.example/2024/05/solar-record"
+  },
+  "source": {
+    "type": "html",
+    "url": "{+url}"
+  },
+  "extract": {
+    "let": {
+      "ld": {
+        "from": "jsonLd",
+        "jsonata": "$[headline or name][0]"
+      }
+    },
+    "fields": {
+      "url": {
+        "first": [
+          {
+            "from": "metadata",
+            "path": "/canonical"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/og:url"
+          },
+          {
+            "from": "response",
+            "path": "/url"
+          }
+        ]
+      },
+      "title": {
+        "first": [
+          {
+            "from": "metadata",
+            "path": "/openGraph/og:title"
+          },
+          {
+            "from": "metadata",
+            "path": "/twitter/title"
+          },
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "headline ? headline : name"
+          },
+          {
+            "from": "metadata",
+            "path": "/title"
+          },
+          {
+            "css": "h1"
+          }
+        ]
+      },
+      "description": {
+        "first": [
+          {
+            "from": "metadata",
+            "path": "/openGraph/og:description"
+          },
+          {
+            "from": "metadata",
+            "path": "/twitter/description"
+          },
+          {
+            "from": "metadata",
+            "path": "/description"
+          },
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "description"
+          },
+          {
+            "from": "metadata",
+            "path": "/dublinCore/dc.description"
+          }
+        ]
+      },
+      "image": {
+        "first": [
+          {
+            "from": "metadata",
+            "path": "/openGraphObjects/image/0/secure_url"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraphObjects/image/0/url"
+          },
+          {
+            "from": "metadata",
+            "jsonata": "[twitter.image, twitter.`image:src`][0]"
+          },
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "($i := (image)[0]; $type($i) = 'string' ? $i : ($i.url ? $i.url : $i.contentUrl))"
+          },
+          {
+            "css": "link[rel=image_src]",
+            "attr": "href"
+          }
+        ],
+        "transform": "url"
+      },
+      "siteName": {
+        "first": [
+          {
+            "from": "metadata",
+            "path": "/openGraph/og:site_name"
+          },
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "publisher.name"
+          },
+          {
+            "from": "metadata",
+            "path": "/meta/application-name"
+          }
+        ]
+      },
+      "type": {
+        "first": [
+          {
+            "from": "metadata",
+            "path": "/openGraph/og:type"
+          },
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "`@type`[0] ? `@type`[0] : `@type`"
+          }
+        ]
+      },
+      "author": {
+        "first": [
+          {
+            "from": "metadata",
+            "path": "/meta/author"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/article:author"
+          },
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "($a := (author)[0]; $type($a) = 'string' ? $a : $a.name)"
+          },
+          {
+            "from": "metadata",
+            "path": "/dublinCore/dc.creator"
+          },
+          {
+            "from": "metadata",
+            "path": "/twitter/creator"
+          }
+        ]
+      },
+      "publishedAt": {
+        "first": [
+          {
+            "from": "metadata",
+            "path": "/openGraph/article:published_time"
+          },
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "datePublished"
+          },
+          {
+            "from": "metadata",
+            "jsonata": "[meta.date, meta.pubdate, meta.`parsely-pub-date`, dublinCore.`dc.date`][0]"
+          },
+          {
+            "css": "time[datetime]",
+            "attr": "datetime"
+          }
+        ],
+        "transform": "date"
+      },
+      "modifiedAt": {
+        "first": [
+          {
+            "from": "metadata",
+            "path": "/openGraph/article:modified_time"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/og:updated_time"
+          },
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "dateModified"
+          }
+        ],
+        "transform": "date"
+      },
+      "language": {
+        "first": [
+          {
+            "from": "metadata",
+            "path": "/lang"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/og:locale"
+          }
+        ]
+      },
+      "keywords": {
+        "first": [
+          {
+            "from": "metadata",
+            "jsonata": "meta.keywords",
+            "transform": [
+              {
+                "split": ","
+              },
+              {
+                "jsonata": "$map($, $trim)"
+              },
+              "compact"
+            ]
+          },
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "keywords"
+          }
+        ],
+        "default": []
+      },
+      "icon": {
+        "from": "metadata",
+        "jsonata": "($icons := icons[$count(rel[$ = 'icon' or $ = 'shortcut']) > 0]; $icons ? $icons[0].href : icons[0].href)",
+        "default": null
+      },
+      "feeds": {
+        "from": "metadata",
+        "jsonata": "[feeds.{ 'url': href, 'type': type, 'title': title }]",
+        "default": []
+      }
+    }
+  },
+  "example": {
+    "url": "https://news.example/2024/05/solar-record",
+    "title": "Solar output hits record high",
+    "description": "Grid operators reported record solar generation on Sunday, covering 48% of demand at midday.",
+    "image": "https://cdn.news.example/img/solar-1200.jpg",
+    "siteName": "Example News",
+    "type": "article",
+    "author": "Priya Shah",
+    "publishedAt": "2024-05-12T06:30:00.000Z",
+    "modifiedAt": "2024-05-12T08:05:00.000Z",
+    "language": "en-GB",
+    "keywords": ["energy", "solar", "climate"],
+    "icon": "https://news.example/favicon-32.png",
+    "feeds": [
+      {
+        "url": "https://news.example/feed.xml",
+        "type": "application/rss+xml",
+        "title": "Example News"
+      }
+    ]
+  }
+}

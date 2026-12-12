@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://blog.example/wp-json/wp/v2/posts?page=1&per_page=2"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8"
+        },
+        "body": "[\n {\n  \"id\": 103,\n  \"date\": \"2024-05-10T08:00:00\",\n  \"date_gmt\": \"2024-05-10T08:00:00\",\n  \"modified_gmt\": \"2024-05-10T08:00:00\",\n  \"slug\": \"hello-world\",\n  \"status\": \"publish\",\n  \"type\": \"post\",\n  \"link\": \"https://blog.example/hello-world/\",\n  \"title\": {\n   \"rendered\": \"Hello &#8220;World&#8221;\"\n  },\n  \"excerpt\": {\n   \"rendered\": \"<p>About hello world [&hellip;]</p>\\n\"\n  },\n  \"author\": 2,\n  \"categories\": [\n   5\n  ],\n  \"tags\": [\n   11,\n   12\n  ]\n },\n {\n  \"id\": 102,\n  \"date\": \"2024-05-01T08:00:00\",\n  \"date_gmt\": \"2024-05-01T08:00:00\",\n  \"modified_gmt\": \"2024-05-01T08:00:00\",\n  \"slug\": \"release-notes-2-1\",\n  \"status\": \"publish\",\n  \"type\": \"post\",\n  \"link\": \"https://blog.example/release-notes-2-1/\",\n  \"title\": {\n   \"rendered\": \"Release notes 2.1\"\n  },\n  \"excerpt\": {\n   \"rendered\": \"<p>About release notes 2 1 [&hellip;]</p>\\n\"\n  },\n  \"author\": 2,\n  \"categories\": [\n   5\n  ],\n  \"tags\": [\n   11,\n   12\n  ]\n }\n]"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://blog.example/wp-json/wp/v2/posts?page=2&per_page=2"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8"
+        },
+        "body": "[\n {\n  \"id\": 101,\n  \"date\": \"2024-04-20T08:00:00\",\n  \"date_gmt\": \"2024-04-20T08:00:00\",\n  \"modified_gmt\": \"2024-04-20T08:00:00\",\n  \"slug\": \"getting-started\",\n  \"status\": \"publish\",\n  \"type\": \"post\",\n  \"link\": \"https://blog.example/getting-started/\",\n  \"title\": {\n   \"rendered\": \"Getting started\"\n  },\n  \"excerpt\": {\n   \"rendered\": \"<p>About getting started [&hellip;]</p>\\n\"\n  },\n  \"author\": 2,\n  \"categories\": [\n   5\n  ],\n  \"tags\": [\n   11,\n   12\n  ]\n }\n]"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://blog.example/wp-json/wp/v2/posts?page=3&per_page=2"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8"
+        },
+        "body": "{\n \"code\": \"rest_post_invalid_page_number\",\n \"message\": \"The page number requested is larger than the number of pages available.\",\n \"data\": {\n  \"status\": 400\n }\n}"
+      }
+    }
+  ]
+}

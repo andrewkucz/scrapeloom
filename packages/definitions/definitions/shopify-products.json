@@ -1,0 +1,135 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "shopify-products",
+  "description": "Every product of a Shopify storefront via its public /products.json endpoint, 250 per page, following pages until an empty one: id, title, handle, URL, vendor, type, tags, price, availability, first image, and timestamps.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "commerce",
+    "tags": ["shopify", "catalog", "ecommerce", "api", "pagination"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "store": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://[^/]+$",
+        "description": "The storefront origin, e.g. https://shop.example (no trailing slash)."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 250,
+        "default": 250,
+        "description": "Products per page (Shopify's maximum is 250)."
+      }
+    },
+    "required": ["store"]
+  },
+  "exampleInputs": {
+    "store": "https://shop.example",
+    "limit": 2
+  },
+  "source": {
+    "type": "json",
+    "url": "{+store}/products.json{?limit,page}",
+    "pagination": {
+      "type": "increment",
+      "variable": "page",
+      "start": 1,
+      "maxPages": 40
+    }
+  },
+  "extract": {
+    "path": "/products",
+    "all": true,
+    "fields": {
+      "id": {
+        "path": "/id"
+      },
+      "title": {
+        "path": "/title"
+      },
+      "handle": {
+        "path": "/handle"
+      },
+      "url": {
+        "jsonata": "$inputs.store & '/products/' & handle"
+      },
+      "vendor": {
+        "path": "/vendor"
+      },
+      "type": {
+        "path": "/product_type"
+      },
+      "tags": {
+        "jsonata": "$type(tags) = 'string' ? $map($split(tags, ','), $trim)[$ != ''] : tags",
+        "default": []
+      },
+      "price": {
+        "jsonata": "$min(variants.$number(price))"
+      },
+      "available": {
+        "jsonata": "$count(variants[available = true]) > 0"
+      },
+      "image": {
+        "path": "/images/0/src"
+      },
+      "createdAt": {
+        "path": "/created_at",
+        "transform": "date"
+      },
+      "updatedAt": {
+        "path": "/updated_at",
+        "transform": "date"
+      }
+    }
+  },
+  "limits": {
+    "maxRequests": 40
+  },
+  "example": [
+    {
+      "id": 1,
+      "title": "Trail Runner 3",
+      "handle": "trail-runner",
+      "url": "https://shop.example/products/trail-runner",
+      "vendor": "Example Outfitters",
+      "type": "Shoes",
+      "tags": ["running", "trail"],
+      "price": 129,
+      "available": true,
+      "image": "https://shop.example/cdn/tr3.jpg",
+      "createdAt": "2024-01-10T14:00:00.000Z",
+      "updatedAt": "2024-05-01T16:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "title": "Enamel Camp Mug",
+      "handle": "camp-mug",
+      "url": "https://shop.example/products/camp-mug",
+      "vendor": "Hearth & Trail",
+      "type": "Camping",
+      "tags": [],
+      "price": 18.5,
+      "available": false,
+      "image": null,
+      "createdAt": "2023-11-02T12:00:00.000Z",
+      "updatedAt": "2024-02-20T13:00:00.000Z"
+    },
+    {
+      "id": 3,
+      "title": "Wool Socks",
+      "handle": "wool-socks",
+      "url": "https://shop.example/products/wool-socks",
+      "vendor": "Example Outfitters",
+      "type": "Socks",
+      "tags": ["wool"],
+      "price": 14,
+      "available": true,
+      "image": "https://shop.example/cdn/socks.jpg",
+      "createdAt": "2024-02-01T13:00:00.000Z",
+      "updatedAt": "2024-02-01T13:00:00.000Z"
+    }
+  ]
+}

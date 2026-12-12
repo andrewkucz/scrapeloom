@@ -1,0 +1,89 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "breadcrumbs",
+  "description": "The breadcrumb trail of a page as an ordered list of { position, name, url }, from schema.org BreadcrumbList JSON-LD, then microdata, then common breadcrumb markup (nav[aria-label=breadcrumb], .breadcrumb).",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "web",
+    "tags": ["breadcrumbs", "navigation", "json-ld", "microdata"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "Any page with breadcrumbs."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://shop.example/products/trail-runner"
+  },
+  "source": {
+    "type": "html",
+    "url": "{+url}"
+  },
+  "extract": {
+    "first": [
+      {
+        "from": "jsonLd",
+        "jsonata": "[$[`@type` = 'BreadcrumbList'][0].itemListElement^($parseNumber(position)).{ 'position': $parseNumber(position), 'name': name ? name : item.name, 'url': $exists(item) ? $resolveUrl($type(item) = 'string' ? item : (item.`@id` ? item.`@id` : item.url)) : null }]"
+      },
+      {
+        "from": "microdata",
+        "jsonata": "[$[$contains($join(type, ' '), 'BreadcrumbList')][0].properties.itemListElement.properties^($parseNumber(position[0])).{ 'position': $parseNumber(position[0]), 'name': name[0] ? name[0] : item[0].properties.name[0], 'url': $exists(item) ? ($type(item[0]) = 'string' ? item[0] : item[0].id) : null }]"
+      },
+      {
+        "css": [
+          "nav[aria-label*=readcrumb i] li",
+          ".breadcrumb li",
+          ".breadcrumbs li",
+          "ol.breadcrumb > *"
+        ],
+        "all": true,
+        "extract": {
+          "pipe": [
+            {
+              "fields": {
+                "name": {
+                  "css": ":scope"
+                },
+                "url": {
+                  "css": "a",
+                  "attr": "href"
+                }
+              }
+            },
+            {
+              "jsonata": "$"
+            }
+          ]
+        },
+        "transform": {
+          "jsonata": "$map($, function($v, $i) { { 'position': $i + 1, 'name': $v.name, 'url': $v.url } })"
+        }
+      }
+    ],
+    "default": []
+  },
+  "example": [
+    {
+      "position": 1,
+      "name": "Home",
+      "url": "https://shop.example/"
+    },
+    {
+      "position": 2,
+      "name": "Running",
+      "url": "https://shop.example/running"
+    },
+    {
+      "position": 3,
+      "name": "Trail Runner 3",
+      "url": "https://shop.example/products/trail-runner"
+    }
+  ]
+}

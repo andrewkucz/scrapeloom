@@ -1,0 +1,447 @@
+# Standards
+
+ScrapeLoom prefers established open standards to inventing new syntax. This document records **every standard considered during development**, whether it was adopted, how it is implemented, and where the implementation deviates from it or is limited. Compliance is claimed only where the implementation and tests support it.
+
+**Summary**
+
+| Concern                          | Standard                                                                            | Status                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| URL interpolation                | RFC 6570 URI Template, Level 4                                                      | Adopted, full conformance with the official suite        |
+| Input definitions and validation | JSON Schema draft 2020-12                                                           | Adopted                                                  |
+| Definition format schema         | JSON Schema draft-07                                                                | Adopted (generated)                                      |
+| Output validation                | Standard Schema v1                                                                  | Adopted                                                  |
+| JSON transformation              | JSONata                                                                             | Adopted                                                  |
+| HTML/XML selection               | CSS Selectors (Level 3 + parts of Level 4)                                          | Adopted                                                  |
+| HTML/XML selection               | XPath 1.0                                                                           | Adopted (via the `xpath` package)                        |
+| HTTP configuration               | WHATWG Fetch (`RequestInit`, `AbortSignal`)                                         | Adopted                                                  |
+| Definition serialization         | JSON (RFC 8259)                                                                     | Adopted                                                  |
+| Pointers into JSON               | RFC 6901 JSON Pointer                                                               | Adopted                                                  |
+| Fragment references              | JSON Reference-style `$ref`                                                         | Adopted (local only)                                     |
+| HTML parsing                     | WHATWG HTML parsing algorithm                                                       | Adopted (via parse5)                                     |
+| URL resolution                   | WHATWG URL                                                                          | Adopted                                                  |
+| Character encodings              | WHATWG Encoding                                                                     | Adopted (simplified sniffing)                            |
+| Structured data                  | JSON-LD 1.1, Schema.org, WHATWG Microdata, Open Graph, Twitter Cards, Dublin Core   | Adopted (extraction, not semantic processing)            |
+| Structured data                  | RDFa Lite 1.1                                                                       | Adopted (Lite subset)                                    |
+| Structured data                  | microformats2 parsing                                                               | Adopted (via `microformats-parser`)                      |
+| Feeds and XML                    | XML 1.0, RSS 0.9x/1.0/2.0, Atom (RFC 4287), JSON Feed 1.1                           | Adopted (normalized `feed` source)                       |
+| Sitemaps                         | Sitemaps 0.9 protocol (+ Google image/video/news extensions), robots.txt `Sitemap:` | Adopted (`sitemap` source)                               |
+| Tabular data                     | RFC 4180 CSV (and TSV)                                                              | Adopted (`csv` source)                                   |
+| GraphQL                          | GraphQL over HTTP (draft), Apollo APQ                                               | Adopted (`graphql` source)                               |
+| Compression                      | gzip (RFC 1952) via Compression Streams                                             | Adopted (raw `.gz` bodies)                               |
+| Line-delimited JSON              | NDJSON / JSON Lines, RFC 7464                                                       | Adopted                                                  |
+| HTTP semantics                   | RFC 9110 (status codes, `Retry-After`)                                              | Adopted                                                  |
+| Dates                            | ISO 8601 / RFC 3339 output; XPath F&O picture strings                               | Adopted                                                  |
+| JavaScript literals              | ECMAScript grammar (ESTree AST)                                                     | Adopted for safe literal parsing                         |
+| React Flight / RSC               | React's Flight wire format (unspecified)                                            | Adopted, de facto format                                 |
+| JSONPath                         | RFC 9535                                                                            | Considered, not adopted                                  |
+| JMESPath                         | JMESPath spec                                                                       | Considered, not adopted                                  |
+| XPath 2.0+ / 3.1                 | XPath 3.1                                                                           | Considered, not adopted                                  |
+| RDFa (full)                      | RDFa 1.1 Core                                                                       | Considered, not adopted (Lite subset adopted)            |
+| JSON-LD processing               | JSON-LD 1.1 Processing Algorithms                                                   | Considered, not adopted                                  |
+| Relaxed JSON                     | JSON5                                                                               | Considered, not adopted                                  |
+| Crawling etiquette               | RFC 9309 (robots.txt) allow/disallow rules                                          | Considered, not adopted (only `Sitemap:` lines are read) |
+| HTTP caching                     | RFC 9111                                                                            | Considered, not adopted                                  |
+| URL matching                     | WHATWG URLPattern                                                                   | Adopted (`urlPattern`; native or `urlpattern-polyfill`)  |
+
+---
+
+## RFC 6570 URI Template
+
+- **Specification:** https://www.rfc-editor.org/rfc/rfc6570
+- **Version:** RFC 6570 (March 2012), **Level 4**.
+- **Purpose:** every source `url` (and `follow.url` when it is a string) is a URI template. Variables come from inputs, `variables`, `let` bindings (inside `follow`), and the pagination variable.
+- **Implementation:** ScrapeLoom's own module, `src/templates/uri-template.ts` (exported as `parseUriTemplate` / `expandUriTemplate`).
+- **Rationale:** the research evaluated seven JavaScript implementations against the official test suite, and none passed all of it. The most popular, `url-template`, fails 42 of 270 cases: it never rejects malformed templates, and it mishandles pct-encoded triplets with `+`/`#` and multibyte prefixes. ScrapeLoom needs strict parsing so that it can report template errors (with positions) when a definition is validated, and it needs the list of variable names to check pagination variables. A separate parse step and about 300 lines of code made a dependency unnecessary.
+- **Supported:**
+  - all operators (`+ # . / ; ? &`);
+  - prefix modifiers `{var:3}` (1–9999, counted in Unicode code points);
+  - explode `{var*}`;
+  - lists and associative arrays (objects);
+  - pct-encoded variable names;
+  - UTF-8 percent-encoding;
+  - U+R encoding for `+` and `#`, which passes existing pct-triplets through;
+  - literal encoding.
+- **Conformance:** passes **all 270 cases** of https://github.com/uri-templates/uritemplate-test (`spec-examples`, `spec-examples-by-section`, `extended-tests`, `negative-tests`). The suite is vendored in `tests/fixtures/uritemplate-test` and run in CI.
+- **Deviations and choices:**
+  - `null` and `undefined` values, and empty lists and objects, are undefined (RFC §2.3).
+  - A prefix modifier on a list or object is an **error**, as RFC §2.4.1 recommends.
+  - `'` is accepted as a literal, following the official test suite (the RFC's ABNF omits it, but it is a reserved sub-delim).
+  - Non-string scalars are stringified: booleans become `true`/`false`, a `Date` becomes ISO 8601, and nested objects become JSON.
+- **Example:** `https://api.example.com/products/{id}{?page,tags*}` with `{ id: "a b", page: 2, tags: ["x","y"] }` expands to `https://api.example.com/products/a%20b?page=2&tags=x&tags=y`.
+- **Alternatives considered:** url-template 3.1.1, uri-template 2.0.0, uri-templates 0.2.0, URI.js `URITemplate` 1.19.11, @hyperjump/uri-template 0.3.0 (it treats `null` as defined), rfc6570-uri-template 1.1.0 (the closest; it rejects templates without expressions), and uri-template-lite. URI.js was also evaluated as a general URI utility; WHATWG `URL` covers ScrapeLoom's needs.
+
+## JSON Schema (inputs)
+
+- **Specification:** https://json-schema.org/draft/2020-12
+- **Version:** **draft 2020-12**, the only dialect used for `definition.inputs`.
+- **Purpose:** declares and validates runtime inputs before any request is made.
+- **Implementation:** [@cfworker/json-schema](https://github.com/cfworker/cfworker/tree/main/packages/json-schema) 4.1.6, used internally and never exposed.
+- **Rationale:**
+  - It is an interpreter, with no `eval` or `new Function`, so it works under strict CSP and in edge runtimes such as Cloudflare Workers.
+  - It has zero dependencies, is about 6 KB gzipped, ships native ESM, supports draft 2020-12, and reports errors as JSON Pointer locations.
+  - Ajv is faster through code generation, but that same code generation excludes those runtimes.
+- **Supported:**
+  - All draft 2020-12 vocabularies supported by the validator, including `$ref`/`$defs`, combinators, `if`/`then`/`else`, `unevaluatedProperties`, and `dependentSchemas`.
+  - `format` is **asserted** for `date`, `time`, `date-time`, `duration`, `email`, `hostname`, `ipv4`, `ipv6`, `uri`, `uri-reference`, `uri-template`, `url`, `uuid`, `regex`, `json-pointer`, and `relative-json-pointer`.
+  - Validators are cached per schema object.
+- **Deviations and choices:**
+  - **Defaults are applied** (JSON Schema defines `default` only as an annotation). Missing properties receive their `default` before validation, recursively through `properties` and `items`, but not through `$ref` or combinators.
+  - No type coercion.
+  - Validation issues are reported as `{ instancePath, schemaPath, keyword, message }`, preferring leaf errors over aggregate ones (`properties`, `items`, ...).
+  - The validator intentionally skips a small set of official test-suite cases; see its `test/unsupported.ts`.
+  - Remote `$ref`s are not fetched.
+- **Example:** `{ "type": "object", "properties": { "page": { "type": "integer", "minimum": 1, "default": 1 } } }`
+- **Alternatives considered:**
+  - Ajv 8 (`ajv/dist/2020` + ajv-formats): code generation, CommonJS.
+  - @hyperjump/json-schema: most spec-faithful, but its API is async and URI-registry based, and it fetches remote schemas.
+  - json-schema-library: heavier; aimed at editors.
+
+## JSON Schema (definition format)
+
+- **Specification:** https://json-schema.org/draft-07/schema
+- **Version:** **draft-07**, the dialect with the broadest editor support (VS Code and JetBrains).
+- **Purpose:** the published schema `@scrapeloom/core/schema.json` (`schema/scraper-definition.schema.json`). It gives editors autocomplete and validation for `.json` definitions that use `"$schema"`.
+- **Implementation:** generated from the TypeScript types with `ts-json-schema-generator` (`vp run generate:schema`). A test fails if the published file is stale.
+- **Rationale:** generating the schema from the types prevents the drift the research found in Scrapit, whose schema and code disagree.
+- **Deviations and limitations:**
+  - The JSON Schema checks **structure** only. `validateDefinition()` additionally checks semantics: CSS selector syntax, JSONata syntax, regular expressions, URI template syntax, JSON Pointers, `$ref` targets, named-source references, and pagination variables.
+  - The schema is recursive (extractors nest), which some LLM structured-output APIs reject.
+  - `x-*` extension keys are allowed through `patternProperties`.
+
+## Standard Schema
+
+- **Specification:** https://standardschema.dev (https://github.com/standard-schema/standard-schema)
+- **Version:** `StandardSchemaV1` from `@standard-schema/spec` 1.1.0.
+- **Purpose:** optional output validation through `run(definition, { schema })`, with the result type inferred from the schema.
+- **Implementation:** `src/validation/standard-schema.ts`. It calls `schema["~standard"].validate(value)` and awaits a `Promise` result when there is one. The spec package is types-only, so it adds nothing at runtime.
+- **Supported:**
+  - Any compliant validator, including Zod, Valibot, ArkType, and Effect Schema (Zod, Valibot, and ArkType are tested).
+  - Synchronous and asynchronous validators.
+  - Transformations: the validator's output value is returned.
+  - Issues are preserved on `ScraperOutputValidationError.issues`, and the unvalidated value on `.output`.
+  - Types: `StandardSchemaV1.InferOutput<TSchema>`.
+- **Deviations:** none. The schema is supplied at runtime and is never part of the JSON definition, by design.
+- **Alternatives considered:**
+  - JSON Schema output validation inside the definition. Rejected for the core API because the requirement is runtime, validator-agnostic validation with type inference.
+  - `StandardJSONSchemaV1` (new in 1.1), which could later convert a Zod schema into a JSON definition.
+
+## JSONata
+
+- **Specification:** https://docs.jsonata.org (language reference); https://github.com/jsonata-js/jsonata
+- **Version:** jsonata-js **2.2.2** (the JSONata 2.x language).
+- **Purpose:** the expression language for JSON querying and transformation: `jsonata` extractors, `filter`, `match`, `{ "jsonata": ... }` transforms, and dynamic headers and bodies.
+- **Implementation:** the reference implementation. Expressions are compiled once and cached, and evaluated with `{ timeout, stack: 500, sequence: 1_000_000 }` guards.
+- **Rationale:**
+  - JSONata is a mature, documented, declarative language with string, numeric, date (`$toMillis` with XPath picture strings), regex, higher-order, and object-construction functions.
+  - Expressions are plain strings, which keeps definitions serializable.
+  - It cannot reach JavaScript globals or prototypes.
+- **Supported:** the full language. Bindings: `$inputs`, `$url`, `$response`, `$page`, `let` names. Helper functions: `$resolveUrl`, `$parseNumber`, `$parseDate`, `$collapseWhitespace`.
+- **Deviations and limitations:**
+  - Results are normalized to plain JSON data (JSONata sequences become arrays).
+  - The singleton-sequence behaviour, where one match returns a value rather than an array, is standard JSONata. `all: true` normalizes it.
+  - **A regular expression inside JSONata cannot be interrupted by the timeout.** A catastrophic-backtracking pattern can block the event loop. Treat definitions from untrusted sources accordingly (see [architecture](./architecture.md#security-model)).
+- **Example:** `items[price > $inputs.minPrice].{ "name": title, "price": $number(price) }`
+- **Alternatives considered:**
+  - JMESPath (below).
+  - JSONPath (below).
+  - A custom expression language, rejected per the standards-first principle.
+
+## CSS Selectors
+
+- **Specification:** https://www.w3.org/TR/selectors-3/ and https://www.w3.org/TR/selectors-4/
+- **Version:** Selectors Level 3, plus parts of Level 4 (`:is`, `:where`, `:not(list)`, `:has()` including relative forms, `:scope`), as implemented by css-select (through Cheerio 1.2).
+- **Purpose:** selecting elements in HTML and XML documents (`css` extractors, `embedded.selector`).
+- **Implementation:** [Cheerio](https://cheerio.js.org) 1.2 (`cheerio/slim` entry) over css-select.
+- **Supported:**
+  - all combinators;
+  - attribute selectors, including the `i` flag;
+  - structural pseudo-classes (`:nth-*`, `:first-*`, `:last-*`, `:only-*`, `:empty`, `:root`);
+  - `:has`, `:is`, `:where`, `:not`, `:scope`;
+  - form pseudo-classes;
+  - jQuery-style extensions (`:contains`, `:icontains`, `:eq`, `:first`, `:last`, `:gt`, `:lt`, `:even`, `:odd`).
+- **Deviations and limitations:**
+  - Not supported, and rejected at definition validation: `:nth-child(An+B of S)`, `:lang()`, `:dir()`, namespace selectors (`ns|tag`), and pseudo-elements (`::text`, `::attr()`).
+  - Text versus attribute selection is expressed in JSON (`value`, `attr`), not in selector syntax.
+  - XML namespace prefixes must be escaped (`dc\:creator`).
+  - ScrapeLoom matches **descendants** of the context, with `:scope` for the context element.
+  - Ordered fallbacks (`"css": ["a", "b"]`) are a ScrapeLoom feature, distinct from the CSS selector list `a, b`, which returns document order.
+- **Alternatives considered:** XPath (below); Cheerio's own `$.extract()` (not JSON-only, because `value` may be a function).
+
+## WHATWG Fetch
+
+- **Specification:** https://fetch.spec.whatwg.org
+- **Version:** the Fetch Living Standard as implemented by the runtime (Node.js ≥ 22 undici, Deno, Bun, browsers, Workers).
+- **Purpose:** all HTTP is performed with a `fetch`-compatible function. The definition's `request` is a JSON subset of `RequestInit`, and runtime `fetchOptions` is a full `RequestInit`.
+- **Implementation:** `src/http/fetch.ts`. The `fetch` implementation is injectable (`options.fetch`), which serves proxies, test fixtures, caching, and browser adapters.
+- **Supported:**
+  - The definition can set `method`, `headers`, `body` (JSON, form, text), `redirect`, `credentials`, `cache`, `mode`, `referrer`, `referrerPolicy`, `integrity`, `keepalive`, and `priority`.
+  - `AbortSignal` cancellation, combined with per-attempt timeouts through `AbortSignal.any` and `AbortSignal.timeout`.
+  - A deterministic merge policy, documented in [definitions.md](./definitions.md#merge-policy-with-runtime-fetchoptions).
+- **Deviations:** non-2xx responses are errors unless listed in `acceptStatus` (fetch itself resolves them). Only `http:` and `https:` URLs are allowed.
+
+## JSON (RFC 8259)
+
+- **Specification:** https://www.rfc-editor.org/rfc/rfc8259 (also ECMA-404)
+- **Purpose:** definitions are JSON documents, and output is JSON-compatible data.
+- **Implementation:** `validateDefinition()` rejects anything that is not JSON data: functions, symbols, BigInts, non-finite numbers, class instances such as `Date`, and cycles.
+- **Deviations:**
+  - Tolerant parsing of **embedded** page data (not definitions). It escapes raw control characters, strips comment and CDATA wrappers, decodes HTML-escaped quotes, and falls back to relaxed JavaScript literal syntax.
+  - Anti-hijacking prefixes (`)]}'`, `while(1);`) are stripped from JSON API responses.
+
+## RFC 6901 JSON Pointer
+
+- **Specification:** https://www.rfc-editor.org/rfc/rfc6901
+- **Purpose:**
+  - `path` extractors (`/items/0/name`);
+  - `$ref` targets (`#/fragments/price`);
+  - locations in `DefinitionIssue.pointer`, `InputIssue.instancePath`, and `InputIssue.schemaPath`.
+- **Implementation:** `src/extract/json-pointer.ts`, with full support for `~0`/`~1` escapes and the URI-fragment form.
+- **Deviations:** an unresolvable pointer evaluates to missing; it does not throw. `-` (past-the-end) is treated as missing.
+
+## JSON Reference (`$ref`)
+
+- **Specification:** https://datatracker.ietf.org/doc/html/draft-pbryan-zyp-json-ref-03 (also the `$ref` semantics of JSON Schema)
+- **Purpose:** reusable extraction fragments (`{ "$ref": "#/fragments/name" }`).
+- **Deviations:**
+  - Only local references (`#/...`) are supported. Remote references are rejected, by design: definitions never trigger I/O.
+  - Sibling keywords are allowed and act as modifiers applied after the referenced extractor (as in JSON Schema 2019-09+).
+  - Recursive references are allowed and bounded by the data.
+
+## WHATWG HTML parsing
+
+- **Specification:** https://html.spec.whatwg.org/multipage/parsing.html
+- **Purpose:** HTML is parsed exactly as browsers parse it. Implied elements exist (`<tbody>`), and unclosed tags close where browsers close them, so selectors written against browser DevTools work.
+- **Implementation:** parse5 7 with `parse5-htmlparser2-tree-adapter`, wrapped by `cheerio/slim`. This avoids loading Cheerio's network stack (undici).
+- **Deviations:**
+  - `<base href>` is honoured for URL resolution; Cheerio itself ignores it.
+  - Scripts never execute, and there is no rendering or layout (no `innerText` semantics).
+
+## WHATWG URL
+
+- **Specification:** https://url.spec.whatwg.org
+- **Purpose:** resolving relative URLs (attribute values, `next` links, `follow` targets, the `url` transform, `$resolveUrl`) against the document base URL: the final response URL after redirects, adjusted by `<base href>`.
+- **Implementation:** the global `URL` class.
+- **Notes:**
+  - Resolution happens at extraction time. The DOM is never rewritten, so attribute selectors like `a[href^="/p/"]` keep working (the x-ray research found DOM rewriting broke them).
+  - `srcset` candidates are resolved individually.
+
+## WHATWG Encoding
+
+- **Specification:** https://encoding.spec.whatwg.org
+- **Purpose:** decoding response bodies.
+- **Implementation:** `TextDecoder` with labels taken from a BOM, the `Content-Type` charset, or (for HTML/XML) a `<meta charset>` / `http-equiv` / XML declaration in the first 1024 bytes. The default is UTF-8.
+- **Deviations:** the prescan is a simplified version of the HTML encoding-sniffing algorithm. There is no statistical detection, and unknown labels fall back to UTF-8.
+
+## JSON-LD 1.1
+
+- **Specification:** https://www.w3.org/TR/json-ld11/
+- **Purpose:** discovering structured data in `<script type="application/ld+json">`.
+- **Implementation:** `src/embedded/discover.ts`.
+  - The `type` match is case-insensitive and ignores parameters.
+  - Each block is parsed tolerantly and isolated: one malformed block does not discard the others, unlike extruct.
+  - Top-level arrays and `@graph` are flattened into individual nodes, which inherit the enclosing `@context`.
+- **Deviations and limitations:**
+  - **No JSON-LD processing.** There is no expansion, compaction, framing, or remote context loading (that would add latency and SSRF risk), so terms are matched as written, e.g. `` `@type` = 'Product' ``.
+- **Alternatives considered:** `jsonld` (digitalbazaar), rejected because its default document loader fetches remote contexts.
+
+## Schema.org
+
+- **Specification:** https://schema.org
+- **Purpose:** the vocabulary most JSON-LD and microdata use. ScrapeLoom does not interpret it: you match types and properties with JSONata. The examples show common Schema.org patterns (`Product`, `Offer`, `JobPosting`).
+
+## WHATWG Microdata
+
+- **Specification:** https://html.spec.whatwg.org/multipage/microdata.html
+- **Purpose:** the `microdata` representation (and `metadata.microdata`).
+- **Implementation:** `src/metadata/microdata.ts`, which follows the spec's "microdata to JSON" output format: `{ type: [], id?, properties: { name: [values] } }`, with values always in arrays.
+  - It implements property crawling with `itemref` and tree-order sorting.
+  - Top-level items are `itemscope` elements without `itemprop`.
+  - The value rules: `meta@content`, media `src`, `a`/`area`/`link` `href`, `object@data`, `data`/`meter` `value`, `time@datetime` (or the text), and otherwise the text content.
+  - URL values and `itemid` are resolved.
+  - Cycles are protected.
+- **Deviations:** text content is whitespace-collapsed. Several extruct bugs are fixed: `<time>` without `datetime` uses its text, `itemref` order no longer matters, and `itemid` is resolved.
+
+## Open Graph protocol, Twitter Cards, Dublin Core
+
+- **Specifications:** https://ogp.me; https://developer.x.com/en/docs/twitter-for-websites/cards/overview/markup; https://www.dublincore.org/specifications/dublin-core/dc-html/
+- **Purpose:** `openGraph`, `metadata.twitter`, and `metadata.dublinCore`.
+- **Implementation:** `src/metadata/metadata.ts`.
+  - `meta` elements are read from `property`, `name`, `itemprop`, and `http-equiv`, so the common `name="og:*"` mistake is accepted.
+  - Open Graph prefixes: `og`, `article`, `product`, `music`, `video`, `book`, `profile`, `fb`, `business`, `place`, `restaurant`.
+  - Repeated properties become arrays, and URL-valued properties (`og:image`, `og:url`, `*:secure_url`, `twitter:image`, ...) are resolved.
+  - Dublin Core is limited to `DC.*` / `DCTERMS.*` names, which avoids extruct's `description` false positive.
+- **Structured properties:** `from: "openGraphObjects"` (`src/metadata/open-graph.ts`) implements https://ogp.me/#structured and https://ogp.me/#array. `og:image`, `og:video`, and `og:audio` start new objects; following `:width`, `:height`, `:alt`, `:type`, and `:secure_url` describe the latest one. Vertical namespaces are grouped (`article.tag`), and protocol arrays such as `article:tag` and `og:locale:alternate` are always arrays. Numeric properties become numbers.
+- **Deviations:**
+  - The flat `openGraph` map keeps structured properties as separate keys (use `openGraphObjects` for grouping).
+  - `prefix=` declarations are not interpreted (RDFa extraction reads them; see below).
+
+## XML 1.0, RSS, Atom, JSON Feed
+
+- **Specifications:** https://www.w3.org/TR/xml/; https://www.rssboard.org/rss-specification; https://web.resource.org/rss/1.0/spec; https://www.rfc-editor.org/rfc/rfc4287; https://www.jsonfeed.org/version/1.1/
+- **Purpose:** the `xml` source (CSS or XPath over XML), and the `feed` source, which normalizes every feed format into one shape.
+- **Implementation:** htmlparser2's XML mode through Cheerio. It is case-sensitive, handles CDATA, and does not expand DTD entities, which prevents entity-expansion attacks. `src/formats/feed.ts` maps RSS 0.9x/2.0, RSS 1.0 (RDF), Atom 1.0 (including `type="xhtml"` content, `xml:base`, and `rel` links), and JSON Feed 1.0/1.1 onto `{ format, title, link, feedUrl, items: [...] }`. Common extensions are read: `content:encoded`, Dublin Core, Media RSS, and iTunes images.
+- **Deviations:**
+  - It is not a validating XML processor. CSS matches prefixes literally (`dc\:creator`); XPath resolves namespaces (`namespaces` option) and also matches unprefixed names in any namespace.
+  - Feed normalization keeps one value per field; rare extensions (podcast chapters, `georss`) need an `xml` source.
+- **Alternatives considered:** fast-xml-parser (XML → JSON), and feed libraries such as rss-parser, which couple to their own fetch and lack JSON Feed. Their normalization is easy to own.
+
+## XPath 1.0
+
+- **Specification:** https://www.w3.org/TR/xpath-10/
+- **Purpose:** the `xpath` extractor kind, for users coming from Scrapy, lxml, or browser DevTools "Copy XPath", and for XML with namespaces.
+- **Implementation:** the [`xpath`](https://www.npmjs.com/package/xpath) package (pure JS, no dependencies) evaluated over the **same** parse5/domhandler tree used for CSS, through small read-only DOM views (`src/extract/xpath.ts`). The views are cached per node, so XPath's identity-based node-set operations and document order work. Results map to text, attribute values (URL-resolved), elements (as context), or scalars.
+- **Deviations:** HTML name tests are case-insensitive, and unprefixed name tests match any namespace (`allowAnyNamespaceForNoPrefix`), which makes `//entry` work on Atom without a namespace map. XPath 2.0+ (sequences, regex functions) is not available; use JSONata transforms for those.
+
+## Sitemaps protocol
+
+- **Specifications:** https://www.sitemaps.org/protocol.html; Google image, video, and news sitemap extensions; `xhtml:link` hreflang alternates; RFC 9309 §2.3.5 / robots.txt `Sitemap:` lines.
+- **Purpose:** the `sitemap` source (`src/formats/sitemap.ts`): `<urlset>`, `<sitemapindex>` (followed breadth-first up to `maxSitemaps`), plain-text sitemaps, and robots.txt.
+- **Deviations:** the 50,000-URL / 50 MB limits are not enforced (the request and sitemap caps bound the work). Only robots.txt's `Sitemap:` directives are read; allow/disallow rules are not applied (see RFC 9309 below).
+
+## RFC 4180 CSV
+
+- **Specification:** https://www.rfc-editor.org/rfc/rfc4180; IANA `text/tab-separated-values`
+- **Purpose:** the `csv` source (`src/formats/csv.ts`). It handles quoted fields, `""` escapes, embedded line breaks, CRLF/LF, and a UTF-8 BOM, plus a configurable or detected delimiter (`,` `;` tab `|`).
+- **Deviations:** the header line is assumed by default (RFC 4180 makes it optional; set `"header": false`). Values stay strings, with no type inference.
+
+## GraphQL over HTTP
+
+- **Specification:** https://graphql.github.io/graphql-over-http/draft/ (draft); Apollo automatic persisted queries.
+- **Purpose:** the `graphql` source. It sends `POST` with `application/json` `{ query, operationName, variables, extensions }`, or `GET` with those as query parameters. It accepts `application/graphql-response+json` and `application/json`.
+- **Behaviour:** `data` becomes the root context. `errors` with no `data` fail with `GRAPHQL_ERROR`; partial results give a `GRAPHQL_ERRORS` diagnostic, as the specification recommends. HTTP status handling follows the rest of the library.
+
+## gzip and Compression Streams
+
+- **Specifications:** https://www.rfc-editor.org/rfc/rfc1952; https://compression.spec.whatwg.org
+- **Purpose:** bodies that are gzip files rather than `Content-Encoding: gzip` (for example `sitemap.xml.gz`) are detected by their magic bytes and inflated with the standard `DecompressionStream`, which works in browsers, Node.js, Deno, Bun, and workers.
+
+## RDFa Lite 1.1
+
+- **Specification:** https://www.w3.org/TR/rdfa-lite/
+- **Purpose:** `from: "rdfa"` (`src/metadata/rdfa.ts`).
+- **Implementation:** the five RDFa Lite attributes (`vocab`, `typeof`, `property`, `resource`, `prefix`) plus `about` and `content`, and `href`/`src` object values. It uses the RDFa initial context prefixes (`schema`, `og`, `dc`, `foaf`, ...). Items are reported in microdata's JSON shape. Properties outside any typed item describe the document itself (the first item, `type: []`), so `<meta property="og:title">` is visible here too.
+- **Deviations:** it is not a full RDFa Core processor. There is no triple generation, `rel`/`rev` chaining, `datatype` interpretation, or `inlist`. Use JSON-LD when a page offers both.
+
+## microformats2
+
+- **Specification:** https://microformats.org/wiki/microformats2-parsing
+- **Purpose:** `from: "microformats"`.
+- **Implementation:** [`microformats-parser`](https://www.npmjs.com/package/microformats-parser), which passes the official microformats test suite, implements backcompat for classic microformats (hCard, hEntry, hReview, ...), and uses parse5, the parser ScrapeLoom already depends on. Output is the canonical `{ items, rels, "rel-urls" }` JSON.
+
+## NDJSON / JSON Lines / RFC 7464
+
+- **Specifications:** https://github.com/ndjson/ndjson-spec; https://jsonlines.org; https://www.rfc-editor.org/rfc/rfc7464
+- **Purpose:** `json` sources with `format: "ndjson"`, which is auto-detected from `application/x-ndjson`, `application/jsonl`, and `application/json-seq`. The result is an array of values; blank lines are skipped and RS separators are stripped.
+
+## JSONP
+
+- **Specification:** none (a de facto convention).
+- **Purpose:** `format: "jsonp"`, which unwraps `callback(...)`, including the `/**/` prefix. It is auto-detected for JavaScript responses. The callback is never executed.
+
+## RFC 9110 HTTP Semantics
+
+- **Specification:** https://www.rfc-editor.org/rfc/rfc9110
+- **Purpose:**
+  - status handling: 2xx success, plus `acceptStatus`;
+  - retryable statuses (408, 425, 429, 500, 502, 503, 504);
+  - `Retry-After` in both delta-seconds and HTTP-date forms, capped at `maxDelay`;
+  - content negotiation through default `Accept` headers per source type.
+- **Deviations:** `Retry-After` is honoured only while retries remain.
+
+## ISO 8601 / RFC 3339, XPath F&O picture strings
+
+- **Specifications:** https://www.rfc-editor.org/rfc/rfc3339; https://www.w3.org/TR/xpath-functions-31/#rules-for-datetime-formatting
+- **Purpose:** the `date` transform always **outputs** RFC 3339 / ISO 8601 UTC strings. Input is parsed with `Date.parse` (ISO 8601 and RFC 2822 forms), from epoch numbers, or with an explicit picture string (`[D01]/[M01]/[Y0001]`) through JSONata `$toMillis`, which implements XPath F&O 3.1 picture strings.
+- **Limitations:** there is no time-zone database or locale month names beyond what JSONata pictures support. Timestamps without a zone or offset are interpreted as UTC (a deliberate choice for host-independent results; ECMAScript treats offset-less ISO date-times as local time). `new Date(y, m, ...)` in page scripts is likewise evaluated in UTC.
+
+## ECMAScript grammar (ESTree)
+
+- **Specification:** https://tc39.es/ecma262/; https://github.com/estree/estree
+- **Purpose:** reading framework state from `<script>` tags **without executing it**.
+- **Implementation:** [acorn](https://github.com/acornjs/acorn) 8 parses scripts (or single expressions with `parseExpressionAt`). `src/embedded/js-literal.ts` converts only literal-shaped syntax; see [definitions.md](./definitions.md#embedded-data) for the accepted forms.
+- **Rationale:**
+  - `eval` and `new Function` are unsafe.
+  - JSON5 and jsonrepair mis-handle minified literals; jsonrepair turns `!0` into `"!0"`.
+  - Brace matching is brittle.
+- **Limitations:** values computed at runtime (function calls, non-literal identifiers) are unavailable and dropped.
+
+## React Flight (React Server Components wire format)
+
+- **Specification:** none. The format is defined by React's implementation (`react-server-dom-*`) and changes between React versions.
+- **Purpose:** the `rsc` source and the `rsc` representation.
+- **Implementation:**
+  - Row parsing uses `@rsc-parser/react-client` 1.1.2, a port of React's Flight client (adopted from scrape-ts).
+  - Next.js inline payloads are extracted from `self.__next_f.push([1, "..."])` text rows and `[3, "<base64>"]` binary rows.
+  - `src/rsc/flight.ts` normalizes references, client modules, symbols, text rows, and errors into plain data.
+- **Supported:**
+  - Model, text, module (client reference), hint, and error rows.
+  - References `$<id>`, `$L<id>`, `$@<id>`, `$D` dates, `$S` symbols, `$n` BigInts, and `$undefined` / `$Infinity` / `$NaN`, as handled by the row parser.
+  - Next.js 13–15 inline payloads, split across any number of scripts.
+  - Standalone `text/x-component` responses.
+- **Limitations:**
+  - Streaming (`$R`/`$r` readable streams, async iterables) is represented as decoded chunks only.
+  - Server references and temporary references are opaque.
+  - Future React wire changes may need parser updates.
+- **Alternatives considered:** `react-server-dom-webpack/client`, which needs a webpack runtime and module loading, and executes client references.
+
+## Framework hydration formats (de facto)
+
+- **devalue `unflatten`** (Nuxt 3 `__NUXT_DATA__`): https://github.com/sveltejs/devalue. Implemented in-house for devalue 4–5 payloads, with custom reducer tags unwrapped. The `devalue` package was not added: the version-specific formats make a small, pinned decoder safer.
+- **turbo-stream v2** (React Router 7 / Remix single fetch): https://github.com/jacob-ebey/turbo-stream. Decoder adopted from scrape-ts.
+- **Remix deferred** (`text/remix-deferred`). A compact decoder, reimplemented from the Remix format that scrape-ts vendored.
+- **Astro island props.** Decoder for Astro's `[type, value]` prop serialization.
+- **SvelteKit** start scripts: `const data = [...]` / `kit.start(...)` / `start({ hydrate })`, written with devalue's `uneval` (JavaScript, not JSON). They are read with the acorn literal converter, including `new Date(...)` and literal IIFEs; `data-sveltekit-fetched` scripts are JSON.
+- **Qwik** `qwik/json` (returned raw), **Angular TransferState** (`ng-state` JSON, plus the legacy `&q;` escaping), **Gatsby** `window.pagePath` → `page-data.json` path convention, and **Shopify** `ShopifyAnalytics.meta` assignments and `ProductJson-*` scripts.
+
+---
+
+## WHATWG URLPattern
+
+- **Specification:** https://urlpattern.spec.whatwg.org
+- **Purpose:** `urlPattern` declares which page URLs a definition handles. `run(definition, { url })` turns the matching pattern's named groups into inputs, and `matchDefinitionUrl()` / `findDefinitions()` route a URL to a definition.
+- **Implementation:** the runtime's global `URLPattern` when present (browsers, Deno, Node.js ≥ 23.8), otherwise [`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill), with no global side effects. Patterns are constructor strings (`https://github.com/:owner/:repo{/*}?`). Groups are percent-decoded; unnamed wildcard groups are ignored. In constructor strings, escape `/` inside regex groups (`:name(@[^\/]+\/[^\/]+)`).
+- **Related:** without `urlPattern`, `src/inputs/url.ts` matches the RFC 6570 source template in reverse for simple expressions. RFC 6570 is not reversible in general, so explode and prefix modifiers are rejected.
+
+## Considered, not adopted
+
+### XPath 2.0 / 3.1
+
+- **Specification:** https://www.w3.org/TR/xpath-31/
+- **Reason:** XPath 1.0 is adopted (see above). XPath 3.1 engines (fontoxpath, Saxon-JS) are much larger. Their extra features (sequences, regular expressions, maps) overlap with JSONata, which ScrapeLoom already uses for transformation. XPath 3.1 picture strings _are_ used for date parsing through JSONata.
+
+### JSONPath (RFC 9535)
+
+- **Specification:** https://www.rfc-editor.org/rfc/rfc9535
+- **Reason:** JSONata is strictly more expressive (it adds transformation and construction), and JSON Pointer covers simple paths with zero dependencies. Offering both would split the ecosystem of definitions.
+- **Future:** a `jsonpath` extractor kind can be added without breaking changes.
+
+### JMESPath
+
+- **Specification:** https://jmespath.org/specification.html
+- **Reason:** less expressive than JSONata (no regex or defaults; string concatenation only through community extensions). The original JavaScript package is unmaintained, and the community fork is MPL-2.0.
+
+### RDFa 1.1 Core (beyond Lite)
+
+- **Specification:** https://www.w3.org/TR/rdfa-core/
+- **Reason:** RDFa Lite covers what pages use in practice (schema.org, Open Graph). Full RDFa Core processing (triples, `rel`/`rev` chaining, lists) needs an RDF stack (rdfa-streaming-parser and its dependencies), for little gain over JSON-LD.
+
+### JSON-LD Processing Algorithms (expansion, compaction, framing)
+
+- **Specification:** https://www.w3.org/TR/json-ld11-api/
+- **Reason:** remote `@context` loading adds latency and SSRF risk. Raw node matching covers the scraping use case.
+
+### JSON5
+
+- **Specification:** https://spec.json5.org
+- **Reason:** superseded for ScrapeLoom's purposes by the acorn literal converter, which accepts JSON5's syntax plus `undefined`, `!0`, `JSON.parse(...)`, and literal IIFEs.
+
+### RFC 9309 robots.txt (allow/disallow)
+
+- **Specification:** https://www.rfc-editor.org/rfc/rfc9309
+- **Reason:** policy is a host-level concern; definitions describe extraction. Respecting robots.txt and site terms is the operator's responsibility. (The `sitemap` source reads robots.txt's `Sitemap:` lines, which are discovery, not policy.)
+- **Future:** a likely feature for the CLI or the hosted platform.
+
+### RFC 9111 HTTP Caching
+
+- **Specification:** https://www.rfc-editor.org/rfc/rfc9111
+- **Reason:** caching belongs to the injected `fetch` (or a host). Within a run, identical GET requests are de-duplicated, but nothing persists across runs.

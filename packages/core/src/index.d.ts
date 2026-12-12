@@ -1,0 +1,67 @@
+/**
+ * @scrapeloom/core — the declarative scraping engine of the ScrapeLoom project.
+ *
+ * @packageDocumentation
+ */
+export { defineScraper, run, runWithReport } from "./run.ts";
+export type { UnvalidatedRunOptions, ValidatedRunOptions } from "./run.ts";
+export { validateDefinition } from "./definition/compile.ts";
+export { inputsFromUrl, matchDefinitionUrl } from "./inputs/url.ts";
+export type { UrlMatch, UrlMatchKind } from "./inputs/url.ts";
+export { inspect } from "./inspect/index.ts";
+export type {
+  EmbeddedSummary,
+  InspectContent,
+  InspectFormat,
+  InspectOptions,
+  InspectReport,
+  InspectSuggestion,
+  JsonArrayCandidate,
+  ListCandidate,
+  PaginationCandidate,
+  TableCandidate,
+} from "./inspect/index.ts";
+export {
+  isScraperError,
+  ScraperDefinitionError,
+  ScraperError,
+  ScraperExtractionError,
+  ScraperFetchError,
+  ScraperInputError,
+  ScraperOutputValidationError,
+  ScraperSourceError,
+  ScraperTemplateError,
+} from "./errors/index.ts";
+export type {
+  DefinitionIssue,
+  InputIssue,
+  ScraperErrorCode,
+  ScraperErrorOptions,
+} from "./errors/index.ts";
+export { expandUriTemplate, parseUriTemplate } from "./templates/uri-template.ts";
+export type { UriTemplate } from "./templates/uri-template.ts";
+export { detectBotProtection } from "./http/bot-protection.ts";
+export type { BotProtectionDetection, BotProtectionProvider } from "./http/bot-protection.ts";
+export { discoverEmbeddedData, extractPageMetadata, parseFlight } from "./utilities.ts";
+export type { EmbeddedCandidate } from "./embedded/discover.ts";
+export type { PageLink, PageMetadata } from "./metadata/metadata.ts";
+export type { MicrodataItem } from "./metadata/microdata.ts";
+export type { MicroformatItem, MicroformatsResult } from "./metadata/microformats.ts";
+export type { OpenGraphObjects } from "./metadata/open-graph.ts";
+export type { RdfaItem } from "./metadata/rdfa.ts";
+export type { Feed, FeedEnclosure, FeedItem, FeedPerson } from "./formats/feed.ts";
+export type { SitemapEntry } from "./formats/sitemap.ts";
+export type { FlightElement, FlightPayload } from "./rsc/flight.ts";
+export type * from "./types/definition.ts";
+export type { JsonObject, JsonSchema, JsonSchemaType, JsonValue } from "./types/json.ts";
+export type {
+  Diagnostic,
+  DiagnosticLevel,
+  FetchLike,
+  FieldReport,
+  RequestRecord,
+  RunOptions,
+  RunReport,
+  TraceEntry,
+} from "./types/options.ts";
+export type { StandardSchemaV1 } from "@standard-schema/spec";

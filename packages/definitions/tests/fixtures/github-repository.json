@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/octo-org/hello-world"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\n \"id\": 1296269,\n \"name\": \"hello-world\",\n \"full_name\": \"octo-org/hello-world\",\n \"private\": false,\n \"html_url\": \"https://github.com/octo-org/hello-world\",\n \"description\": \"My first repository\",\n \"homepage\": \"https://hello.example\",\n \"language\": \"TypeScript\",\n \"stargazers_count\": 1420,\n \"forks_count\": 87,\n \"open_issues_count\": 12,\n \"subscribers_count\": 40,\n \"license\": {\n  \"key\": \"mit\",\n  \"spdx_id\": \"MIT\",\n  \"name\": \"MIT License\"\n },\n \"topics\": [\n  \"demo\",\n  \"typescript\"\n ],\n \"default_branch\": \"main\",\n \"archived\": false,\n \"created_at\": \"2021-01-26T19:01:12Z\",\n \"pushed_at\": \"2024-05-11T18:20:00Z\"\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/octo-org/hello-world/releases/latest"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\n \"tag_name\": \"v2.1.0\",\n \"name\": \"2.1.0\",\n \"published_at\": \"2024-05-01T10:00:00Z\",\n \"html_url\": \"https://github.com/octo-org/hello-world/releases/tag/v2.1.0\"\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/octo-org/no-releases"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\n \"name\": \"no-releases\",\n \"full_name\": \"octo-org/no-releases\",\n \"private\": true,\n \"html_url\": \"https://github.com/octo-org/no-releases\",\n \"description\": null,\n \"homepage\": \"\",\n \"language\": null,\n \"stargazers_count\": 0,\n \"forks_count\": 0,\n \"open_issues_count\": 0,\n \"subscribers_count\": 1,\n \"license\": null,\n \"topics\": [],\n \"default_branch\": \"main\",\n \"archived\": false,\n \"created_at\": \"2024-05-01T00:00:00Z\",\n \"pushed_at\": \"2024-05-01T00:00:00Z\"\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/octo-org/no-releases/releases/latest"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\n \"message\": \"Not Found\",\n \"documentation_url\": \"https://docs.github.com/rest/releases/releases#get-the-latest-release\",\n \"status\": \"404\"\n}"
+      }
+    }
+  ]
+}

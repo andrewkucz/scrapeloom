@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://hacker-news.firebaseio.com/v0/topstories.json"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "[\n 40311001,\n 40311002,\n 40311003\n]"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://hacker-news.firebaseio.com/v0/item/40311001.json"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\n \"by\": \"pg_fan\",\n \"descendants\": 142,\n \"id\": 40311001,\n \"score\": 512,\n \"time\": 1715500800,\n \"title\": \"Show HN: A declarative web scraper\",\n \"type\": \"story\",\n \"url\": \"https://example.dev/scraper\"\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://hacker-news.firebaseio.com/v0/item/40311002.json"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\n \"by\": \"curious\",\n \"id\": 40311002,\n \"score\": 88,\n \"time\": 1715504400,\n \"title\": \"Ask HN: How do you test scrapers?\",\n \"type\": \"story\",\n \"descendants\": 0\n}"
+      }
+    }
+  ]
+}

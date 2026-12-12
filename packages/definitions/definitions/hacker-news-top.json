@@ -1,0 +1,101 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "hacker-news-top",
+  "description": "The current top stories on Hacker News via the official public API (hacker-news.firebaseio.com): title, URL, score, author, comment count, and time, fetching each story concurrently.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "api",
+    "tags": ["hacker-news", "news", "api", "follow"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 10,
+        "description": "Number of stories."
+      }
+    }
+  },
+  "exampleInputs": {
+    "limit": 2
+  },
+  "source": {
+    "type": "json",
+    "url": "https://hacker-news.firebaseio.com/v0/topstories.json"
+  },
+  "extract": {
+    "jsonata": "$[[0..($inputs.limit - 1)]]",
+    "all": true,
+    "filter": "$type(id) = 'number'",
+    "extract": {
+      "follow": {
+        "type": "json",
+        "url": "https://hacker-news.firebaseio.com/v0/item/{id}.json",
+        "variables": {
+          "id": {}
+        }
+      },
+      "fields": {
+        "id": {
+          "path": "/id"
+        },
+        "title": {
+          "path": "/title"
+        },
+        "url": {
+          "jsonata": "url ? url : 'https://news.ycombinator.com/item?id=' & id"
+        },
+        "discussionUrl": {
+          "jsonata": "'https://news.ycombinator.com/item?id=' & id"
+        },
+        "score": {
+          "path": "/score"
+        },
+        "author": {
+          "path": "/by"
+        },
+        "comments": {
+          "path": "/descendants",
+          "default": 0
+        },
+        "time": {
+          "path": "/time",
+          "transform": {
+            "date": {
+              "unit": "s"
+            }
+          }
+        }
+      }
+    }
+  },
+  "limits": {
+    "maxRequests": 101,
+    "concurrency": 8
+  },
+  "example": [
+    {
+      "id": 40311001,
+      "title": "Show HN: A declarative web scraper",
+      "url": "https://example.dev/scraper",
+      "discussionUrl": "https://news.ycombinator.com/item?id=40311001",
+      "score": 512,
+      "author": "pg_fan",
+      "comments": 142,
+      "time": "2024-05-12T08:00:00.000Z"
+    },
+    {
+      "id": 40311002,
+      "title": "Ask HN: How do you test scrapers?",
+      "url": "https://news.ycombinator.com/item?id=40311002",
+      "discussionUrl": "https://news.ycombinator.com/item?id=40311002",
+      "score": 88,
+      "author": "curious",
+      "comments": 0,
+      "time": "2024-05-12T09:00:00.000Z"
+    }
+  ]
+}

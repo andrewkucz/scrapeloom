@@ -1,0 +1,133 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "wordpress-posts",
+  "description": "Posts from any WordPress site with the REST API enabled (/wp-json/wp/v2/posts), newest first, following pages: id, title, excerpt, link, slug, dates, author id, and category/tag ids.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "content",
+    "tags": ["wordpress", "blog", "cms", "api", "pagination"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "site": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "The site root, e.g. https://blog.example (no trailing slash)."
+      },
+      "perPage": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 10
+      },
+      "search": {
+        "type": "string",
+        "description": "Optional full-text search."
+      }
+    },
+    "required": ["site"]
+  },
+  "exampleInputs": {
+    "site": "https://blog.example",
+    "perPage": 2
+  },
+  "source": {
+    "type": "json",
+    "url": "{+site}/wp-json/wp/v2/posts{?page,per_page,search}",
+    "variables": {
+      "per_page": {
+        "path": "/perPage"
+      }
+    },
+    "request": {
+      "acceptStatus": [400]
+    },
+    "pagination": {
+      "type": "increment",
+      "variable": "page",
+      "maxPages": 10
+    }
+  },
+  "extract": {
+    "jsonata": "$type($) = 'array' ? $",
+    "all": true,
+    "fields": {
+      "id": {
+        "path": "/id"
+      },
+      "title": {
+        "path": "/title/rendered",
+        "transform": "stripTags"
+      },
+      "excerpt": {
+        "path": "/excerpt/rendered",
+        "transform": "stripTags"
+      },
+      "link": {
+        "path": "/link"
+      },
+      "slug": {
+        "path": "/slug"
+      },
+      "publishedAt": {
+        "path": "/date_gmt",
+        "transform": "date"
+      },
+      "modifiedAt": {
+        "path": "/modified_gmt",
+        "transform": "date"
+      },
+      "author": {
+        "path": "/author"
+      },
+      "categories": {
+        "path": "/categories",
+        "default": []
+      },
+      "tags": {
+        "path": "/tags",
+        "default": []
+      }
+    }
+  },
+  "example": [
+    {
+      "id": 103,
+      "title": "Hello “World”",
+      "excerpt": "About hello world […]",
+      "link": "https://blog.example/hello-world/",
+      "slug": "hello-world",
+      "publishedAt": "2024-05-10T08:00:00.000Z",
+      "modifiedAt": "2024-05-10T08:00:00.000Z",
+      "author": 2,
+      "categories": [5],
+      "tags": [11, 12]
+    },
+    {
+      "id": 102,
+      "title": "Release notes 2.1",
+      "excerpt": "About release notes 2 1 […]",
+      "link": "https://blog.example/release-notes-2-1/",
+      "slug": "release-notes-2-1",
+      "publishedAt": "2024-05-01T08:00:00.000Z",
+      "modifiedAt": "2024-05-01T08:00:00.000Z",
+      "author": 2,
+      "categories": [5],
+      "tags": [11, 12]
+    },
+    {
+      "id": 101,
+      "title": "Getting started",
+      "excerpt": "About getting started […]",
+      "link": "https://blog.example/getting-started/",
+      "slug": "getting-started",
+      "publishedAt": "2024-04-20T08:00:00.000Z",
+      "modifiedAt": "2024-04-20T08:00:00.000Z",
+      "author": 2,
+      "categories": [5],
+      "tags": [11, 12]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "sitemap-urls",
+  "description": "Every URL listed in a site's sitemaps, with last-modified dates. Accepts a sitemap, a sitemap index (followed recursively, up to 50 sitemaps), a .xml.gz file, or robots.txt.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "web",
+    "tags": ["sitemap", "crawling", "seo", "robots.txt"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "A sitemap, sitemap index, or robots.txt URL."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://shop.example/robots.txt"
+  },
+  "source": {
+    "type": "sitemap",
+    "url": "{+url}"
+  },
+  "extract": {
+    "all": true,
+    "fields": {
+      "url": {
+        "path": "/loc"
+      },
+      "lastModified": {
+        "path": "/lastmod"
+      },
+      "sitemap": {
+        "path": "/sitemap"
+      }
+    }
+  },
+  "limits": {
+    "maxRequests": 60
+  },
+  "example": [
+    {
+      "url": "https://shop.example/products/trail-runner",
+      "lastModified": "2024-05-09T12:00:00.000Z",
+      "sitemap": "https://shop.example/sitemap_products_1.xml"
+    },
+    {
+      "url": "https://shop.example/products/camp-mug",
+      "lastModified": "2024-04-01T00:00:00.000Z",
+      "sitemap": "https://shop.example/sitemap_products_1.xml"
+    },
+    {
+      "url": "https://shop.example/pages/about",
+      "lastModified": null,
+      "sitemap": "https://shop.example/sitemap_pages_1.xml"
+    }
+  ]
+}

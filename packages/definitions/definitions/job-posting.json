@@ -1,0 +1,94 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "job-posting",
+  "description": "A job posting from any careers page or job board with schema.org JobPosting JSON-LD (required for Google Jobs): title, company, locations, remote flag, employment type, salary range, dates, and description text.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "jobs",
+    "tags": ["jobs", "careers", "salary", "json-ld", "schema.org"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "The job posting page."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://careers.example/jobs/senior-data-engineer"
+  },
+  "source": {
+    "type": "embedded-json",
+    "url": "{+url}",
+    "kind": "json-ld",
+    "match": "'JobPosting' in `@type`"
+  },
+  "extract": {
+    "fields": {
+      "title": {
+        "path": "/title",
+        "missing": "error"
+      },
+      "company": {
+        "jsonata": "hiringOrganization.name"
+      },
+      "companyUrl": {
+        "jsonata": "hiringOrganization.(sameAs ? (sameAs)[0] : url)"
+      },
+      "locations": {
+        "jsonata": "[jobLocation.($a := address; $type($a) = 'string' ? $a : $join([$a.addressLocality, $a.addressRegion, ($a.addressCountry.name ? $a.addressCountry.name : $a.addressCountry)].$string($)[$ != ''], ', '))]",
+        "transform": "compact",
+        "default": []
+      },
+      "remote": {
+        "jsonata": "jobLocationType = 'TELECOMMUTE' or $count(applicantLocationRequirements) > 0 and $not($exists(jobLocation))",
+        "default": false
+      },
+      "employmentType": {
+        "jsonata": "[employmentType]",
+        "default": []
+      },
+      "datePosted": {
+        "path": "/datePosted",
+        "transform": "date"
+      },
+      "validThrough": {
+        "path": "/validThrough",
+        "transform": "date"
+      },
+      "salary": {
+        "jsonata": "baseSalary.($v := value; $scalar := $type($v) = 'number' or $type($v) = 'string'; { 'currency': currency, 'min': $parseNumber($scalar ? $v : ($exists($v.minValue) ? $v.minValue : $v.value)), 'max': $parseNumber($scalar ? $v : ($exists($v.maxValue) ? $v.maxValue : $v.value)), 'unit': $scalar ? unitText : ($v.unitText ? $v.unitText : unitText) })"
+      },
+      "identifier": {
+        "jsonata": "$string(identifier.value ? identifier.value : identifier)"
+      },
+      "description": {
+        "path": "/description",
+        "transform": "stripTags"
+      }
+    }
+  },
+  "example": {
+    "title": "Senior Data Engineer",
+    "company": "Example Corp",
+    "companyUrl": "https://corp.example",
+    "locations": ["Berlin, DE", "Amsterdam, NL"],
+    "remote": false,
+    "employmentType": ["FULL_TIME"],
+    "datePosted": "2024-04-02T00:00:00.000Z",
+    "validThrough": "2024-06-30T23:59:00.000Z",
+    "salary": {
+      "currency": "EUR",
+      "min": 85000,
+      "max": 105000,
+      "unit": "YEAR"
+    },
+    "identifier": "DE-1042",
+    "description": "Build and run our data platform. Python SQL"
+  }
+}

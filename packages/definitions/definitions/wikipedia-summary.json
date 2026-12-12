@@ -1,0 +1,93 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "wikipedia-summary",
+  "description": "The summary of a Wikipedia article via the official REST API (any language edition): title, short description, lead-paragraph extract, thumbnail, page URL, and last-modified time. Wikimedia asks API clients to identify themselves; pass a userAgent with contact details.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "api",
+    "tags": ["wikipedia", "encyclopedia", "api", "headers"]
+  },
+  "urlPattern": "https://:lang{.m}?.wikipedia.org/wiki/:title",
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Article title, e.g. Ada Lovelace."
+      },
+      "lang": {
+        "type": "string",
+        "pattern": "^[a-z][a-z-]{1,11}$",
+        "default": "en",
+        "description": "Language edition (en, de, fr, ...)."
+      },
+      "userAgent": {
+        "type": "string",
+        "default": "scrapeloom-definitions/0.1 (+https://www.npmjs.com/package/@scrapeloom/definitions)",
+        "description": "User-Agent sent to Wikimedia; include a contact URL or email."
+      }
+    },
+    "required": ["title"]
+  },
+  "exampleInputs": {
+    "title": "Ada Lovelace"
+  },
+  "request": {
+    "headers": {
+      "User-Agent": {
+        "jsonata": "userAgent"
+      },
+      "Api-User-Agent": {
+        "jsonata": "userAgent"
+      }
+    }
+  },
+  "source": {
+    "type": "json",
+    "url": "https://{lang}.wikipedia.org/api/rest_v1/page/summary/{title}",
+    "variables": {
+      "title": {
+        "jsonata": "$replace(title, ' ', '_')"
+      }
+    }
+  },
+  "extract": {
+    "fields": {
+      "title": {
+        "path": "/title"
+      },
+      "description": {
+        "path": "/description"
+      },
+      "extract": {
+        "path": "/extract"
+      },
+      "url": {
+        "path": "/content_urls/desktop/page"
+      },
+      "thumbnail": {
+        "path": "/thumbnail/source"
+      },
+      "type": {
+        "path": "/type"
+      },
+      "language": {
+        "path": "/lang"
+      },
+      "modifiedAt": {
+        "path": "/timestamp"
+      }
+    }
+  },
+  "example": {
+    "title": "Ada Lovelace",
+    "description": "English mathematician (1815–1852)",
+    "extract": "Augusta Ada King, Countess of Lovelace was an English mathematician and writer chiefly known for her work on Charles Babbage's proposed mechanical general-purpose computer, the Analytical Engine.",
+    "url": "https://en.wikipedia.org/wiki/Ada_Lovelace",
+    "thumbnail": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Ada_Lovelace_portrait.jpg/330px-Ada_Lovelace_portrait.jpg",
+    "type": "standard",
+    "language": "en",
+    "modifiedAt": "2024-05-08T14:02:11Z"
+  }
+}

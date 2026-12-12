@@ -1,0 +1,301 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "product",
+  "description": "A product page on any shop: name, brand, SKU/GTIN, price, currency, availability, rating, images, and URL — from schema.org Product JSON-LD, then microdata, then Open Graph product tags, then common HTML patterns.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "commerce",
+    "tags": ["product", "ecommerce", "price", "json-ld", "microdata", "schema.org"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "The product page."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://shop.example/products/trail-runner"
+  },
+  "source": {
+    "type": "html",
+    "url": "{+url}"
+  },
+  "fragments": {
+    "availability": {
+      "transform": [
+        {
+          "replace": "^https?://schema\\.org/",
+          "with": ""
+        },
+        {
+          "map": {
+            "InStock": "InStock",
+            "in stock": "InStock",
+            "instock": "InStock",
+            "OutOfStock": "OutOfStock",
+            "out of stock": "OutOfStock",
+            "oos": "OutOfStock",
+            "PreOrder": "PreOrder",
+            "preorder": "PreOrder",
+            "BackOrder": "BackOrder",
+            "LimitedAvailability": "LimitedAvailability",
+            "SoldOut": "SoldOut",
+            "Discontinued": "Discontinued",
+            "OnlineOnly": "OnlineOnly",
+            "InStoreOnly": "InStoreOnly"
+          }
+        }
+      ]
+    }
+  },
+  "extract": {
+    "let": {
+      "ld": {
+        "from": "jsonLd",
+        "jsonata": "$['Product' in `@type` or 'ProductGroup' in `@type` or 'IndividualProduct' in `@type` or 'ProductModel' in `@type`][0]"
+      },
+      "md": {
+        "from": "microdata",
+        "jsonata": "$[$contains($join(type, ' '), 'schema.org/Product')][0].properties"
+      }
+    },
+    "fields": {
+      "name": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "name"
+          },
+          {
+            "from": {
+              "var": "md"
+            },
+            "jsonata": "name[0]"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/og:title"
+          },
+          {
+            "css": "h1"
+          }
+        ]
+      },
+      "brand": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "($b := (brand)[0]; $type($b) = 'string' ? $b : $b.name)"
+          },
+          {
+            "from": {
+              "var": "md"
+            },
+            "jsonata": "($b := brand[0]; $type($b) = 'string' ? $b : $b.properties.name[0])"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/product:brand"
+          }
+        ]
+      },
+      "sku": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "$string(sku)"
+          },
+          {
+            "from": {
+              "var": "md"
+            },
+            "jsonata": "sku[0]"
+          }
+        ]
+      },
+      "gtin": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "$string([gtin, gtin13, gtin14, gtin12, gtin8][0])"
+          },
+          {
+            "from": {
+              "var": "md"
+            },
+            "jsonata": "[gtin, gtin13, gtin14, gtin12, gtin8][0]"
+          }
+        ]
+      },
+      "description": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "description"
+          },
+          {
+            "from": "metadata",
+            "path": "/description"
+          }
+        ],
+        "transform": "stripTags"
+      },
+      "price": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "($o := (offers)[0]; $o.offers ? ($o.offers)[0] : $o).($exists(price) ? price : ($exists(lowPrice) ? lowPrice : (priceSpecification.price)[0]))"
+          },
+          {
+            "from": {
+              "var": "md"
+            },
+            "jsonata": "($o := offers[0]; $type($o) = 'object' ? ($o.properties.price[0]) : price[0])"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/product:price:amount"
+          },
+          {
+            "css": ["[itemprop=price]", ".price", "[data-price]"]
+          }
+        ],
+        "transform": "number"
+      },
+      "currency": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "($o := (offers)[0]; $o.offers ? ($o.offers)[0] : $o).(priceCurrency ? priceCurrency : (priceSpecification.priceCurrency)[0])"
+          },
+          {
+            "from": {
+              "var": "md"
+            },
+            "jsonata": "offers[0].properties.priceCurrency[0]"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/product:price:currency"
+          },
+          {
+            "css": "[itemprop=priceCurrency]",
+            "attr": "content"
+          }
+        ]
+      },
+      "availability": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "($o := (offers)[0]; $o.offers ? ($o.offers)[0] : $o).availability"
+          },
+          {
+            "from": {
+              "var": "md"
+            },
+            "jsonata": "offers[0].properties.availability[0]"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/product:availability"
+          }
+        ],
+        "extract": {
+          "$ref": "#/fragments/availability"
+        }
+      },
+      "rating": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "aggregateRating.{ 'value': $parseNumber(ratingValue), 'count': $parseNumber(reviewCount ? reviewCount : ratingCount) }"
+          }
+        ]
+      },
+      "images": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "[image.($type($) = 'string' ? $ : url)]"
+          },
+          {
+            "from": "metadata",
+            "jsonata": "[openGraphObjects.image.url]"
+          }
+        ],
+        "transform": [
+          {
+            "jsonata": "$map($, $resolveUrl)"
+          },
+          "unique"
+        ],
+        "default": []
+      },
+      "url": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "(offers)[0].url ? (offers)[0].url : url"
+          },
+          {
+            "from": "metadata",
+            "path": "/canonical"
+          },
+          {
+            "from": "response",
+            "path": "/url"
+          }
+        ],
+        "transform": "url"
+      }
+    }
+  },
+  "example": {
+    "name": "Trail Runner 3",
+    "brand": "Example Outfitters",
+    "sku": "TR3-BLK",
+    "gtin": "0123456789012",
+    "description": "A lightweight trail shoe with a grippy outsole.",
+    "price": 129,
+    "currency": "USD",
+    "availability": "InStock",
+    "rating": {
+      "value": 4.6,
+      "count": 128
+    },
+    "images": [
+      "https://shop.example/img/trail-runner-side.jpg",
+      "https://shop.example/img/trail-runner-top.jpg"
+    ],
+    "url": "https://shop.example/products/trail-runner"
+  }
+}

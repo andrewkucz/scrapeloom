@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example/products/trail-runner"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8"
+        },
+        "body": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <title>Trail Runner 3 – Example Outfitters</title>\n  <link rel=\"canonical\" href=\"https://shop.example/products/trail-runner\">\n  <meta property=\"og:type\" content=\"product\">\n  <meta property=\"og:title\" content=\"Trail Runner 3\">\n  <meta property=\"og:image\" content=\"https://shop.example/img/trail-runner-side.jpg\">\n  <meta property=\"product:price:amount\" content=\"129.00\">\n  <meta property=\"product:price:currency\" content=\"USD\">\n  <script type=\"application/ld+json\">\n  [\n    {\"@context\": \"https://schema.org\", \"@type\": \"BreadcrumbList\", \"itemListElement\": [\n      {\"@type\": \"ListItem\", \"position\": 2, \"name\": \"Running\", \"item\": \"https://shop.example/running\"},\n      {\"@type\": \"ListItem\", \"position\": 1, \"name\": \"Home\", \"item\": \"https://shop.example/\"},\n      {\"@type\": \"ListItem\", \"position\": 3, \"name\": \"Trail Runner 3\", \"item\": {\"@id\": \"https://shop.example/products/trail-runner\"}}\n    ]},\n    {\"@context\": \"https://schema.org\", \"@type\": \"Product\",\n     \"name\": \"Trail Runner 3\",\n     \"description\": \"<p>A lightweight trail shoe with a <b>grippy</b> outsole.</p>\",\n     \"sku\": \"TR3-BLK\",\n     \"gtin13\": \"0123456789012\",\n     \"brand\": {\"@type\": \"Brand\", \"name\": \"Example Outfitters\"},\n     \"image\": [\"/img/trail-runner-side.jpg\", {\"@type\": \"ImageObject\", \"url\": \"https://shop.example/img/trail-runner-top.jpg\"}],\n     \"aggregateRating\": {\"@type\": \"AggregateRating\", \"ratingValue\": \"4.6\", \"reviewCount\": \"128\"},\n     \"offers\": {\"@type\": \"Offer\", \"url\": \"https://shop.example/products/trail-runner\", \"price\": \"129.00\", \"priceCurrency\": \"USD\", \"availability\": \"https://schema.org/InStock\"}\n    }\n  ]\n  </script>\n</head>\n<body>\n  <nav aria-label=\"Breadcrumb\"><ol><li><a href=\"/\">Home</a></li><li><a href=\"/running\">Running</a></li><li>Trail Runner 3</li></ol></nav>\n  <h1>Trail Runner 3</h1>\n  <span class=\"price\">$129.00</span>\n</body>\n</html>\n"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example/products/camp-mug"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8"
+        },
+        "body": "<!doctype html>\n<html><head><title>Camp Mug</title></head>\n<body>\n  <ol class=\"breadcrumb\"><li><a href=\"/\">Home</a></li><li><a href=\"/camping\">Camping</a></li><li>Camp Mug</li></ol>\n  <div itemscope itemtype=\"https://schema.org/Product\">\n    <h1 itemprop=\"name\">Enamel Camp Mug</h1>\n    <span itemprop=\"brand\" itemscope itemtype=\"https://schema.org/Brand\"><span itemprop=\"name\">Hearth &amp; Trail</span></span>\n    <meta itemprop=\"sku\" content=\"MUG-12\">\n    <div itemprop=\"offers\" itemscope itemtype=\"https://schema.org/Offer\">\n      <span itemprop=\"price\" content=\"18.50\">€18,50</span>\n      <meta itemprop=\"priceCurrency\" content=\"EUR\">\n      <link itemprop=\"availability\" href=\"https://schema.org/OutOfStock\">\n    </div>\n  </div>\n</body></html>\n"
+      }
+    }
+  ]
+}

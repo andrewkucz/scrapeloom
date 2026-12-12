@@ -1,0 +1,147 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "github-repository",
+  "description": "A GitHub repository via the official REST API: description, stars, forks, issues, language, license, topics, dates, and latest release. Pass a token for private repositories or higher rate limits; it is sent as an Authorization header and never logged.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "api",
+    "tags": ["github", "git", "open-source", "api", "authentication"]
+  },
+  "urlPattern": "https://github.com/:owner/:repo{/*}?",
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "owner": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9-]+$"
+      },
+      "repo": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._-]+$"
+      },
+      "token": {
+        "type": "string",
+        "description": "Optional GitHub token (fine-grained or classic)."
+      }
+    },
+    "required": ["owner", "repo"]
+  },
+  "exampleInputs": {
+    "owner": "octo-org",
+    "repo": "hello-world"
+  },
+  "request": {
+    "headers": {
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "scrapeloom-definitions",
+      "Authorization": {
+        "jsonata": "token ? 'Bearer ' & token"
+      }
+    },
+    "retry": {
+      "retries": 2,
+      "statuses": [502, 503, 504]
+    }
+  },
+  "source": {
+    "type": "json",
+    "url": "https://api.github.com/repos/{owner}/{repo}"
+  },
+  "sources": {
+    "latestRelease": {
+      "type": "json",
+      "url": "https://api.github.com/repos/{owner}/{repo}/releases/latest",
+      "request": {
+        "acceptStatus": [404]
+      }
+    }
+  },
+  "extract": {
+    "fields": {
+      "name": {
+        "path": "/name"
+      },
+      "fullName": {
+        "path": "/full_name"
+      },
+      "description": {
+        "path": "/description"
+      },
+      "url": {
+        "path": "/html_url"
+      },
+      "homepage": {
+        "path": "/homepage"
+      },
+      "stars": {
+        "path": "/stargazers_count"
+      },
+      "forks": {
+        "path": "/forks_count"
+      },
+      "openIssues": {
+        "path": "/open_issues_count"
+      },
+      "watchers": {
+        "path": "/subscribers_count"
+      },
+      "language": {
+        "path": "/language"
+      },
+      "license": {
+        "path": "/license/spdx_id"
+      },
+      "topics": {
+        "path": "/topics",
+        "default": []
+      },
+      "defaultBranch": {
+        "path": "/default_branch"
+      },
+      "archived": {
+        "path": "/archived"
+      },
+      "private": {
+        "path": "/private"
+      },
+      "createdAt": {
+        "path": "/created_at"
+      },
+      "pushedAt": {
+        "path": "/pushed_at"
+      },
+      "latestRelease": {
+        "from": {
+          "source": "latestRelease"
+        },
+        "jsonata": "tag_name ? { 'tag': tag_name, 'name': name, 'publishedAt': published_at, 'url': html_url }"
+      }
+    }
+  },
+  "example": {
+    "name": "hello-world",
+    "fullName": "octo-org/hello-world",
+    "description": "My first repository",
+    "url": "https://github.com/octo-org/hello-world",
+    "homepage": "https://hello.example",
+    "stars": 1420,
+    "forks": 87,
+    "openIssues": 12,
+    "watchers": 40,
+    "language": "TypeScript",
+    "license": "MIT",
+    "topics": ["demo", "typescript"],
+    "defaultBranch": "main",
+    "archived": false,
+    "private": false,
+    "createdAt": "2021-01-26T19:01:12Z",
+    "pushedAt": "2024-05-11T18:20:00Z",
+    "latestRelease": {
+      "tag": "v2.1.0",
+      "name": "2.1.0",
+      "publishedAt": "2024-05-01T10:00:00Z",
+      "url": "https://github.com/octo-org/hello-world/releases/tag/v2.1.0"
+    }
+  }
+}

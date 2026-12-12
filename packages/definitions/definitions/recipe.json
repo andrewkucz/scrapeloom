@@ -1,0 +1,132 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "recipe",
+  "description": "A recipe from any cooking site: name, author, times, yield, ingredients, step-by-step instructions, cuisine, category, nutrition, and rating — from schema.org Recipe JSON-LD (used by virtually every recipe site for search results).",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "content",
+    "tags": ["recipe", "food", "json-ld", "schema.org"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "The recipe page."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://cook.example/recipes/lemon-pasta"
+  },
+  "source": {
+    "type": "embedded-json",
+    "url": "{+url}",
+    "kind": "json-ld",
+    "match": "'Recipe' in `@type`"
+  },
+  "extract": {
+    "fields": {
+      "name": {
+        "path": "/name",
+        "missing": "error"
+      },
+      "description": {
+        "jsonata": "description",
+        "transform": "stripTags"
+      },
+      "author": {
+        "jsonata": "($a := (author)[0]; $type($a) = 'string' ? $a : $a.name)"
+      },
+      "image": {
+        "jsonata": "($i := (image)[0]; $type($i) = 'string' ? $i : ($i.url ? $i.url : $i.contentUrl))",
+        "transform": "url"
+      },
+      "publishedAt": {
+        "path": "/datePublished",
+        "transform": "date"
+      },
+      "prepTime": {
+        "path": "/prepTime"
+      },
+      "cookTime": {
+        "path": "/cookTime"
+      },
+      "totalTime": {
+        "path": "/totalTime"
+      },
+      "yield": {
+        "jsonata": "$string((recipeYield)[0])"
+      },
+      "ingredients": {
+        "jsonata": "[recipeIngredient ? recipeIngredient : ingredients]",
+        "transform": [
+          {
+            "jsonata": "$map($, function($v) { $trim($v) })"
+          },
+          "compact"
+        ],
+        "default": []
+      },
+      "instructions": {
+        "jsonata": "[recipeInstructions.($type($) = 'string' ? $ : (itemListElement ? itemListElement.(text ? text : name) : (text ? text : name)))]",
+        "transform": [
+          {
+            "jsonata": "$map($, function($v) { $trim($replace($v, /<[^>]+>/, '')) })"
+          },
+          "compact"
+        ],
+        "default": []
+      },
+      "cuisine": {
+        "jsonata": "(recipeCuisine)[0]"
+      },
+      "category": {
+        "jsonata": "(recipeCategory)[0]"
+      },
+      "keywords": {
+        "jsonata": "$type(keywords) = 'string' ? $map($split(keywords, ','), $trim) : keywords",
+        "default": []
+      },
+      "calories": {
+        "path": "/nutrition/calories"
+      },
+      "rating": {
+        "jsonata": "aggregateRating.{ 'value': $parseNumber(ratingValue), 'count': $parseNumber(ratingCount ? ratingCount : reviewCount) }"
+      }
+    }
+  },
+  "example": {
+    "name": "Lemon Ricotta Pasta",
+    "description": "A bright, 15-minute weeknight pasta.",
+    "author": "Sam Rivera",
+    "image": "https://cook.example/img/lemon-pasta.jpg",
+    "publishedAt": "2023-03-14T00:00:00.000Z",
+    "prepTime": "PT5M",
+    "cookTime": "PT10M",
+    "totalTime": "PT15M",
+    "yield": "4",
+    "ingredients": [
+      "400 g spaghetti",
+      "250 g ricotta",
+      "2 lemons, zested and juiced",
+      "50 g parmesan"
+    ],
+    "instructions": [
+      "Cook the spaghetti in salted water.",
+      "Whisk ricotta with lemon zest and juice.",
+      "Toss with pasta and parmesan."
+    ],
+    "cuisine": "Italian",
+    "category": "Main course",
+    "keywords": ["pasta", "lemon", "quick"],
+    "calories": "520 kcal",
+    "rating": {
+      "value": 4.8,
+      "count": 312
+    }
+  }
+}

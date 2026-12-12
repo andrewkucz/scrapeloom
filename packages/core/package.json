@@ -1,0 +1,89 @@
+{
+  "name": "@scrapeloom/core",
+  "version": "0.1.0",
+  "description": "Declarative, JSON-serializable web scraper definitions: JSON APIs, HTML (CSS selectors), embedded JSON / hydration state, and React Server Components, with JSON Schema inputs, RFC 6570 URL templates, JSONata transforms and Standard Schema output validation.",
+  "keywords": [
+    "crawler",
+    "declarative",
+    "embedded-json",
+    "json-ld",
+    "json-schema",
+    "jsonata",
+    "nextjs",
+    "react-server-components",
+    "rfc6570",
+    "rsc",
+    "scraper",
+    "scraping",
+    "standard-schema",
+    "structured-data",
+    "uri-template",
+    "web-scraping"
+  ],
+  "license": "MIT",
+  "author": "Andrew Kuczynski",
+  "files": [
+    "dist",
+    "schema"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./testing": "./dist/testing.mjs",
+    "./package.json": "./package.json",
+    "./schema.json": "./schema/scraper-definition.schema.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "test": "vp test",
+    "check": "vp check",
+    "prepublishOnly": "vp run build",
+    "verify:package": "node scripts/verify-package.mjs",
+    "generate:schema": "node scripts/generate-schema.mjs"
+  },
+  "dependencies": {
+    "@cfworker/json-schema": "catalog:",
+    "@rsc-parser/react-client": "catalog:",
+    "@standard-schema/spec": "catalog:",
+    "acorn": "catalog:",
+    "cheerio": "catalog:",
+    "domhandler": "catalog:",
+    "jsonata": "catalog:",
+    "microformats-parser": "catalog:",
+    "parse5": "catalog:",
+    "parse5-htmlparser2-tree-adapter": "catalog:",
+    "urlpattern-polyfill": "catalog:",
+    "xpath": "catalog:"
+  },
+  "devDependencies": {
+    "@mozilla/readability": "catalog:",
+    "@types/node": "catalog:",
+    "arktype": "catalog:",
+    "linkedom": "catalog:",
+    "ts-json-schema-generator": "catalog:",
+    "typescript": "catalog:",
+    "valibot": "catalog:",
+    "vite-plus": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "@mozilla/readability": ">=0.5.0",
+    "linkedom": ">=0.16.0"
+  },
+  "peerDependenciesMeta": {
+    "@mozilla/readability": {
+      "optional": true
+    },
+    "linkedom": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

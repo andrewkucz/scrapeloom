@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://news.example/feed.xml"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/rss+xml; charset=utf-8"
+        },
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:media=\"http://search.yahoo.com/mrss/\">\n<channel>\n  <title>Example News</title>\n  <link>https://news.example/</link>\n  <description>The latest from Example News</description>\n  <lastBuildDate>Sun, 12 May 2024 09:10:00 GMT</lastBuildDate>\n  <item>\n    <title>Solar output hits record high</title>\n    <link>https://news.example/2024/05/solar-record</link>\n    <guid isPermaLink=\"true\">https://news.example/2024/05/solar-record</guid>\n    <pubDate>Sun, 12 May 2024 06:30:00 GMT</pubDate>\n    <dc:creator>Priya Shah</dc:creator>\n    <category>Science</category>\n    <description><![CDATA[<p>Grid operators reported record solar generation on Sunday.</p>]]></description>\n    <media:content url=\"https://cdn.news.example/img/solar-640.jpg\" medium=\"image\" type=\"image/jpeg\"/>\n  </item>\n  <item>\n    <title>City council approves &amp; funds new bike lanes</title>\n    <link>https://news.example/2024/05/bike-lanes</link>\n    <guid isPermaLink=\"false\">news-5521</guid>\n    <pubDate>Sat, 11 May 2024 15:00:00 GMT</pubDate>\n    <content:encoded><![CDATA[<p>The plan adds 40 km of protected lanes over three years.</p>]]></content:encoded>\n  </item>\n</channel>\n</rss>\n"
+      }
+    }
+  ]
+}

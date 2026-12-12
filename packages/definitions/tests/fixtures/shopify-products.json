@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example/products.json?limit=2&page=1"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\n \"products\": [\n  {\n   \"id\": 1,\n   \"title\": \"Trail Runner 3\",\n   \"handle\": \"trail-runner\",\n   \"vendor\": \"Example Outfitters\",\n   \"product_type\": \"Shoes\",\n   \"tags\": [\n    \"running\",\n    \"trail\"\n   ],\n   \"created_at\": \"2024-01-10T09:00:00-05:00\",\n   \"updated_at\": \"2024-05-01T12:00:00-04:00\",\n   \"variants\": [\n    {\n     \"price\": \"139.00\",\n     \"available\": false\n    },\n    {\n     \"price\": \"129.00\",\n     \"available\": true\n    }\n   ],\n   \"images\": [\n    {\n     \"src\": \"https://shop.example/cdn/tr3.jpg\"\n    }\n   ]\n  },\n  {\n   \"id\": 2,\n   \"title\": \"Enamel Camp Mug\",\n   \"handle\": \"camp-mug\",\n   \"vendor\": \"Hearth & Trail\",\n   \"product_type\": \"Camping\",\n   \"tags\": [],\n   \"created_at\": \"2023-11-02T08:00:00-04:00\",\n   \"updated_at\": \"2024-02-20T08:00:00-05:00\",\n   \"variants\": [\n    {\n     \"price\": \"18.50\",\n     \"available\": false\n    }\n   ],\n   \"images\": []\n  }\n ]\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example/products.json?limit=2&page=2"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\n \"products\": [\n  {\n   \"id\": 3,\n   \"title\": \"Wool Socks\",\n   \"handle\": \"wool-socks\",\n   \"vendor\": \"Example Outfitters\",\n   \"product_type\": \"Socks\",\n   \"tags\": [\n    \"wool\"\n   ],\n   \"created_at\": \"2024-02-01T08:00:00-05:00\",\n   \"updated_at\": \"2024-02-01T08:00:00-05:00\",\n   \"variants\": [\n    {\n     \"price\": \"14.00\",\n     \"available\": true\n    }\n   ],\n   \"images\": [\n    {\n     \"src\": \"https://shop.example/cdn/socks.jpg\"\n    }\n   ]\n  }\n ]\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example/products.json?limit=2&page=3"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\n \"products\": []\n}"
+      }
+    }
+  ]
+}

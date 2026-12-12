@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry.npmjs.org/left-pad"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\n \"_id\": \"left-pad\",\n \"name\": \"left-pad\",\n \"description\": \"String left pad\",\n \"dist-tags\": {\n  \"latest\": \"1.3.0\"\n },\n \"versions\": {\n  \"1.2.0\": {\n   \"name\": \"left-pad\",\n   \"version\": \"1.2.0\",\n   \"license\": \"WTFPL\"\n  },\n  \"1.3.0\": {\n   \"name\": \"left-pad\",\n   \"version\": \"1.3.0\",\n   \"license\": \"WTFPL\",\n   \"homepage\": \"https://github.com/stevemao/left-pad#readme\",\n   \"deprecated\": \"use String.prototype.padStart()\"\n  }\n },\n \"time\": {\n  \"created\": \"2014-03-14T18:59:25.000Z\",\n  \"modified\": \"2022-06-19T11:22:00.000Z\",\n  \"1.3.0\": \"2018-04-09T03:41:47.000Z\"\n },\n \"maintainers\": [\n  {\n   \"name\": \"stevemao\",\n   \"email\": \"maintainer@example.com\"\n  }\n ],\n \"repository\": {\n  \"type\": \"git\",\n  \"url\": \"git+ssh://git@github.com/stevemao/left-pad.git\"\n },\n \"keywords\": [\n  \"leftpad\",\n  \"left\",\n  \"pad\",\n  \"padding\",\n  \"string\"\n ],\n \"license\": \"WTFPL\"\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.npmjs.org/downloads/point/last-week/left-pad"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\n \"downloads\": 1234567,\n \"start\": \"2024-05-04\",\n \"end\": \"2024-05-10\",\n \"package\": \"left-pad\"\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry.npmjs.org/@scrapeloom/core"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\n \"name\": \"@scrapeloom/core\",\n \"description\": \"Declarative web scraper definitions\",\n \"dist-tags\": {\n  \"latest\": \"0.1.0\"\n },\n \"versions\": {\n  \"0.1.0\": {\n   \"license\": \"MIT\"\n  }\n },\n \"time\": {\n  \"created\": \"2026-11-01T00:00:00.000Z\",\n  \"modified\": \"2026-11-01T00:00:00.000Z\"\n },\n \"maintainers\": [],\n \"license\": \"MIT\"\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.npmjs.org/downloads/point/last-week/@scrapeloom/core"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\n \"error\": \"package @scrapeloom/core not found\"\n}"
+      }
+    }
+  ]
+}

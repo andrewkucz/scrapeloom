@@ -1,0 +1,660 @@
+# Definition reference
+
+A ScrapeLoom definition is a JSON document that describes **where data comes from** (`source`, `sources`) and **how to turn it into output** (`extract`). Definitions contain no functions, so they can be stored, versioned, generated, and validated like any other data.
+
+- TypeScript types: `ScraperDefinition` and friends, exported from `@scrapeloom/core`.
+- JSON Schema (draft-07, generated from the types): `@scrapeloom/core/schema.json`, also published at `https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json`. Reference it with `"$schema"` for editor autocomplete.
+- Runtime validation: `validateDefinition(definition)` returns every issue with an RFC 6901 JSON Pointer. `run()` validates automatically and throws `ScraperDefinitionError`.
+
+Contents:
+
+1. [Top level](#top-level)
+2. [Inputs](#inputs)
+3. [Sources](#sources): `json`, `html`, `embedded-json`, `rsc`, `xml`, `text`, `graphql`, `sitemap`, `feed`, `csv`
+4. [Requests](#requests)
+5. [Pagination](#pagination)
+6. [Extractors](#extractors): `css`, `xpath`, `jsonata`, `path`, `const`, `first`, `merge`, `if`, `pipe`, `follow`, `$ref`
+7. [Data references (`from`)](#data-references-from)
+8. [Transforms](#transforms)
+9. [Missing values](#missing-values)
+10. [Embedded data](#embedded-data)
+11. [React Server Components](#react-server-components)
+12. [Limits](#limits)
+13. [Execution order and semantics](#execution-order-and-semantics)
+
+---
+
+## Top level
+
+```json
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "product-page",
+  "description": "Product details from a shop page",
+  "version": "1",
+  "inputs": {
+    "type": "object",
+    "properties": { "slug": { "type": "string" } },
+    "required": ["slug"]
+  },
+  "source": { "type": "html", "url": "https://shop.example/products/{slug}" },
+  "extract": { "fields": { "title": { "css": "h1" } } },
+  "example": { "title": "Widget" }
+}
+```
+
+| Property                            | Required | Description                                                                                                                           |
+| ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                              | ✓        | Identifier used in errors and diagnostics.                                                                                            |
+| `source`                            | ✓        | The primary [source](#sources). Its document is the root extraction context.                                                          |
+| `extract`                           | ✓        | The root [extractor](#extractors).                                                                                                    |
+| `example`                           | ✓        | A JSON illustration of the output. Documentation only: it never validates results and never determines types. `null` is allowed.      |
+| `inputs`                            |          | A JSON Schema for runtime inputs. See [Inputs](#inputs).                                                                              |
+| `sources`                           |          | Named additional sources, fetched lazily when referenced with `"from": { "source": "<name>" }`.                                       |
+| `fragments`                         |          | Reusable extractors, referenced with `{ "$ref": "#/fragments/<name>" }`.                                                              |
+| `request`                           |          | Default [request settings](#requests) for **every** request (headers, retries, timeouts, ...). Sources' own `request` merges over it. |
+| `exampleInputs`                     |          | The inputs that produce `example`. Checked against `inputs`; used by `testScraper()` and tooling.                                     |
+| `exampleUrl`                        |          | A URL that produces `example` (alternative to `exampleInputs`; merged under it). Checked against `urlPattern`/`inputs`.               |
+| `urlPattern`                        |          | WHATWG URLPattern string(s) for the URLs this definition handles. See [Running with a URL](#running-with-a-url).                      |
+| `limits`                            |          | [Execution limits](#limits).                                                                                                          |
+| `description`, `version`, `$schema` |          | Strings, ignored at runtime.                                                                                                          |
+| `metadata`                          |          | A free-form object, ignored at runtime.                                                                                               |
+
+Any key starting with `x-` is allowed anywhere, as a vendor extension (as in OpenAPI). Any other unknown key is a validation error, which catches typos such as `"atr"`.
+
+## Inputs
+
+`inputs` is a **JSON Schema, draft 2020-12**, describing the `inputs` object passed to `run()`:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "query": { "type": "string", "minLength": 1 },
+    "page": { "type": "integer", "minimum": 1, "default": 1 },
+    "tags": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["query"],
+  "additionalProperties": false
+}
+```
+
+- When `inputs` is present, validation **always** runs, before any request. Failures throw `ScraperInputError`, whose `issues` are `{ instancePath, schemaPath, keyword, message }`.
+- **Defaults:** `default` values on `properties` are applied to missing keys, recursively through nested `properties` and `items`, before validation. Defaults are not applied through `$ref`, `allOf`/`anyOf`/`oneOf`, or `if`/`then`.
+- **No coercion:** `"2"` does not satisfy `"type": "integer"`.
+- Without an `inputs` schema, inputs are passed through unvalidated (and default to `{}`).
+- Inputs are available as URI template variables, as `$inputs` in JSONata, and through `"from": "inputs"`.
+- An input whose value is `undefined` (for example an unset environment variable) is treated as absent.
+
+### Running with a URL
+
+Instead of (or in addition to) `inputs`, pass a page URL: `run(definition, { url })`. The URL is turned into inputs, which are then validated as usual:
+
+1. **`urlPattern`**: the first matching [URLPattern](https://urlpattern.spec.whatwg.org) provides inputs from its named groups. A URL that matches none fails with `INVALID_INPUT` before any request.
+
+   ```json
+   {
+     "urlPattern": "https://github.com/:owner/:repo{/*}?",
+     "inputs": {
+       "type": "object",
+       "properties": { "owner": { "type": "string" }, "repo": { "type": "string" } },
+       "required": ["owner", "repo"]
+     },
+     "source": { "type": "json", "url": "https://api.github.com/repos/{owner}/{repo}" }
+   }
+   ```
+
+   `run(definition, { url: "https://github.com/octo-org/hello-world/tree/main" })` runs with `{ owner: "octo-org", repo: "hello-world" }`. Groups are percent-decoded, and unnamed wildcard groups are ignored. Pass an array for several patterns. The URL itself is also set as the `url` input when the schema declares one (or when there is no schema).
+
+2. **A `url` input:** without `urlPattern`, a definition that declares a `url` input receives the URL. This is the generic pattern: `"source": { "url": "{+url}" }`.
+3. **The source URL template, in reverse:** otherwise the root `source.url` template is matched against the URL. `https://shop.example/p/{id}{?page}` and `https://shop.example/p/42?page=2` give `{ id: "42", page: "2" }`. This works for templates built from literals and `{var}`, `{+var}`, `{#var}`, `{/var}`, `{.var}`, `{?a,b}`, `{&c}` (no `*` explode or `:n` prefix modifiers).
+4. Otherwise the definition cannot take a URL, and the run fails with `INVALID_INPUT`, explaining why.
+
+URL-derived values are strings. They are converted to numbers or booleans **only** where the inputs schema declares `integer`, `number`, or `boolean` (explicit inputs are never coerced). Explicit `inputs` win over URL-derived values, so you can pass a URL plus a token: `run(definition, { url, inputs: { token } })`.
+
+`matchDefinitionUrl(definition, url)` returns `{ inputs, match: "pattern" | "input" | "template" }`, or `undefined`, without throwing; it is useful for routing a URL to one of several definitions. `inputsFromUrl(definition, url)` throws the same `ScraperInputError` that `run()` would.
+
+## Sources
+
+Every source has a `type` and an RFC 6570 `url` template:
+
+| Property     | Description                                                                                                                                                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`       | `json`, `html`, `embedded-json`, `rsc`, `xml`, `text`, `graphql`, `sitemap`, `feed`, or `csv`.                                                                                                                             |
+| `url`        | An [RFC 6570](./standards.md#rfc-6570-uri-template) Level 4 URI template, e.g. `https://api.example/items/{id}{?page,tags*}`. Variables come from inputs, `variables`, and the pagination variable.                        |
+| `variables`  | Extra template variables: `{ "name": <extractor> }`, evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs of the same name, and missing values are left undefined. |
+| `request`    | [Request settings](#requests).                                                                                                                                                                                             |
+| `pagination` | [Pagination](#pagination).                                                                                                                                                                                                 |
+
+### `json`
+
+The response body is parsed into the root context.
+
+| `format`         | Behaviour                                                                                                                                                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto` (default) | Detected from `Content-Type`: `text/x-script` → `turbo-stream`, `text/remix-deferred` → `remix-deferred`, `application/x-ndjson` / `jsonl` / `json-seq` → `ndjson`, JavaScript with a `callback(` body → `jsonp`. Otherwise JSON. |
+| `json`           | `JSON.parse`, after stripping a BOM and anti-hijacking prefixes (`)]}'`, `while(1);`, `for(;;);`).                                                                                                                                |
+| `ndjson`         | One JSON value per line, giving an array. RFC 7464 record separators are stripped.                                                                                                                                                |
+| `jsonp`          | Unwraps `callback({...})`.                                                                                                                                                                                                        |
+| `turbo-stream`   | React Router 7 / Remix single-fetch `.data` responses.                                                                                                                                                                            |
+| `remix-deferred` | Remix v1/v2 `defer()` responses. Deferred keys are resolved; rejected ones become `{ name, message }`.                                                                                                                            |
+
+### `html`
+
+The response is parsed with parse5 (WHATWG HTML tree construction, so implied `<tbody>` elements exist, as in browsers), and the document root is the context. The document base URL honours `<base href>`. All [`from`](#data-references-from) representations are available.
+
+### `embedded-json`
+
+Structured data embedded in the page becomes the root context. The source also accepts every [embedded selector](#embedded-data) option (`kind`, `selector`, `attribute`, `variable`, `match`, `all`):
+
+```json
+{
+  "type": "embedded-json",
+  "url": "https://shop.example/p/1",
+  "kind": "json-ld",
+  "match": "`@type` = 'Product'"
+}
+```
+
+- JSON responses are used as a single candidate.
+- JavaScript responses (`application/javascript`) are scanned as one script.
+- If nothing is found, or nothing matches, the source throws `ScraperSourceError` with code `DATA_NOT_FOUND`.
+
+### `rsc`
+
+Decoded React Server Component (React Flight) data becomes the root context. Accepts every [RSC selector](#react-server-components) option, plus `mode`:
+
+| `mode`             | Behaviour                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `inline` (default) | Fetches HTML and decodes Next.js App Router `self.__next_f.push(...)` data.          |
+| `standalone`       | Sends `RSC: 1` and `Accept: text/x-component`, and decodes the Flight body directly. |
+
+The response format is auto-detected either way. A page without Flight data throws `DATA_NOT_FOUND`; malformed Flight data throws `PARSE_FAILED`.
+
+### `xml`
+
+Parsed in XML mode (case-sensitive, CDATA, self-closing tags; DTD entities are not expanded). It is queried with CSS selectors. Escape namespace colons: `"css": "dc\\:creator"`.
+
+Prefer [`xpath`](#xpath) extractors for XML with namespaces: `{ "xpath": "//dc:creator", "namespaces": { "dc": "http://purl.org/dc/elements/1.1/" } }`, or simply `//creator` (unprefixed names match any namespace).
+
+### `text`
+
+The decoded body string is the root context. Use transforms such as `regex`, or JSONata.
+
+### `graphql`
+
+Sends a GraphQL request and makes the response's `data` the root context.
+
+```json
+{
+  "type": "graphql",
+  "url": "https://api.example/graphql",
+  "query": "query Product($id: ID!) { product(id: $id) { name price } }",
+  "operationName": "Product",
+  "queryVariables": { "jsonata": "{ 'id': id }" }
+}
+```
+
+| Property         | Description                                                                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `query`          | The GraphQL document. Required unless `persistedQuery` is set.                                                                                                                |
+| `operationName`  | Sent as `operationName`.                                                                                                                                                      |
+| `queryVariables` | GraphQL variables: a static object, or `{ "jsonata": "..." }` evaluated against the template variables (inputs, `variables`, and the pagination variable).                    |
+| `persistedQuery` | `{ "sha256Hash": "<hex>", "version"?: 1 }`, sent as `extensions.persistedQuery` (Apollo automatic persisted queries).                                                         |
+| `errors`         | `error` (default): a response with `errors` and no `data` fails with `GRAPHQL_ERROR`; partial data is kept with a `GRAPHQL_ERRORS` warning. `ignore`: never fail on `errors`. |
+
+Requests are `POST` with a JSON body by default. With `"request": { "method": "GET" }`, `query`, `variables`, `operationName`, and `extensions` are sent as query parameters (useful for CDN-cached persisted queries). `request.body` is not allowed. Cursor pagination works through `queryVariables`: `"pagination": { "type": "cursor", "variable": "after", ... }` with `"queryVariables": { "jsonata": "{ 'after': after }" }`.
+
+### `sitemap`
+
+Reads a sitemap and returns its entries as an array:
+
+```json
+{
+  "loc": "https://shop.example/p/1",
+  "lastmod": "2024-05-09T12:00:00.000Z",
+  "changefreq": "daily",
+  "priority": 0.8,
+  "images": [{ "loc": "…", "title": null, "caption": null }],
+  "videos": [],
+  "news": null,
+  "alternates": [{ "hreflang": "de", "href": "…" }],
+  "sitemap": "https://shop.example/sitemap.xml"
+}
+```
+
+- Accepts `<urlset>` sitemaps, `<sitemapindex>` indexes, plain-text sitemaps (one URL per line), and **robots.txt** (its `Sitemap:` lines). `.gz` files served without `Content-Encoding` are decompressed (up to 50 MB inflated; larger bodies fail with `LIMIT_EXCEEDED`).
+- With `recurse` (default `true`), child sitemaps of an index (or robots.txt) are fetched breadth-first, up to `maxSitemaps` (default `50`) documents. Child sitemaps that fail (HTTP error, timeout, network error, block page, bad XML) are skipped with a `SITEMAP_SKIPPED` warning; hitting the cap adds a `LIMIT_REACHED` warning. Child sitemaps on another origin are fetched without the definition's credentials (see [Requests](./requests.md#secrets)).
+- Google's image, video, and news extensions and `xhtml:link` hreflang alternates are read. `lastmod` is normalized to ISO 8601.
+
+### `feed`
+
+Normalizes RSS 0.9x/2.0, RSS 1.0 (RDF), Atom 1.0, and JSON Feed 1.x into one shape:
+
+```json
+{
+  "format": "rss",
+  "version": "2.0",
+  "title": "Blog",
+  "link": "https://blog.example/",
+  "feedUrl": "https://blog.example/rss",
+  "description": "…",
+  "language": "en",
+  "updated": "2024-05-06T10:00:00.000Z",
+  "image": null,
+  "authors": [],
+  "items": [
+    {
+      "id": "post-1",
+      "title": "Hello",
+      "link": "https://blog.example/hello",
+      "summary": "…",
+      "content": "<p>…</p>",
+      "published": "2024-05-05T09:30:00.000Z",
+      "updated": null,
+      "authors": [{ "name": "Jane", "email": null, "url": null }],
+      "categories": ["news"],
+      "enclosures": [{ "url": "…", "type": "audio/mpeg", "length": 123 }],
+      "image": "…"
+    }
+  ]
+}
+```
+
+Common extensions are read: `content:encoded`, Dublin Core, Media RSS, and iTunes images. Dates become ISO 8601 and URLs are resolved (honouring `xml:base`). Anything that is not a feed fails with `PARSE_FAILED`.
+
+### `csv`
+
+RFC 4180 CSV (quoted fields, `""` escapes, embedded newlines, CRLF/LF, BOM). The root context is an array of rows.
+
+| Property    | Default                                | Description                                                                                                                       |
+| ----------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `delimiter` | detected                               | Tab for `text/tab-separated-values` responses and `.tsv` URLs; otherwise the most frequent of `,` `;` tab `\|` in the first line. |
+| `header`    | `true` without `columns`, else `false` | Use the first row as column names (rows become objects). `false` gives arrays of strings (or objects keyed by `columns`).         |
+| `columns`   |                                        | Explicit column names. The first row is then data, unless `header` is `true`.                                                     |
+
+Duplicate or empty column names get suffixes (`name_2`, `column3`). Values are strings; use transforms (`number`, `date`, ...) to convert them.
+
+### Bodies and charsets
+
+Bodies are decoded using, in order: a byte-order mark, the `Content-Type` charset, or (for HTML/XML) a `<meta charset>` / XML declaration in the first 1024 bytes. The default is UTF-8.
+
+## Requests
+
+> See the [Requests, headers, and authentication guide](./requests.md) for worked examples.
+
+Request settings can be given **for the whole definition** (top-level `request`) and **per source** (`source.request`, `sources.<name>.request`, `follow.request`). A source's settings merge over the definition's: headers merge per name (case-insensitively, the source wins), and every other field is replaced.
+
+`request` is a JSON-serializable subset of the Fetch API's `RequestInit`, plus policies:
+
+```json
+{
+  "method": "POST",
+  "headers": { "Accept-Language": "en", "X-Query": { "jsonata": "$uppercase(query)" } },
+  "body": { "type": "json", "jsonata": "{ 'query': query, 'page': page }" },
+  "timeout": 10000,
+  "retry": { "retries": 3, "backoff": 500, "factor": 2, "maxDelay": 10000 },
+  "acceptStatus": [404],
+  "detectBotProtection": true,
+  "redirect": "follow",
+  "cache": "no-store"
+}
+```
+
+| Property                                                                                                       | Default                    | Description                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `method`                                                                                                       | `GET` (`POST` with a body) | HTTP method.                                                                                                                                                                                                                                                                     |
+| `headers`                                                                                                      |                            | Values are strings or `{ "jsonata": "..." }` evaluated against the template variables.                                                                                                                                                                                           |
+| `body`                                                                                                         |                            | `{ "type": "json" \| "form" \| "text", "value": ... }` or `{ "type": ..., "jsonata": "..." }`. `json` sets `Content-Type: application/json`; `form` encodes `application/x-www-form-urlencoded` (array values repeat the key); `text` uses `contentType` (default `text/plain`). |
+| `timeout`                                                                                                      | `30000`                    | Per-attempt timeout in milliseconds. `0` disables it.                                                                                                                                                                                                                            |
+| `retry`                                                                                                        | no retries                 | A number (retries), or a policy: `retries` (2), `backoff` ms (500), `factor` (2), `maxDelay` ms (10000), `statuses` (`[408, 425, 429, 500, 502, 503, 504]`), `respectRetryAfter` (true). Network errors and timeouts are retried too.                                            |
+| `acceptStatus`                                                                                                 |                            | Non-2xx statuses to treat as success.                                                                                                                                                                                                                                            |
+| `detectBotProtection`                                                                                          | `true`                     | Detect Cloudflare, Akamai, DataDome, HUMAN, Imperva, AWS WAF, Kasada, Sucuri, F5, Vercel, Anubis, Wordfence, and generic captcha pages, and fail with `BOT_PROTECTION`.                                                                                                          |
+| `redirect`, `credentials`, `cache`, `mode`, `referrer`, `referrerPolicy`, `integrity`, `keepalive`, `priority` |                            | Passed to `fetch`.                                                                                                                                                                                                                                                               |
+
+JSONata in `headers` and `body` receives the template variables (inputs + `variables` + pagination variable) as `$`, plus `$inputs` and `$page`.
+
+A default `Accept` header is set per source type (for example `application/json` for `json`). No `User-Agent` is set, so your runtime's default is used; set one in `headers` or `fetchOptions` if needed.
+
+### Merge policy with runtime `fetchOptions`
+
+The options are applied in this order, later ones winning:
+
+1. Library defaults: `Accept` per source type, `redirect: "follow"`.
+2. The definition's top-level `request`.
+3. The source's own `request` (method, headers, body, `RequestInit` fields).
+4. Runtime `fetchOptions`, applied to **every** request in the run:
+   - scalar fields (`method`, `cache`, `body`, ...) replace the definition's;
+   - `headers` merge **per header name**, with the runtime winning;
+   - `signal` is combined with the per-attempt timeout (whichever fires first aborts the request).
+
+Responses to identical `GET` requests (same URL and headers) are shared within a run. For example, an `html` source and an `embedded-json` named source on the same URL make one request.
+
+## Pagination
+
+```json
+{ "type": "next", "next": { "css": "a[rel=next]", "attr": "href" }, "maxPages": 20 }
+```
+
+| Type        | Fields                              | Behaviour                                                                                                                                                             |
+| ----------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `next`      | `next`: extractor                   | Extracts the next page URL from each page. Relative URLs are resolved against the page. Stops when the URL is missing or not http(s) (`javascript:`, `mailto:`, ...). |
+| `increment` | `variable`, `start` (1), `step` (1) | Sets a numeric template variable (page number or offset). The variable must appear in the URL template.                                                               |
+| `cursor`    | `variable`, `cursor`: extractor     | Extracts a cursor from each page and sets it as a template variable for the next request. It is unset on the first request. Stops when the cursor is missing.         |
+
+Shared options:
+
+| Option          | Default  | Description                                                                                                                                                                                   |
+| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maxPages`      | `10`     | Hard cap on pages, including the first.                                                                                                                                                       |
+| `stopWhen`      |          | Extractor evaluated against each page's document. A truthy result stops after that page.                                                                                                      |
+| `stopWhenEmpty` | `true`   | Stop (and discard the page) when the page's extracted result is missing (`null`, `[]`, ...). The extractor's `default`/`missing` policy applies to the **combined** result, not to each page. |
+| `combine`       | `concat` | `concat` flattens array results into one array (other results are appended). `pages` returns one entry per page.                                                                              |
+
+Every pagination type stops when a page repeats, which prevents loops: for `next`, when its final URL repeats; for `increment` and `cursor`, when the final URL **and** the response body repeat. GraphQL and POST pages may share a URL, and this also catches redirects back to page 1 and page variables the request ignores. The reason pagination stopped is reported as a `PAGINATION_STOPPED` diagnostic. The page number is available to JSONata as `$page`.
+
+Pagination works on the root source, on named sources, and inside `follow`. `increment` and `cursor` need a URI template, not an extracted URL.
+
+## Extractors
+
+An extractor is an object. It has **at most one kind key**, which determines how it selects a value from the current context, plus shared modifiers.
+
+### Kinds
+
+| Kind                   | Example                                                           | Selects                                                                                                           |
+| ---------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `css`                  | `{ "css": "h1" }`                                                 | Elements matching a CSS selector (or an ordered list of fallback selectors) among the context's descendants.      |
+| `jsonata`              | `{ "jsonata": "items[price > 10].name" }`                         | The result of a JSONata expression with the context as `$`.                                                       |
+| `path`                 | `{ "path": "/items/0/name" }`                                     | The value at an RFC 6901 JSON Pointer.                                                                            |
+| `const`                | `{ "const": "USD" }`                                              | A literal value.                                                                                                  |
+| `first`                | `{ "first": [ {...}, {...} ] }`                                   | The first alternative whose result is not missing (fallbacks).                                                    |
+| `merge`                | `{ "merge": [ {...}, {...} ] }`                                   | Shallow-merged object results (later non-missing values win). If every result is an array, they are concatenated. |
+| `if` / `then` / `else` | `{ "if": {...}, "then": {...}, "else": {...} }`                   | `then` when `if` is truthy, otherwise `else` (missing when there is no `else`).                                   |
+| `pipe`                 | `{ "pipe": [ {...}, {...} ] }`                                    | Each stage's result becomes the next stage's context. Stops at the first missing result.                          |
+| `follow`               | `{ "follow": { "type": "html", "url": {...} }, "fields": {...} }` | Fetches another document and extracts from it.                                                                    |
+| `$ref`                 | `{ "$ref": "#/fragments/price" }`                                 | A reusable extractor elsewhere in the definition (a JSON Pointer). Recursion is allowed.                          |
+| `xpath`                | `{ "xpath": "//li[@class='item']/a/@href", "all": true }`         | XPath 1.0 over HTML/XML: elements, attributes, text nodes, or a scalar (`count()`, `string()`, booleans).         |
+| _(none)_               | `{ "fields": {...} }`                                             | The current context itself (or its `from` representation).                                                        |
+
+### Modifiers (any kind)
+
+| Modifier      | Description                                                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from`        | Read from another [data representation](#data-references-from) instead of the current context.                                                                        |
+| `let`         | `{ "name": <extractor> }`: values evaluated first, then exposed to nested JSONata as `$name` and to `"from": { "var": "name" }`. Later bindings can use earlier ones. |
+| `all`         | Select every match or item. The result is always an array (`[]` when nothing matched), and `fields`/`extract` apply to each item.                                     |
+| `fields`      | Build an object: `{ "key": <extractor> }`, each evaluated against the selected value.                                                                                 |
+| `extract`     | Apply one nested extractor to the selected value. Cannot be combined with `fields`.                                                                                   |
+| `filter`      | A JSONata predicate evaluated per item of an array result. Falsy items are removed.                                                                                   |
+| `transform`   | A [transform](#transforms) step or a list of steps.                                                                                                                   |
+| `default`     | The value used when the result is missing.                                                                                                                            |
+| `missing`     | `null` (default), `omit`, or `error`. See [Missing values](#missing-values).                                                                                          |
+| `description` | A string, ignored at runtime.                                                                                                                                         |
+
+### `css`
+
+```json
+{
+  "css": [".sale-price", ".price"],
+  "attr": "content",
+  "value": "text",
+  "resolveUrls": true,
+  "all": false
+}
+```
+
+- `css`: a selector, or fallback selectors tried **in order** until one matches anything. A CSS comma list instead returns document order.
+- Matching is against **descendants** of the context. Use `:scope` to refer to the context element itself: `":scope > li"`, `":scope.sold-out"`, `{ "css": ":scope", "attr": "data-id" }`.
+- Without `all`, only the **first** match is used.
+- `attr`: read an attribute. URL attributes are resolved against the document base URL unless `resolveUrls` is `false`: `href`, `src`, `action`, `formaction`, `poster`, `cite`, `data`, `background`, `longdesc`, `manifest`, `codebase`, `itemid`, `data-src`, `data-href`, `data-url`, `data-original`, `data-lazy-src`, plus every candidate in `srcset`, `imagesrcset`, and `data-srcset`.
+- `value` (cannot be combined with `attr`):
+
+| `value`              | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text` (default)     | Text content, trimmed, with whitespace runs collapsed.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `rawText`            | Text content exactly as in the document.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `ownText`            | Text of direct child text nodes only, collapsed.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `html` / `outerHtml` | Inner / outer HTML.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `tag`                | Lower-case tag name.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `attrs`              | All attributes as an object.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `exists`             | `true`/`false`. Never missing.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `count`              | Number of matches. Never missing.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `table`              | A `<table>` as rows. Cells are laid out on a grid, so `colspan` **and** `rowspan` cells repeat across what they cover. Header rows (`<thead>`, or leading rows of only `<th>`) key each row object; multi-row headers join with `" / "` (`"Price / Min"`); duplicate/empty headers get suffixes (`Name_2`, `column3`). Row spans end with their row group (`<thead>`/`<tbody>`/`<tfoot>`). Without headers, rows are arrays. Output is capped at 100,000 cells and 1,000 columns. |
+| `element`            | The element itself, as context. This is the default when `fields` or `extract` is present.                                                                                                                                                                                                                                                                                                                                                                                        |
+
+- If the context is a **string**, it is parsed as an HTML fragment. CSS can therefore query HTML found inside JSON, or the output of a `"value": "html"` stage.
+
+### `xpath`
+
+```json
+{ "xpath": ["//h1[@itemprop='name']", "//h1"], "value": "text" }
+```
+
+XPath 1.0 (via the [`xpath`](https://www.npmjs.com/package/xpath) package) over the same parse5 tree CSS uses, so the two mix freely: an `xpath` extractor can select elements whose `fields` use `css`, and vice versa.
+
+- `xpath`: an expression, or fallback expressions tried in order until one yields a non-empty result.
+- **Node results** use the first node (or every node with `all`). Elements give their text (`value`: `text` (default), `rawText`, `html`, `outerHtml`, or `element`, the default with `fields`/`extract`). Attribute nodes give their value; URL attributes are resolved like `css` unless `resolveUrls` is `false`. Text nodes give their text.
+- **Scalar results** are returned as is: `count(//li)` is a number, `boolean(//nav)` a boolean, `string(//h1)` / `normalize-space(//p)` a string.
+- Relative expressions (`./a`, `.//span`) are evaluated against the context element; absolute ones (`//h1`) against its document.
+- HTML name tests are case-insensitive. Unprefixed name tests match elements in **any** namespace (so `//entry` works on Atom); for explicit namespaces pass `"namespaces": { "atom": "http://www.w3.org/2005/Atom" }` and use `//atom:entry`.
+- Invalid expressions are reported by `validateDefinition()`.
+
+### `jsonata`
+
+The expression receives the context as `$`. Bindings:
+
+| Binding                        | Value                                                               |
+| ------------------------------ | ------------------------------------------------------------------- |
+| `$inputs`                      | Validated inputs.                                                   |
+| `$url`                         | The current document's final URL.                                   |
+| `$response`                    | `{ url, status, headers, contentType }` (secret headers redacted).  |
+| `$page`                        | The current page number (1-based).                                  |
+| `$<let name>`                  | `let` bindings.                                                     |
+| `$resolveUrl(url, base?)`      | Resolve against the document base URL.                              |
+| `$parseNumber(text, decimal?)` | The same parser as the `number` transform.                          |
+| `$parseDate(value, unit?)`     | ISO 8601 string, or undefined (same rules as the `date` transform). |
+| `$collapseWhitespace(text)`    | Collapses whitespace.                                               |
+
+JSONata returns a single value when a path matches exactly one item. Use `all: true` (or `[]` in the expression) when you always want an array. JSONata cannot run against an HTML element; select a value first, or use `from`. Expressions have a time limit, a stack-depth limit (500), and a sequence-length limit; see [Limits](#limits).
+
+**Gotcha:** missing fields built with `fields` are JSON `null`, and JSONata throws on comparisons such as `null > 10`. Guard with `$type(price) = 'number' and price > 10`, or use `"missing": "omit"`.
+
+### `follow`
+
+```json
+{
+  "follow": {
+    "type": "json",
+    "url": "https://api.example/reviews{?sku,limit}",
+    "variables": { "sku": { "css": ":scope", "attr": "data-sku" } },
+    "request": { "headers": { "Accept": "application/json" } }
+  },
+  "extract": { "jsonata": "reviews.rating" }
+}
+```
+
+`follow` takes any source definition, with `url` replaced by either of these:
+
+- **an RFC 6570 template**, expanded with inputs, `let` bindings, and `follow.variables` (evaluated against the current context). Relative results resolve against the current document.
+- **an extractor** producing a URL, or an **array of URLs**. Each is resolved against the current document and fetched with bounded concurrency (`limits.concurrency`). Values that are not http(s) URLs (including `javascript:` and `mailto:` links) are skipped with a diagnostic.
+
+`fields`/`extract` then apply to each followed document's root context. A single URL gives a single result; an array of URLs (or `all: true`) gives an array. Followed sources may paginate. Nesting depth is capped by `limits.maxDepth`.
+
+### `$ref` and fragments
+
+```json
+{
+  "fragments": {
+    "comment": {
+      "fields": {
+        "text": { "css": ":scope > p" },
+        "replies": {
+          "css": ":scope > ul > li",
+          "all": true,
+          "extract": { "$ref": "#/fragments/comment" }
+        }
+      }
+    }
+  }
+}
+```
+
+`$ref` must be a local JSON Pointer to an extractor under `#/fragments/...` or `#/extract`. Expansion depth is capped at 200, so a fragment that references itself without consuming data fails with `LIMIT_EXCEEDED`. A `$ref` extractor may add its own modifiers, which apply after the referenced extractor (for example `{ "$ref": "#/fragments/price", "transform": { "jsonata": "$ * 100" } }`).
+
+## Data references (`from`)
+
+| `from`                       | Value                                                                                                                                                                         | Requires              |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `"document"`                 | Root context of the current document (escapes nested scopes).                                                                                                                 |                       |
+| `"response"`                 | `{ url, status, headers, contentType }`.                                                                                                                                      |                       |
+| `"inputs"`                   | Validated inputs.                                                                                                                                                             |                       |
+| `"jsonLd"`                   | Every JSON-LD node (`@graph` flattened; nodes inherit the `@context`).                                                                                                        | HTML                  |
+| `"jsonScripts"`              | Every parsed `application/json`-style script value.                                                                                                                           | HTML                  |
+| `"embedded"`                 | Every embedded candidate as `{ kind, name?, value }`.                                                                                                                         | HTML                  |
+| `"nextData"`                 | Next.js `__NEXT_DATA__`.                                                                                                                                                      | HTML                  |
+| `"rsc"`                      | Normalized RSC payload `{ root, chunks, elements, props }`.                                                                                                                   | HTML or Flight        |
+| `"metadata"`                 | `{ url, title, description, canonical, lang, meta, openGraph, openGraphObjects, twitter, dublinCore, links, feeds, icons, jsonLd, microdata }`.                               | HTML                  |
+| `"openGraph"`                | Open Graph-style properties (`og:*`, `article:*`, `product:*`, ...) as a flat object. Repeated properties become arrays.                                                      | HTML                  |
+| `"openGraphObjects"`         | Open Graph grouped per [structured properties](https://ogp.me/#structured): `{ title, type, image: [{ url, width, height, alt }], article: { published_time, tag: [...] } }`. | HTML                  |
+| `"microdata"`                | WHATWG microdata items.                                                                                                                                                       | HTML                  |
+| `"microformats"`             | Microformats2 (`h-card`, `h-entry`, `h-product`, ..., plus classic microformats backcompat): `{ items, rels, "rel-urls" }`.                                                   | HTML                  |
+| `"rdfa"`                     | RDFa Lite 1.1 items `{ type, id?, vocabulary?, properties }`, the document's own properties first (`type: []`).                                                               | HTML                  |
+| `"article"`                  | Readable article `{ title, byline, excerpt, siteName, lang, dir, publishedTime, content, textContent, length }`.                                                              | HTML + optional peers |
+| `{ "embedded": <selector> }` | Selected [embedded data](#embedded-data).                                                                                                                                     | HTML                  |
+| `{ "rsc": <selector> }`      | Selected [RSC data](#react-server-components).                                                                                                                                | HTML or Flight        |
+| `{ "source": "<name>" }`     | Root context of a named source (fetched once per run; pagination supported).                                                                                                  |                       |
+| `{ "var": "<name>" }`        | A `let` binding.                                                                                                                                                              |                       |
+
+`"article"` needs the optional peer dependencies `@mozilla/readability` and `linkedom`. Without them it fails with `OPTIONAL_DEPENDENCY_MISSING`.
+
+`from` is resolved first; `let` and the kind then operate on the new context.
+
+## Transforms
+
+`transform` is a step or a list of steps, applied in order to non-missing values. **Scalar steps map over arrays element by element**. Array steps (`first`, `last`, `unique`, `compact`, `flatten`, `reverse`, `length`, `join`, `slice`) and `jsonata` operate on the whole value.
+
+| Step                                                                                        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"trim"`, `"collapseWhitespace"`, `"lowercase"`, `"uppercase"`                              | String cleanup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `"stripTags"`                                                                               | Converts an HTML string to collapsed text. Block-level elements and `<br>` separate words (`<li>A</li><li>B</li>` → `A B`).                                                                                                                                                                                                                                                                                                                                                                  |
+| `"string"`                                                                                  | Converts a value to a string (JSON for objects).                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `"number"`, `{ "number": { "decimal": "," } }`                                              | Parses the first number in the text: `"$1,299.99"`, `"1.299,99 €"`, `"12,5"`, `"1 234"`, `"-3.5%"`. A sign attached to a word is not a sign (`"SKU-123"` → 123), and space grouping must be real thousands groups (`"Sizes 10 12"` → 10). Without `decimal`, the separator is inferred: when both `.` and `,` appear, the last one is the decimal separator; a single separator followed by exactly three digits is a thousands separator, unless the integer part is `0` (`"0.500"` → 0.5). |
+| `"integer"`                                                                                 | `number`, then truncated.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `"boolean"`                                                                                 | `true/yes/y/on/1/checked/enabled` → `true`; `false/no/n/off/0/unchecked/disabled` → `false`.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `"date"`, `{ "date": { "picture": "[D01]/[M01]/[Y0001]" } }`, `{ "date": { "unit": "s" } }` | Gives an ISO 8601 UTC string. Accepts ISO 8601 / RFC 2822 (via `Date.parse`) and epoch numbers (numbers below 10¹¹ are seconds unless `unit` is set). Timestamps without a zone or offset are interpreted as **UTC**, so results never depend on the host timezone. Values outside the `Date` range are unparsable. `picture` uses XPath F&O picture strings through JSONata `$toMillis`.                                                                                                    |
+| `"json"`                                                                                    | Parses a JSON string (tolerant: control characters, comments, trailing commas).                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `"url"`, `{ "url": { "base": "https://..." } }`                                             | Resolves a relative URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `{ "regex": "...", "flags": "i", "group": 1, "all": false }`                                | Match. Returns `group` (a number or a name). Without `group`, returns group 1 if the pattern has groups, else the whole match. With `all`, returns every match.                                                                                                                                                                                                                                                                                                                              |
+| `{ "replace": "...", "with": "$2, $1", "flags": "g" }`                                      | Regex replacement. Global by default.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `{ "split": "," }`                                                                          | Splits on a literal separator, trims parts, and drops empty parts.                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `{ "join": ", " }`                                                                          | Joins array items, skipping missing ones.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `{ "slice": [start, end] }`                                                                 | `Array.prototype.slice`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `"first"`, `"last"`                                                                         | First/last non-missing item.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `"unique"`, `"compact"`, `"flatten"`, `"reverse"`, `"length"`                               | Array utilities. `length` also counts string code points.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `{ "map": { "InStock": true }, "default": false }`                                          | Lookup table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `{ "jsonata": "$ * 100" }`                                                                  | Arbitrary JSONata over the value.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+
+Parse steps (`number`, `integer`, `boolean`, `date`, `json`, `url`) that cannot parse their input produce a **missing** value plus an `UNPARSABLE_VALUE` warning diagnostic, so `default`/`missing` apply. Type errors (for example `uppercase` on an object) and invalid regular expressions throw `ScraperExtractionError` with code `TRANSFORM_FAILED`.
+
+## Missing values
+
+ScrapeLoom uses one definition of **missing** everywhere (defaults, fallbacks, pagination stop conditions): `undefined`, `null`, `""`, `NaN`, or `[]`. `false`, `0`, and `{}` are values.
+
+When an extractor's result is missing:
+
+1. If `default` is set, the default is used (with a `DEFAULT_USED` diagnostic).
+2. Otherwise `missing` decides:
+   - `"null"` (default): `null`, or `[]` with `all` (a `MISSING_VALUE` diagnostic).
+   - `"omit"`: the key is left out of the parent object (or the item out of an array).
+   - `"error"`: throws `ScraperExtractionError` with code `MISSING_VALUE` and the extraction `path`.
+
+Output objects therefore always have a stable shape, unless you opt into `omit`. Expected missing data never throws. Unexpected failures always throw: invalid expressions, wrong context types, and failed requests.
+
+## Embedded data
+
+An embedded selector picks payloads from a page:
+
+| Option      | Description                                                                                                                                                                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`      | One kind or a list. All kinds by default.                                                                                                                                                                               |
+| `selector`  | A CSS selector restricting which elements are inspected.                                                                                                                                                                |
+| `attribute` | Reads JSON from this attribute (kind `attribute`). It implies the `attribute` kind when `kind` is not given.                                                                                                            |
+| `variable`  | JavaScript assignment targets, e.g. `"window.__INITIAL_STATE__"` (kind `assignment`). It implies the `assignment` kind when `kind` is not given. `window.`, `self.`, `globalThis.`, and `["..."]` forms are equivalent. |
+| `match`     | A JSONata predicate. Only candidates for which it is truthy are kept.                                                                                                                                                   |
+| `all`       | Return every matching candidate (an array) instead of the first.                                                                                                                                                        |
+
+| Kind           | Discovers                                                                                                                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `json-ld`      | `<script type="application/ld+json">`. Top-level arrays and `@graph` are flattened into individual nodes. Repairs comments, trailing commas, raw newlines, comment/CDATA wrappers, and HTML-escaped quotes. Malformed blocks are skipped individually.                                                       |
+| `json`         | `<script type="application/json">`, `application/*+json`, `text/json`. The candidate name is the `id` or `data-url`.                                                                                                                                                                                         |
+| `next-data`    | Next.js Pages Router `<script id="__NEXT_DATA__">`.                                                                                                                                                                                                                                                          |
+| `nuxt`         | Nuxt 3 `__NUXT_DATA__` (devalue format, with Nuxt reactivity wrappers unwrapped) and Nuxt 2 `window.__NUXT__` (literal-only IIFEs).                                                                                                                                                                          |
+| `remix`        | `window.__remixContext`.                                                                                                                                                                                                                                                                                     |
+| `react-router` | `window.__reactRouterContext`, merged with the streamed turbo-stream data from `streamController.enqueue(...)` calls.                                                                                                                                                                                        |
+| `apollo`       | `window.__APOLLO_STATE__`.                                                                                                                                                                                                                                                                                   |
+| `inertia`      | Inertia.js `data-page` attributes (and `<script data-page type="application/json">`).                                                                                                                                                                                                                        |
+| `astro`        | `<astro-island props="...">`, decoded from Astro's prop serialization. The name is the component name.                                                                                                                                                                                                       |
+| `assignment`   | `window.X = …`, `X = …`, and `var/let/const X = …` with a literal value. Automatic discovery accepts names starting with `__` and names like `INITIAL_STATE`, `PRELOADED_STATE`, `APP_DATA`, `SERVER_PROPS`, `PAGE_CONFIG`, but only for object/array values. With `variable`, exactly those names are read. |
+| `attribute`    | JSON in `attribute` on elements matching `selector`.                                                                                                                                                                                                                                                         |
+| `sveltekit`    | SvelteKit server `load` data from the start script (`const data = [...]` / `kit.start(...)` / early `start({ hydrate })`), as `{ nodes, data }` (`data` merges layout and page data), plus `data-sveltekit-fetched` responses as `{ url, status, body }`.                                                    |
+| `qwik`         | `<script type="qwik/json">` state, raw (Qwik's object graph is not resolved).                                                                                                                                                                                                                                |
+| `angular`      | Angular TransferState: `<script id="ng-state">` and legacy `<app>-state` scripts with `&q;` escaping. Without this kind, `ng-state` is a plain `json` candidate.                                                                                                                                             |
+| `gatsby`       | `{ pagePath, pageDataUrl, compilationHash }` from `window.pagePath`. Gatsby keeps page data in `page-data.json`; `follow` the `pageDataUrl`.                                                                                                                                                                 |
+| `shopify`      | `ShopifyAnalytics.meta` (product, variants, page type, currency) and `ProductJson-*` / `data-product-json` scripts.                                                                                                                                                                                          |
+
+**Scripts are never executed.** JavaScript is parsed with acorn and only literal-shaped syntax is converted. That includes objects, arrays, strings, numbers, booleans, `null`, `undefined`, `NaN`, `Infinity`, `!0`/`!1`, unary `-`/`+`, string concatenation, template literals, `JSON.parse("<literal>")`, `new Date(<literal>)` (converted to an ISO string), `Object.freeze(...)`, and literal-only IIFEs such as `(function(a){return {x:a}})("v")`. Function values and non-literal expressions become `undefined` (dropped).
+
+All embedded values are normalized to plain JSON-friendly data: `Date` becomes an ISO string, `BigInt` a decimal string, `Map` an object, `Set` an array. Shared references stay shared, and cycles become `null`.
+
+## React Server Components
+
+An RSC selector:
+
+| Option   | Description                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| `select` | `payload` (default without `match`), `props` (default with `match`), `elements`, `root`, or `chunks`. |
+| `match`  | A JSONata predicate. Selects the first matching item of the selection.                                |
+| `all`    | With `match`, every matching item.                                                                    |
+
+The normalized payload:
+
+```json
+{
+  "root": { "$$typeof": "react.element", "type": "html", "key": null, "props": { "children": [] } },
+  "chunks": { "0": {}, "4": { "name": "Widget" } },
+  "elements": [
+    {
+      "$$typeof": "react.element",
+      "type": "ProductCard",
+      "key": null,
+      "props": { "product": { "name": "Widget" } },
+      "module": { "id": "9275", "chunks": ["931"], "name": "ProductCard" }
+    }
+  ],
+  "props": [{ "product": { "name": "Widget" } }]
+}
+```
+
+- **Elements:** each React element becomes `{ $$typeof: "react.element", type, key, props }`. `type` is the HTML tag, the client component's export name (`default` for default exports), or the symbol name (`react.fragment`, `react.suspense`). Client components also carry `module: { id, chunks, name }`.
+- **References** (`$1`, `$L1` lazy, `$@1` promises) are resolved to the referenced chunk's value. Text rows (`T`) become strings and `$D` dates become ISO strings. Cycles become `{ "$ref": "<id>" }`.
+- **Order:** `elements` and `props` are breadth-first over the root tree, then over other chunks.
+- **Inline payloads** support Next.js text rows (`[1, "..."]`) and base64 binary rows (`[3, "..."]`), split across any number of scripts.
+
+## Limits
+
+| Limit               | Default | Description                                                                                   |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `maxRequests`       | `100`   | Maximum requests per run, not counting retries. Exceeding it throws `REQUEST_LIMIT_EXCEEDED`. |
+| `concurrency`       | `4`     | Concurrent requests when following lists of URLs.                                             |
+| `maxDepth`          | `5`     | Maximum `follow` nesting. Exceeding it throws `LIMIT_EXCEEDED`.                               |
+| `delay`             | `0`     | Minimum milliseconds between the start of consecutive requests.                               |
+| `expressionTimeout` | `5000`  | Maximum milliseconds per JSONata evaluation (at least 1).                                     |
+
+## Execution order and semantics
+
+For each extractor: `from` → `let` → kind selection → `all` (array-ify) → `fields`/`extract` (per item with `all`) → `filter` → `transform` → `default`/`missing`.
+
+- Fields are evaluated sequentially in declaration order, so diagnostics are deterministic. Followed URL lists run concurrently, and output order is preserved.
+- HTML elements never leak into output. An element that reaches an output position becomes its collapsed text.
+- Definitions are compiled once per object (cached in a `WeakMap`). Treat definitions as immutable after the first run.
+- `run()` returns the extracted data, or `null` when the root result is missing.

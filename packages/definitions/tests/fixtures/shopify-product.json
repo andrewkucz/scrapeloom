@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example/products/trail-runner.js"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\n \"id\": 7012345678901,\n \"title\": \"Trail Runner 3\",\n \"handle\": \"trail-runner\",\n \"description\": \"<p>A lightweight trail shoe.</p>\",\n \"published_at\": \"2024-01-15T10:00:00-05:00\",\n \"created_at\": \"2024-01-10T09:00:00-05:00\",\n \"vendor\": \"Example Outfitters\",\n \"type\": \"Shoes\",\n \"tags\": [\n  \"running\",\n  \"trail\"\n ],\n \"price\": 12900,\n \"price_min\": 12900,\n \"price_max\": 13900,\n \"available\": true,\n \"price_varies\": true,\n \"compare_at_price\": null,\n \"compare_at_price_min\": 0,\n \"compare_at_price_max\": 0,\n \"compare_at_price_varies\": false,\n \"variants\": [\n  {\n   \"id\": 41000000000001,\n   \"title\": \"Black / 9\",\n   \"option1\": \"Black\",\n   \"option2\": \"9\",\n   \"sku\": \"TR3-BLK-9\",\n   \"available\": true,\n   \"price\": 12900\n  },\n  {\n   \"id\": 41000000000002,\n   \"title\": \"Black / 10\",\n   \"option1\": \"Black\",\n   \"option2\": \"10\",\n   \"sku\": \"TR3-BLK-10\",\n   \"available\": false,\n   \"price\": 13900\n  }\n ],\n \"images\": [\n  \"//shop.example/cdn/shop/products/tr3-side.jpg?v=1705000000\",\n  \"//shop.example/cdn/shop/products/tr3-top.jpg?v=1705000000\"\n ],\n \"featured_image\": \"//shop.example/cdn/shop/products/tr3-side.jpg?v=1705000000\",\n \"options\": [\n  {\n   \"name\": \"Color\",\n   \"position\": 1,\n   \"values\": [\n    \"Black\"\n   ]\n  },\n  {\n   \"name\": \"Size\",\n   \"position\": 2,\n   \"values\": [\n    \"9\",\n    \"10\"\n   ]\n  }\n ],\n \"url\": \"/products/trail-runner\"\n}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,3523 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "title": "ScrapeLoom scraper definition",
+  "description": "A declarative, JSON-serializable scraper definition for @scrapeloom/core.",
+  "$ref": "#/definitions/ScraperDefinition",
+  "definitions": {
+    "ScraperDefinition": {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "description": "Optional JSON Schema URI for editor support. Ignored at runtime."
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable identifier. Included in errors and diagnostics."
+        },
+        "description": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "description": "Free-form version of this definition (not the library version)."
+        },
+        "inputs": {
+          "$ref": "#/definitions/JsonSchema",
+          "description": "JSON Schema (draft 2020-12) for the runtime `inputs`. When present, inputs are always validated before any request is made."
+        },
+        "urlPattern": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "The URLs this definition handles, as WHATWG URLPattern strings. With `run(definition, { url })`, the first matching pattern's named groups become inputs (and a URL that matches none is rejected before any request). Also used to route a URL to the right definition.",
+          "examples": [
+            "https://github.com/:owner/:repo{/*}?"
+          ]
+        },
+        "source": {
+          "$ref": "#/definitions/SourceDefinition",
+          "description": "The primary data source. Its document is the root extraction context."
+        },
+        "sources": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/SourceDefinition"
+          },
+          "description": "Additional named sources, fetched lazily (at most once per run) when an extractor references them with `from: { source: \"<name>\" }`."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "How to turn the source document into output data."
+        },
+        "fragments": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Reusable extractors, referenced with `{ \"$ref\": \"#/fragments/<name>\" }`."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "Default request settings for every request the definition makes (the primary source, named sources, `follow`, and pagination). Each source's own `request` is merged over these: headers merge per name, every other field is replaced.",
+          "examples": [
+            {
+              "headers": {
+                "User-Agent": "my-bot/1.0 (+https://example.com/bot)"
+              },
+              "retry": 2
+            }
+          ]
+        },
+        "limits": {
+          "$ref": "#/definitions/Limits",
+          "description": "Execution limits that protect against runaway definitions."
+        },
+        "example": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "A JSON illustration of the expected output. Required for documentation and tooling; it is never used to validate results or infer types."
+        },
+        "exampleInputs": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/JsonValue"
+          },
+          "description": "The inputs that produced `example`. Used by `testScraper()`, `inspect()` drafts, and tooling to re-run the example. Validated against `inputs`."
+        },
+        "exampleUrl": {
+          "type": "string",
+          "description": "A URL that produces `example` (an alternative to `exampleInputs`, merged under it when both are given). Resolved to inputs like `run({ url })`."
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/JsonValue"
+          },
+          "description": "Free-form metadata (tags, authorship, ...). Ignored at runtime."
+        }
+      },
+      "required": [
+        "name",
+        "source",
+        "extract",
+        "example"
+      ],
+      "additionalProperties": false,
+      "description": "A declarative, JSON-serializable scraper definition.\n\n```json {   \"name\": \"product\",   \"inputs\": { \"type\": \"object\", \"properties\": { \"id\": { \"type\": \"string\" } }, \"required\": [\"id\"] },   \"source\": { \"type\": \"html\", \"url\": \"https://shop.example/products/{id}\" },   \"extract\": { \"fields\": { \"title\": { \"css\": \"h1\" } } },   \"example\": { \"title\": \"Widget\" } } ```",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "JsonSchema": {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "$id": {
+          "type": "string"
+        },
+        "$ref": {
+          "type": "string"
+        },
+        "$defs": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/JsonSchema"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/JsonSchemaType"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/JsonSchemaType"
+              }
+            }
+          ]
+        },
+        "enum": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/JsonValue"
+          }
+        },
+        "const": {
+          "$ref": "#/definitions/JsonValue"
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/JsonValue"
+          }
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/JsonSchema"
+          }
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/JsonSchema"
+            }
+          ]
+        },
+        "items": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/JsonSchema"
+            }
+          ]
+        },
+        "prefixItems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/JsonSchema"
+          }
+        },
+        "minItems": {
+          "type": "number"
+        },
+        "maxItems": {
+          "type": "number"
+        },
+        "uniqueItems": {
+          "type": "boolean"
+        },
+        "minLength": {
+          "type": "number"
+        },
+        "maxLength": {
+          "type": "number"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "exclusiveMinimum": {
+          "type": "number"
+        },
+        "exclusiveMaximum": {
+          "type": "number"
+        },
+        "multipleOf": {
+          "type": "number"
+        },
+        "allOf": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/JsonSchema"
+          }
+        },
+        "anyOf": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/JsonSchema"
+          }
+        },
+        "oneOf": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/JsonSchema"
+          }
+        },
+        "not": {
+          "$ref": "#/definitions/JsonSchema"
+        },
+        "if": {
+          "$ref": "#/definitions/JsonSchema"
+        },
+        "then": {
+          "$ref": "#/definitions/JsonSchema"
+        },
+        "else": {
+          "$ref": "#/definitions/JsonSchema"
+        }
+      },
+      "additionalProperties": {},
+      "description": "A JSON Schema (draft 2020-12) document. Kept intentionally open: any valid 2020-12 schema is accepted, with the most common keywords typed for autocomplete."
+    },
+    "JsonSchemaType": {
+      "type": "string",
+      "enum": [
+        "string",
+        "number",
+        "integer",
+        "boolean",
+        "object",
+        "array",
+        "null"
+      ]
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/JsonValue"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/JsonValue"
+          }
+        }
+      ],
+      "description": "Any JSON-serializable value."
+    },
+    "SourceDefinition": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/JsonSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/HtmlSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/EmbeddedJsonSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/RscSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/XmlSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/TextSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/GraphqlSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/SitemapSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/FeedSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/CsvSourceDefinition"
+        }
+      ],
+      "description": "Every supported source type."
+    },
+    "JsonSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "json"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "json",
+            "ndjson",
+            "jsonp",
+            "turbo-stream",
+            "remix-deferred"
+          ],
+          "description": "Body format. `auto` (default) detects by `Content-Type` and falls back to JSON. `ndjson` yields an array of lines; `jsonp` unwraps `callback(...)`; `turbo-stream` decodes React Router 7 / Remix single-fetch `.data` responses; `remix-deferred` decodes Remix v1/v2 `defer()` responses."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "A JSON API response. The parsed body is the root context. `format` also decodes common JSON-based framework wire formats.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "Extractor": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/CssExtractor"
+        },
+        {
+          "$ref": "#/definitions/XPathExtractor"
+        },
+        {
+          "$ref": "#/definitions/JsonataExtractor"
+        },
+        {
+          "$ref": "#/definitions/PathExtractor"
+        },
+        {
+          "$ref": "#/definitions/ConstExtractor"
+        },
+        {
+          "$ref": "#/definitions/FirstExtractor"
+        },
+        {
+          "$ref": "#/definitions/MergeExtractor"
+        },
+        {
+          "$ref": "#/definitions/ConditionalExtractor"
+        },
+        {
+          "$ref": "#/definitions/PipeExtractor"
+        },
+        {
+          "$ref": "#/definitions/FollowExtractor"
+        },
+        {
+          "$ref": "#/definitions/RefExtractor"
+        },
+        {
+          "$ref": "#/definitions/ContextExtractor"
+        }
+      ],
+      "description": "A declarative extraction step."
+    },
+    "CssExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "css": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "A CSS selector, or fallback selectors tried in order until one matches."
+        },
+        "value": {
+          "$ref": "#/definitions/CssValue",
+          "description": "What to read from matched elements. Default `text` (or `element` with `fields`/`extract`)."
+        },
+        "attr": {
+          "type": "string",
+          "description": "Read an attribute instead (`href`, `src`, `data-id`, ...)."
+        },
+        "resolveUrls": {
+          "type": "boolean",
+          "description": "Resolve URL attributes (`href`, `src`, `srcset`, `action`, `poster`, ...) against the document base URL. Default `true`."
+        }
+      },
+      "required": [
+        "css"
+      ],
+      "additionalProperties": false,
+      "description": "Select HTML/XML elements with CSS selectors.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "DataReference": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "document"
+        },
+        {
+          "type": "string",
+          "const": "response"
+        },
+        {
+          "type": "string",
+          "const": "inputs"
+        },
+        {
+          "type": "string",
+          "const": "jsonLd"
+        },
+        {
+          "type": "string",
+          "const": "jsonScripts"
+        },
+        {
+          "type": "string",
+          "const": "embedded"
+        },
+        {
+          "type": "string",
+          "const": "nextData"
+        },
+        {
+          "type": "string",
+          "const": "rsc"
+        },
+        {
+          "type": "string",
+          "const": "metadata"
+        },
+        {
+          "type": "string",
+          "const": "openGraph"
+        },
+        {
+          "type": "string",
+          "const": "microdata"
+        },
+        {
+          "type": "string",
+          "const": "openGraphObjects"
+        },
+        {
+          "type": "string",
+          "const": "microformats"
+        },
+        {
+          "type": "string",
+          "const": "rdfa"
+        },
+        {
+          "type": "string",
+          "const": "article"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "embedded": {
+              "$ref": "#/definitions/EmbeddedSelector"
+            }
+          },
+          "required": [
+            "embedded"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rsc": {
+              "$ref": "#/definitions/RscSelector"
+            }
+          },
+          "required": [
+            "rsc"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "var": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "var"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        }
+      ],
+      "description": "Where an extractor reads from, instead of the current context."
+    },
+    "EmbeddedSelector": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EmbeddedKind"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/EmbeddedKind"
+              }
+            }
+          ],
+          "description": "Kinds to consider. Defaults to every kind (automatic discovery)."
+        },
+        "selector": {
+          "type": "string",
+          "description": "CSS selector restricting which elements are inspected."
+        },
+        "attribute": {
+          "type": "string",
+          "description": "For `attribute` kind: the attribute holding JSON. Implies `kind: \"attribute\"` when set."
+        },
+        "variable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "JavaScript assignment targets to read, e.g. `\"window.__INITIAL_STATE__\"`. Implies `kind: \"assignment\"` when set."
+        },
+        "match": {
+          "type": "string",
+          "description": "JSONata predicate evaluated against each candidate value; only truthy candidates are kept."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Return every matching candidate (array) instead of the first."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Selects embedded structured data from a page.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "EmbeddedKind": {
+      "type": "string",
+      "enum": [
+        "json-ld",
+        "json",
+        "next-data",
+        "nuxt",
+        "remix",
+        "react-router",
+        "apollo",
+        "inertia",
+        "astro",
+        "assignment",
+        "attribute",
+        "sveltekit",
+        "qwik",
+        "angular",
+        "gatsby",
+        "shopify"
+      ],
+      "description": "Which embedded payload kinds to discover."
+    },
+    "RscSelector": {
+      "type": "object",
+      "properties": {
+        "select": {
+          "type": "string",
+          "enum": [
+            "payload",
+            "props",
+            "elements",
+            "root",
+            "chunks"
+          ],
+          "description": "- `payload` (default without `match`): `{ root, chunks, elements, props }`\n- `props` (default with `match`): the props of every React element, breadth-first\n- `elements`: every React element as `{ $$typeof, type, key, props }`\n- `root`: the decoded root model (chunk `0`)\n- `chunks`: every model chunk by id"
+        },
+        "match": {
+          "type": "string",
+          "description": "JSONata predicate; selects the first item (of `props`/`elements`) for which it is truthy."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "With `match`, return every matching item instead of the first."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Selects data from decoded React Server Component payloads.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "Transform": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/SimpleTransform"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "regex": {
+              "type": "string"
+            },
+            "flags": {
+              "type": "string"
+            },
+            "group": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "all": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "regex"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "replace": {
+              "type": "string"
+            },
+            "with": {
+              "type": "string"
+            },
+            "flags": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "replace"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "split": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "split"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "join": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "join"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "slice": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "required": [
+            "slice"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "object",
+              "properties": {
+                "decimal": {
+                  "type": "string",
+                  "enum": [
+                    ".",
+                    ","
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": {
+                "^x-": {}
+              }
+            }
+          },
+          "required": [
+            "number"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "object",
+              "properties": {
+                "picture": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "s",
+                    "ms"
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": {
+                "^x-": {}
+              }
+            }
+          },
+          "required": [
+            "date"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "object",
+              "properties": {
+                "base": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "base"
+              ],
+              "additionalProperties": false,
+              "patternProperties": {
+                "^x-": {}
+              }
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "map": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/JsonValue"
+              }
+            },
+            "default": {
+              "$ref": "#/definitions/JsonValue"
+            }
+          },
+          "required": [
+            "map"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonata": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "jsonata"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        }
+      ],
+      "description": "A single transform step."
+    },
+    "SimpleTransform": {
+      "type": "string",
+      "enum": [
+        "trim",
+        "collapseWhitespace",
+        "lowercase",
+        "uppercase",
+        "stripTags",
+        "number",
+        "integer",
+        "boolean",
+        "date",
+        "json",
+        "url",
+        "string",
+        "first",
+        "last",
+        "unique",
+        "compact",
+        "flatten",
+        "reverse",
+        "length"
+      ],
+      "description": "Transform steps that need no arguments."
+    },
+    "CssValue": {
+      "type": "string",
+      "enum": [
+        "text",
+        "rawText",
+        "ownText",
+        "html",
+        "outerHtml",
+        "tag",
+        "attrs",
+        "exists",
+        "count",
+        "table",
+        "element"
+      ],
+      "description": "What to read from elements matched by a CSS selector."
+    },
+    "XPathExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "xpath": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "An XPath 1.0 expression, or fallbacks tried in order until one matches."
+        },
+        "value": {
+          "$ref": "#/definitions/XPathValue",
+          "description": "What to read from element results. Default `text` (or `element` with `fields`/`extract`)."
+        },
+        "namespaces": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Namespace prefixes for XML documents, e.g. `{ \"atom\": \"http://www.w3.org/2005/Atom\" }`."
+        },
+        "resolveUrls": {
+          "type": "boolean",
+          "description": "Resolve URL attributes selected with `@href`, `@src`, ... against the base URL. Default `true`."
+        }
+      },
+      "required": [
+        "xpath"
+      ],
+      "additionalProperties": false,
+      "description": "Evaluate an XPath 1.0 expression against an HTML/XML context. Node-set results become text (or elements, attributes' values); `string()`, `count()`, and boolean expressions return their scalar result.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "XPathValue": {
+      "type": "string",
+      "enum": [
+        "text",
+        "rawText",
+        "html",
+        "outerHtml",
+        "element"
+      ],
+      "description": "Values an XPath extractor can return for node results."
+    },
+    "JsonataExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "jsonata": {
+          "type": "string",
+          "description": "JSONata expression. Bindings: `$inputs`, `$url`, `$response`, `$page`, plus every `let` name. Helper functions: `$resolveUrl`, `$parseNumber`, `$parseDate`, `$collapseWhitespace`."
+        }
+      },
+      "required": [
+        "jsonata"
+      ],
+      "additionalProperties": false,
+      "description": "Evaluate a JSONata expression against the current JSON context.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "PathExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false,
+      "description": "Read a value with an RFC 6901 JSON Pointer (`/items/0/name`).",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "ConstExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "const": {
+          "$ref": "#/definitions/JsonValue"
+        }
+      },
+      "required": [
+        "const"
+      ],
+      "additionalProperties": false,
+      "description": "A constant value.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "FirstExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "first": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Extractor"
+          }
+        }
+      },
+      "required": [
+        "first"
+      ],
+      "additionalProperties": false,
+      "description": "Fallbacks: the first extractor producing a non-missing value wins.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "MergeExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "merge": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Extractor"
+          }
+        }
+      },
+      "required": [
+        "merge"
+      ],
+      "additionalProperties": false,
+      "description": "Shallow-merge object results; later non-missing values override earlier ones.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "ConditionalExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "if": {
+          "$ref": "#/definitions/Extractor"
+        },
+        "then": {
+          "$ref": "#/definitions/Extractor"
+        },
+        "else": {
+          "$ref": "#/definitions/Extractor"
+        }
+      },
+      "required": [
+        "if",
+        "then"
+      ],
+      "additionalProperties": false,
+      "description": "Conditional extraction: `then` when `if` is truthy, otherwise `else`.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "PipeExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "pipe": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Extractor"
+          }
+        }
+      },
+      "required": [
+        "pipe"
+      ],
+      "additionalProperties": false,
+      "description": "Run extractors in sequence; each result becomes the next context.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "FollowExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "follow": {
+          "$ref": "#/definitions/FollowDefinition"
+        }
+      },
+      "required": [
+        "follow"
+      ],
+      "additionalProperties": false,
+      "description": "Request another document (a link, an API call) and extract from it.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "FollowDefinition": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/JsonFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/HtmlFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/EmbeddedJsonFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/RscFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/XmlFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/TextFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/GraphqlFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/SitemapFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/FeedFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/CsvFollowDefinition"
+        }
+      ],
+      "description": "A source to fetch from within extraction (a link, a dependent API call)."
+    },
+    "JsonFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "type": {
+          "type": "string",
+          "const": "json"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "json",
+            "ndjson",
+            "jsonp",
+            "turbo-stream",
+            "remix-deferred"
+          ],
+          "description": "Body format. `auto` (default) detects by `Content-Type` and falls back to JSON. `ndjson` yields an array of lines; `jsonp` unwraps `callback(...)`; `turbo-stream` decodes React Router 7 / Remix single-fetch `.data` responses; `remix-deferred` decodes Remix v1/v2 `defer()` responses."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "RequestDefinition": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "description": "HTTP method. Default `GET`."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/DynamicValue"
+              }
+            ]
+          },
+          "description": "Header values are static strings or JSONata expressions over the template variables."
+        },
+        "body": {
+          "$ref": "#/definitions/RequestBody"
+        },
+        "timeout": {
+          "type": "number",
+          "description": "Per-attempt timeout in milliseconds. Default `30000`; `0` disables."
+        },
+        "retry": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/RetryPolicy"
+            }
+          ],
+          "description": "Retries for network errors and retryable statuses. A number sets `retries`. Default: no retries."
+        },
+        "acceptStatus": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Non-2xx statuses to treat as successful responses (e.g. `[404]`)."
+        },
+        "detectBotProtection": {
+          "type": "boolean",
+          "description": "Detect bot-protection block/challenge pages and fail with `BOT_PROTECTION`. Default `true`."
+        },
+        "redirect": {
+          "type": "string",
+          "enum": [
+            "follow",
+            "error",
+            "manual"
+          ]
+        },
+        "credentials": {
+          "type": "string",
+          "enum": [
+            "omit",
+            "same-origin",
+            "include"
+          ]
+        },
+        "cache": {
+          "type": "string",
+          "enum": [
+            "default",
+            "no-store",
+            "reload",
+            "no-cache",
+            "force-cache",
+            "only-if-cached"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "cors",
+            "no-cors",
+            "same-origin",
+            "navigate"
+          ]
+        },
+        "referrer": {
+          "type": "string"
+        },
+        "referrerPolicy": {
+          "type": "string",
+          "enum": [
+            "",
+            "no-referrer",
+            "no-referrer-when-downgrade",
+            "origin",
+            "origin-when-cross-origin",
+            "same-origin",
+            "strict-origin",
+            "strict-origin-when-cross-origin",
+            "unsafe-url"
+          ]
+        },
+        "integrity": {
+          "type": "string"
+        },
+        "keepalive": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "high",
+            "low",
+            "auto"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "Declarative request settings: a JSON-serializable subset of `RequestInit` plus timeout, retry, and status policies.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "DynamicValue": {
+      "type": "object",
+      "properties": {
+        "jsonata": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "jsonata"
+      ],
+      "additionalProperties": false,
+      "description": "A value computed with a JSONata expression.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "RequestBody": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "json"
+            },
+            "value": {
+              "$ref": "#/definitions/JsonValue"
+            },
+            "jsonata": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "form"
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                ]
+              }
+            },
+            "jsonata": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "text"
+            },
+            "value": {
+              "type": "string"
+            },
+            "jsonata": {
+              "type": "string"
+            },
+            "contentType": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
+        }
+      ],
+      "description": "A request body. Provide either a static `value` or a `jsonata` expression evaluated against the template variables (inputs + variables + page)."
+    },
+    "RetryPolicy": {
+      "type": "object",
+      "properties": {
+        "retries": {
+          "type": "number",
+          "description": "Maximum number of retries after the first attempt. Default `2`."
+        },
+        "backoff": {
+          "type": "number",
+          "description": "Initial backoff delay in milliseconds. Default `500`."
+        },
+        "factor": {
+          "type": "number",
+          "description": "Backoff multiplier. Default `2`."
+        },
+        "maxDelay": {
+          "type": "number",
+          "description": "Maximum backoff delay in milliseconds. Default `10000`."
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Statuses to retry. Default `[408, 425, 429, 500, 502, 503, 504]`."
+        },
+        "respectRetryAfter": {
+          "type": "boolean",
+          "description": "Honour `Retry-After` headers (capped at `maxDelay`). Default `true`."
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "PaginationDefinition": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/NextPagination"
+        },
+        {
+          "$ref": "#/definitions/IncrementPagination"
+        },
+        {
+          "$ref": "#/definitions/CursorPagination"
+        }
+      ]
+    },
+    "NextPagination": {
+      "type": "object",
+      "properties": {
+        "maxPages": {
+          "type": "number",
+          "description": "Maximum number of pages, including the first. Default `10`."
+        },
+        "stopWhen": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Evaluated against each page's document; a truthy result stops after that page."
+        },
+        "stopWhenEmpty": {
+          "type": "boolean",
+          "description": "Stop when a page's extracted result is empty. Default `true`."
+        },
+        "combine": {
+          "type": "string",
+          "enum": [
+            "concat",
+            "pages"
+          ],
+          "description": "How page results are combined: `concat` (default) flattens array results into one array (non-arrays are appended); `pages` returns one entry per page."
+        },
+        "type": {
+          "type": "string",
+          "const": "next"
+        },
+        "next": {
+          "$ref": "#/definitions/Extractor"
+        }
+      },
+      "required": [
+        "type",
+        "next"
+      ],
+      "additionalProperties": false,
+      "description": "Follow a \"next page\" URL extracted from each page (relative URLs are resolved).",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "IncrementPagination": {
+      "type": "object",
+      "properties": {
+        "maxPages": {
+          "type": "number",
+          "description": "Maximum number of pages, including the first. Default `10`."
+        },
+        "stopWhen": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Evaluated against each page's document; a truthy result stops after that page."
+        },
+        "stopWhenEmpty": {
+          "type": "boolean",
+          "description": "Stop when a page's extracted result is empty. Default `true`."
+        },
+        "combine": {
+          "type": "string",
+          "enum": [
+            "concat",
+            "pages"
+          ],
+          "description": "How page results are combined: `concat` (default) flattens array results into one array (non-arrays are appended); `pages` returns one entry per page."
+        },
+        "type": {
+          "type": "string",
+          "const": "increment"
+        },
+        "variable": {
+          "type": "string",
+          "description": "Template variable to set, e.g. `page` in `{?page}`."
+        },
+        "start": {
+          "type": "number",
+          "description": "First value. Default `1`."
+        },
+        "step": {
+          "type": "number",
+          "description": "Increment per page. Default `1`."
+        }
+      },
+      "required": [
+        "type",
+        "variable"
+      ],
+      "additionalProperties": false,
+      "description": "Increment a numeric template variable (page number or offset).",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "CursorPagination": {
+      "type": "object",
+      "properties": {
+        "maxPages": {
+          "type": "number",
+          "description": "Maximum number of pages, including the first. Default `10`."
+        },
+        "stopWhen": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Evaluated against each page's document; a truthy result stops after that page."
+        },
+        "stopWhenEmpty": {
+          "type": "boolean",
+          "description": "Stop when a page's extracted result is empty. Default `true`."
+        },
+        "combine": {
+          "type": "string",
+          "enum": [
+            "concat",
+            "pages"
+          ],
+          "description": "How page results are combined: `concat` (default) flattens array results into one array (non-arrays are appended); `pages` returns one entry per page."
+        },
+        "type": {
+          "type": "string",
+          "const": "cursor"
+        },
+        "variable": {
+          "type": "string",
+          "description": "Template variable to set, e.g. `cursor` in `{?cursor}`. Unset on the first request."
+        },
+        "cursor": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Extracts the next cursor from each page; missing stops pagination."
+        }
+      },
+      "required": [
+        "type",
+        "variable",
+        "cursor"
+      ],
+      "additionalProperties": false,
+      "description": "Pass a cursor extracted from each page into the next request's template.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "HtmlFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "type": {
+          "type": "string",
+          "const": "html"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "EmbeddedJsonFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EmbeddedKind"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/EmbeddedKind"
+              }
+            }
+          ],
+          "description": "Kinds to consider. Defaults to every kind (automatic discovery)."
+        },
+        "selector": {
+          "type": "string",
+          "description": "CSS selector restricting which elements are inspected."
+        },
+        "attribute": {
+          "type": "string",
+          "description": "For `attribute` kind: the attribute holding JSON. Implies `kind: \"attribute\"` when set."
+        },
+        "variable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "JavaScript assignment targets to read, e.g. `\"window.__INITIAL_STATE__\"`. Implies `kind: \"assignment\"` when set."
+        },
+        "match": {
+          "type": "string",
+          "description": "JSONata predicate evaluated against each candidate value; only truthy candidates are kept."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Return every matching candidate (array) instead of the first."
+        },
+        "type": {
+          "type": "string",
+          "const": "embedded-json"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "RscFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "select": {
+          "type": "string",
+          "enum": [
+            "payload",
+            "props",
+            "elements",
+            "root",
+            "chunks"
+          ],
+          "description": "- `payload` (default without `match`): `{ root, chunks, elements, props }`\n- `props` (default with `match`): the props of every React element, breadth-first\n- `elements`: every React element as `{ $$typeof, type, key, props }`\n- `root`: the decoded root model (chunk `0`)\n- `chunks`: every model chunk by id"
+        },
+        "match": {
+          "type": "string",
+          "description": "JSONata predicate; selects the first item (of `props`/`elements`) for which it is truthy."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "With `match`, return every matching item instead of the first."
+        },
+        "type": {
+          "type": "string",
+          "const": "rsc"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "inline",
+            "standalone"
+          ],
+          "description": "`inline` (default) fetches HTML and decodes inline Flight data. `standalone` requests the Flight stream directly (sends `RSC: 1`). The response is auto-detected either way."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "XmlFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "type": {
+          "type": "string",
+          "const": "xml"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "TextFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "type": {
+          "type": "string",
+          "const": "text"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "GraphqlFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "type": {
+          "type": "string",
+          "const": "graphql"
+        },
+        "query": {
+          "type": "string",
+          "description": "The GraphQL document. Required unless `persistedQuery` is set."
+        },
+        "operationName": {
+          "type": "string"
+        },
+        "queryVariables": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/JsonValue"
+              }
+            },
+            {
+              "$ref": "#/definitions/DynamicValue"
+            }
+          ],
+          "description": "GraphQL variables: a static object, or `{ \"jsonata\": \"...\" }` evaluated against the template variables (inputs, `variables`, pagination).",
+          "examples": [
+            {
+              "jsonata": "{ 'id': id, 'after': cursor }"
+            }
+          ]
+        },
+        "persistedQuery": {
+          "type": "object",
+          "properties": {
+            "sha256Hash": {
+              "type": "string"
+            },
+            "version": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "sha256Hash"
+          ],
+          "additionalProperties": false,
+          "description": "Automatic persisted query (Apollo APQ): sent as `extensions.persistedQuery`.",
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        "errors": {
+          "type": "string",
+          "enum": [
+            "error",
+            "ignore"
+          ],
+          "description": "How GraphQL `errors` are handled: `error` (default) fails when the response has errors and no `data`; partial data is kept with a diagnostic. `ignore` never fails on `errors`."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "SitemapFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "type": {
+          "type": "string",
+          "const": "sitemap"
+        },
+        "recurse": {
+          "type": "boolean",
+          "description": "Fetch child sitemaps of a sitemap index (and `Sitemap:` lines of robots.txt). Default `true`."
+        },
+        "maxSitemaps": {
+          "type": "number",
+          "description": "Maximum number of sitemap documents fetched, including the first. Default `50`."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "FeedFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "type": {
+          "type": "string",
+          "const": "feed"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "CsvFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "type": {
+          "type": "string",
+          "const": "csv"
+        },
+        "delimiter": {
+          "type": "string",
+          "description": "Field delimiter. Default: tab for `text/tab-separated-values` responses and `.tsv` URLs, otherwise detected from the first line among `,`, `;`, tab and `|`."
+        },
+        "header": {
+          "type": "boolean",
+          "description": "`true` (default) uses the first row as column names and yields objects; `false` yields arrays of strings."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Explicit column names (implies the first row is data unless `header` is `true`)."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "RefExtractor": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        },
+        "$ref": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "$ref"
+      ],
+      "additionalProperties": false,
+      "description": "Reference a reusable fragment: `{ \"$ref\": \"#/fragments/price\" }`.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "ContextExtractor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/DataReference",
+          "description": "Read from another data representation instead of the current context."
+        },
+        "let": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Named values evaluated first (against the current context) and exposed to nested JSONata expressions as `$name` and to `from: { var }`."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Select every match/item instead of the first. Results are always arrays (`[]` when nothing matched), and `fields` / `extract` apply to each item."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Build an object from the selected value (each item, with `all`)."
+        },
+        "extract": {
+          "$ref": "#/definitions/Extractor",
+          "description": "Apply a nested extractor to the selected value (each item, with `all`)."
+        },
+        "filter": {
+          "type": "string",
+          "description": "JSONata predicate applied to each item of an array result; falsy items are removed."
+        },
+        "transform": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Transform"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Transform"
+              }
+            }
+          ],
+          "description": "Post-processing steps, applied in order to non-missing values."
+        },
+        "default": {
+          "$ref": "#/definitions/JsonValue",
+          "description": "Value used when the result is missing."
+        },
+        "missing": {
+          "type": "string",
+          "enum": [
+            "null",
+            "omit",
+            "error"
+          ],
+          "description": "What happens when the result is missing and no `default` exists: `null` (default; `[]` with `all`), `omit` the key from the parent object, or throw a `ScraperExtractionError` (`error`)."
+        }
+      },
+      "description": "Operates on the current context (or `from`) without selecting anything.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "HtmlSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "html"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "An HTML page. The document root element is the root context.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "EmbeddedJsonSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EmbeddedKind"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/EmbeddedKind"
+              }
+            }
+          ],
+          "description": "Kinds to consider. Defaults to every kind (automatic discovery)."
+        },
+        "selector": {
+          "type": "string",
+          "description": "CSS selector restricting which elements are inspected."
+        },
+        "attribute": {
+          "type": "string",
+          "description": "For `attribute` kind: the attribute holding JSON. Implies `kind: \"attribute\"` when set."
+        },
+        "variable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "JavaScript assignment targets to read, e.g. `\"window.__INITIAL_STATE__\"`. Implies `kind: \"assignment\"` when set."
+        },
+        "match": {
+          "type": "string",
+          "description": "JSONata predicate evaluated against each candidate value; only truthy candidates are kept."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Return every matching candidate (array) instead of the first."
+        },
+        "type": {
+          "type": "string",
+          "const": "embedded-json"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "Structured data embedded in an HTML page (or a JavaScript response): JSON-LD, JSON script tags, framework hydration state, JS assignments, or JSON in attributes. The selected value is the root context.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "RscSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "select": {
+          "type": "string",
+          "enum": [
+            "payload",
+            "props",
+            "elements",
+            "root",
+            "chunks"
+          ],
+          "description": "- `payload` (default without `match`): `{ root, chunks, elements, props }`\n- `props` (default with `match`): the props of every React element, breadth-first\n- `elements`: every React element as `{ $$typeof, type, key, props }`\n- `root`: the decoded root model (chunk `0`)\n- `chunks`: every model chunk by id"
+        },
+        "match": {
+          "type": "string",
+          "description": "JSONata predicate; selects the first item (of `props`/`elements`) for which it is truthy."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "With `match`, return every matching item instead of the first."
+        },
+        "type": {
+          "type": "string",
+          "const": "rsc"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "inline",
+            "standalone"
+          ],
+          "description": "`inline` (default) fetches HTML and decodes inline Flight data. `standalone` requests the Flight stream directly (sends `RSC: 1`). The response is auto-detected either way."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "React Server Components / React Flight data, either inlined in a Next.js App Router page (`self.__next_f.push`) or a standalone `text/x-component` response. The selected value is the root context.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "XmlSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "xml"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "An XML document (RSS, Atom, sitemaps, SOAP, ...) queried with CSS selectors.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "TextSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "text"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "A plain-text response. The body string is the root context.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "GraphqlSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "graphql"
+        },
+        "query": {
+          "type": "string",
+          "description": "The GraphQL document. Required unless `persistedQuery` is set."
+        },
+        "operationName": {
+          "type": "string"
+        },
+        "queryVariables": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/JsonValue"
+              }
+            },
+            {
+              "$ref": "#/definitions/DynamicValue"
+            }
+          ],
+          "description": "GraphQL variables: a static object, or `{ \"jsonata\": \"...\" }` evaluated against the template variables (inputs, `variables`, pagination).",
+          "examples": [
+            {
+              "jsonata": "{ 'id': id, 'after': cursor }"
+            }
+          ]
+        },
+        "persistedQuery": {
+          "type": "object",
+          "properties": {
+            "sha256Hash": {
+              "type": "string"
+            },
+            "version": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "sha256Hash"
+          ],
+          "additionalProperties": false,
+          "description": "Automatic persisted query (Apollo APQ): sent as `extensions.persistedQuery`.",
+          "patternProperties": {
+            "^x-": {}
+          }
+        },
+        "errors": {
+          "type": "string",
+          "enum": [
+            "error",
+            "ignore"
+          ],
+          "description": "How GraphQL `errors` are handled: `error` (default) fails when the response has errors and no `data`; partial data is kept with a diagnostic. `ignore` never fails on `errors`."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "A GraphQL endpoint. Sends `{ query, variables, operationName }` (POST by default; `request.method: \"GET\"` sends them as query parameters). The response's `data` is the root context.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "SitemapSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "sitemap"
+        },
+        "recurse": {
+          "type": "boolean",
+          "description": "Fetch child sitemaps of a sitemap index (and `Sitemap:` lines of robots.txt). Default `true`."
+        },
+        "maxSitemaps": {
+          "type": "number",
+          "description": "Maximum number of sitemap documents fetched, including the first. Default `50`."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "An XML sitemap, sitemap index, plain-text sitemap, or robots.txt (`.gz` supported). The root context is an array of `{ loc, lastmod, changefreq, priority, images, videos, news, alternates }` entries from every sitemap reached.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "FeedSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "feed"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "An RSS (0.9x, 1.0, 2.0), Atom 1.0, or JSON Feed 1.x document, normalized to `{ format, title, link, description, language, updated, image, authors, items }`.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "CsvSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "csv"
+        },
+        "delimiter": {
+          "type": "string",
+          "description": "Field delimiter. Default: tab for `text/tab-separated-values` responses and `.tsv` URLs, otherwise detected from the first line among `,`, `;`, tab and `|`."
+        },
+        "header": {
+          "type": "boolean",
+          "description": "`true` (default) uses the first row as column names and yields objects; `false` yields arrays of strings."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Explicit column names (implies the first row is data unless `header` is `true`)."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "CSV / TSV (RFC 4180). The root context is an array of rows.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "Limits": {
+      "type": "object",
+      "properties": {
+        "maxRequests": {
+          "type": "number",
+          "description": "Maximum HTTP requests (excluding retries) in a single run. Default `100`."
+        },
+        "concurrency": {
+          "type": "number",
+          "description": "Maximum concurrent requests when following lists of links. Default `4`."
+        },
+        "maxDepth": {
+          "type": "number",
+          "description": "Maximum nesting of `follow` extractors. Default `5`."
+        },
+        "delay": {
+          "type": "number",
+          "description": "Minimum delay in milliseconds between the start of consecutive requests. Default `0`."
+        },
+        "expressionTimeout": {
+          "type": "number",
+          "description": "Maximum evaluation time of a single JSONata expression in milliseconds. Default `5000`."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Per-run execution limits.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    }
+  }
+}

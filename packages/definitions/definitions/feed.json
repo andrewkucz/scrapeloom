@@ -1,0 +1,137 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "feed",
+  "description": "Any RSS (0.9x, 1.0, 2.0), Atom, or JSON Feed, normalized: feed title, link, and items with title, link, dates, summary, authors, categories, and image.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "web",
+    "tags": ["rss", "atom", "json-feed", "syndication", "blog"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "The feed URL (for a page, use page-metadata's `feeds` to find it)."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://news.example/feed.xml"
+  },
+  "source": {
+    "type": "feed",
+    "url": "{+url}"
+  },
+  "extract": {
+    "fields": {
+      "format": {
+        "path": "/format"
+      },
+      "title": {
+        "path": "/title"
+      },
+      "link": {
+        "path": "/link"
+      },
+      "description": {
+        "path": "/description"
+      },
+      "updated": {
+        "path": "/updated"
+      },
+      "items": {
+        "path": "/items",
+        "all": true,
+        "fields": {
+          "id": {
+            "path": "/id"
+          },
+          "title": {
+            "path": "/title",
+            "transform": "stripTags"
+          },
+          "link": {
+            "path": "/link"
+          },
+          "published": {
+            "first": [
+              {
+                "path": "/published"
+              },
+              {
+                "path": "/updated"
+              }
+            ]
+          },
+          "summary": {
+            "first": [
+              {
+                "path": "/summary"
+              },
+              {
+                "path": "/content"
+              }
+            ],
+            "transform": [
+              "stripTags",
+              {
+                "regex": "^([\\s\\S]{0,280})"
+              }
+            ]
+          },
+          "authors": {
+            "jsonata": "[authors.name]",
+            "default": []
+          },
+          "categories": {
+            "path": "/categories",
+            "default": []
+          },
+          "image": {
+            "first": [
+              {
+                "path": "/image"
+              },
+              {
+                "jsonata": "enclosures[$type(type) = 'string' and $contains(type, 'image')][0].url"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "example": {
+    "format": "rss",
+    "title": "Example News",
+    "link": "https://news.example/",
+    "description": "The latest from Example News",
+    "updated": "2024-05-12T09:10:00.000Z",
+    "items": [
+      {
+        "id": "https://news.example/2024/05/solar-record",
+        "title": "Solar output hits record high",
+        "link": "https://news.example/2024/05/solar-record",
+        "published": "2024-05-12T06:30:00.000Z",
+        "summary": "Grid operators reported record solar generation on Sunday.",
+        "authors": ["Priya Shah"],
+        "categories": ["Science"],
+        "image": "https://cdn.news.example/img/solar-640.jpg"
+      },
+      {
+        "id": "news-5521",
+        "title": "City council approves & funds new bike lanes",
+        "link": "https://news.example/2024/05/bike-lanes",
+        "published": "2024-05-11T15:00:00.000Z",
+        "summary": "The plan adds 40 km of protected lanes over three years.",
+        "authors": [],
+        "categories": [],
+        "image": null
+      }
+    ]
+  }
+}

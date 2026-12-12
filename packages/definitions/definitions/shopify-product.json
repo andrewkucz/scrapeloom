@@ -1,0 +1,150 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "shopify-product",
+  "description": "A product from any Shopify storefront via its public product JSON endpoint (/products/<handle>.js): title, vendor, type, tags, price range, availability, options, variants, and images. Prices are in the store currency's major unit.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "commerce",
+    "tags": ["shopify", "product", "ecommerce", "api"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "store": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://[^/]+$",
+        "description": "The storefront origin, e.g. https://shop.example (no trailing slash)."
+      },
+      "handle": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]*$",
+        "description": "The product handle (the last segment of /products/<handle>)."
+      }
+    },
+    "required": ["store", "handle"]
+  },
+  "exampleInputs": {
+    "store": "https://shop.example",
+    "handle": "trail-runner"
+  },
+  "source": {
+    "type": "json",
+    "url": "{+store}/products/{handle}.js"
+  },
+  "extract": {
+    "fields": {
+      "id": {
+        "path": "/id"
+      },
+      "title": {
+        "path": "/title"
+      },
+      "handle": {
+        "path": "/handle"
+      },
+      "url": {
+        "jsonata": "$inputs.store & '/products/' & handle"
+      },
+      "vendor": {
+        "path": "/vendor"
+      },
+      "type": {
+        "path": "/type"
+      },
+      "tags": {
+        "path": "/tags",
+        "default": []
+      },
+      "available": {
+        "path": "/available"
+      },
+      "price": {
+        "jsonata": "price / 100"
+      },
+      "priceMax": {
+        "jsonata": "price_max / 100"
+      },
+      "compareAtPrice": {
+        "jsonata": "compare_at_price ? compare_at_price / 100"
+      },
+      "options": {
+        "jsonata": "[options.{ 'name': name, 'values': values }]",
+        "default": []
+      },
+      "variants": {
+        "path": "/variants",
+        "all": true,
+        "fields": {
+          "id": {
+            "path": "/id"
+          },
+          "title": {
+            "path": "/title"
+          },
+          "sku": {
+            "path": "/sku"
+          },
+          "price": {
+            "jsonata": "price / 100"
+          },
+          "available": {
+            "path": "/available"
+          }
+        }
+      },
+      "images": {
+        "jsonata": "[images.$resolveUrl($)]",
+        "default": []
+      },
+      "description": {
+        "path": "/description",
+        "transform": "stripTags"
+      }
+    }
+  },
+  "example": {
+    "id": 7012345678901,
+    "title": "Trail Runner 3",
+    "handle": "trail-runner",
+    "url": "https://shop.example/products/trail-runner",
+    "vendor": "Example Outfitters",
+    "type": "Shoes",
+    "tags": ["running", "trail"],
+    "available": true,
+    "price": 129,
+    "priceMax": 139,
+    "compareAtPrice": null,
+    "options": [
+      {
+        "name": "Color",
+        "values": ["Black"]
+      },
+      {
+        "name": "Size",
+        "values": ["9", "10"]
+      }
+    ],
+    "variants": [
+      {
+        "id": 41000000000001,
+        "title": "Black / 9",
+        "sku": "TR3-BLK-9",
+        "price": 129,
+        "available": true
+      },
+      {
+        "id": 41000000000002,
+        "title": "Black / 10",
+        "sku": "TR3-BLK-10",
+        "price": 139,
+        "available": false
+      }
+    ],
+    "images": [
+      "https://shop.example/cdn/shop/products/tr3-side.jpg?v=1705000000",
+      "https://shop.example/cdn/shop/products/tr3-top.jpg?v=1705000000"
+    ],
+    "description": "A lightweight trail shoe."
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://en.wikipedia.org/api/rest_v1/page/summary/Ada_Lovelace"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8; profile=\"https://www.mediawiki.org/wiki/Specs/Summary/1.5.0\""
+        },
+        "body": "{\n \"type\": \"standard\",\n \"title\": \"Ada Lovelace\",\n \"displaytitle\": \"<span>Ada Lovelace</span>\",\n \"lang\": \"en\",\n \"description\": \"English mathematician (1815\\u20131852)\",\n \"thumbnail\": {\n  \"source\": \"https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Ada_Lovelace_portrait.jpg/330px-Ada_Lovelace_portrait.jpg\",\n  \"width\": 330,\n  \"height\": 412\n },\n \"timestamp\": \"2024-05-08T14:02:11Z\",\n \"extract\": \"Augusta Ada King, Countess of Lovelace was an English mathematician and writer chiefly known for her work on Charles Babbage's proposed mechanical general-purpose computer, the Analytical Engine.\",\n \"content_urls\": {\n  \"desktop\": {\n   \"page\": \"https://en.wikipedia.org/wiki/Ada_Lovelace\"\n  },\n  \"mobile\": {\n   \"page\": \"https://en.m.wikipedia.org/wiki/Ada_Lovelace\"\n  }\n }\n}"
+      }
+    }
+  ]
+}

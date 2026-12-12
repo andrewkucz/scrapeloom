@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://venue.example/events"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8"
+        },
+        "body": "<!doctype html><html><head><title>Upcoming events</title>\n<script type=\"application/ld+json\">\n[{\"@context\": \"https://schema.org\", \"@type\": \"MusicEvent\",\n  \"name\": \"The Example Quartet\",\n  \"startDate\": \"2024-07-19T20:00:00-04:00\", \"endDate\": \"2024-07-19T23:00:00-04:00\",\n  \"eventStatus\": \"https://schema.org/EventScheduled\",\n  \"eventAttendanceMode\": \"https://schema.org/OfflineEventAttendanceMode\",\n  \"location\": {\"@type\": \"Place\", \"name\": \"Harbor Hall\", \"address\": {\"@type\": \"PostalAddress\", \"streetAddress\": \"1 Pier Rd\", \"addressLocality\": \"Portland\", \"addressRegion\": \"ME\", \"postalCode\": \"04101\", \"addressCountry\": \"US\"}},\n  \"image\": \"/img/quartet.jpg\",\n  \"url\": \"/events/example-quartet\",\n  \"organizer\": {\"@type\": \"Organization\", \"name\": \"Harbor Hall Presents\"},\n  \"performer\": [{\"@type\": \"MusicGroup\", \"name\": \"The Example Quartet\"}],\n  \"offers\": [{\"@type\": \"Offer\", \"price\": \"35\", \"priceCurrency\": \"USD\", \"availability\": \"https://schema.org/InStock\", \"url\": \"https://tickets.example/eq\"}]\n },\n {\"@context\": \"https://schema.org\", \"@type\": \"Event\",\n  \"name\": \"Data Night (online)\",\n  \"startDate\": \"2024-08-02T18:00:00Z\",\n  \"eventStatus\": \"https://schema.org/EventMovedOnline\",\n  \"eventAttendanceMode\": \"https://schema.org/OnlineEventAttendanceMode\",\n  \"location\": {\"@type\": \"VirtualLocation\", \"url\": \"https://stream.example/data-night\"},\n  \"organizer\": \"Data Club\",\n  \"offers\": {\"@type\": \"Offer\", \"price\": 0, \"priceCurrency\": \"USD\"}\n }]\n</script></head><body><h1>Events</h1></body></html>\n"
+      }
+    }
+  ]
+}

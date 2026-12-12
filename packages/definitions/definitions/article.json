@@ -1,0 +1,252 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "article",
+  "description": "News and blog article metadata — headline, authors, dates, section, keywords, publisher, image, word count — from schema.org Article JSON-LD (Article, NewsArticle, BlogPosting, ...) with Open Graph and HTML fallbacks. Does not include body text; see article-text.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "content",
+    "tags": ["article", "news", "blog", "json-ld", "schema.org"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "The article page."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://news.example/2024/05/solar-record"
+  },
+  "source": {
+    "type": "html",
+    "url": "{+url}"
+  },
+  "extract": {
+    "let": {
+      "ld": {
+        "from": "jsonLd",
+        "jsonata": "$[$contains($string(`@type`), 'Article') or $contains($string(`@type`), 'BlogPosting') or $contains($string(`@type`), 'Report')][0]"
+      }
+    },
+    "fields": {
+      "url": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "url ? url : mainEntityOfPage.`@id`"
+          },
+          {
+            "from": "metadata",
+            "path": "/canonical"
+          },
+          {
+            "from": "response",
+            "path": "/url"
+          }
+        ],
+        "transform": "url"
+      },
+      "headline": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "headline"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/og:title"
+          },
+          {
+            "css": "h1"
+          },
+          {
+            "from": "metadata",
+            "path": "/title"
+          }
+        ]
+      },
+      "description": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "description"
+          },
+          {
+            "from": "metadata",
+            "path": "/description"
+          }
+        ]
+      },
+      "authors": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "[author.($type($) = 'string' ? $ : name)]"
+          },
+          {
+            "from": "metadata",
+            "jsonata": "[meta.author, openGraph.`article:author`]"
+          },
+          {
+            "css": "[rel=author], .byline [itemprop=name], .author-name",
+            "all": true
+          }
+        ],
+        "transform": "unique",
+        "default": []
+      },
+      "publishedAt": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "datePublished"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/article:published_time"
+          },
+          {
+            "css": "time[datetime]",
+            "attr": "datetime"
+          }
+        ],
+        "transform": "date"
+      },
+      "modifiedAt": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "dateModified"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/article:modified_time"
+          }
+        ],
+        "transform": "date"
+      },
+      "section": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "(articleSection)[0]"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/article:section"
+          }
+        ]
+      },
+      "keywords": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "$type(keywords) = 'string' ? $map($split(keywords, ','), $trim) : keywords"
+          },
+          {
+            "from": "metadata",
+            "jsonata": "[openGraph.`article:tag`]"
+          }
+        ],
+        "default": []
+      },
+      "publisher": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "publisher.name"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraph/og:site_name"
+          }
+        ]
+      },
+      "image": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "($i := (image)[0]; $type($i) = 'string' ? $i : ($i.url ? $i.url : $i.contentUrl))"
+          },
+          {
+            "from": "metadata",
+            "path": "/openGraphObjects/image/0/url"
+          }
+        ],
+        "transform": "url"
+      },
+      "wordCount": {
+        "from": {
+          "var": "ld"
+        },
+        "jsonata": "wordCount",
+        "transform": "integer"
+      },
+      "language": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "inLanguage"
+          },
+          {
+            "from": "metadata",
+            "path": "/lang"
+          }
+        ]
+      },
+      "isPaywalled": {
+        "first": [
+          {
+            "from": {
+              "var": "ld"
+            },
+            "jsonata": "$lowercase($string(isAccessibleForFree)) = 'false'"
+          }
+        ],
+        "default": false
+      }
+    }
+  },
+  "example": {
+    "url": "https://news.example/2024/05/solar-record",
+    "headline": "Solar output hits record high",
+    "description": "Grid operators reported record solar generation on Sunday.",
+    "authors": ["Priya Shah", "Tom Okafor"],
+    "publishedAt": "2024-05-12T06:30:00.000Z",
+    "modifiedAt": "2024-05-12T08:05:00.000Z",
+    "section": "Science",
+    "keywords": ["energy", "solar", "climate"],
+    "publisher": "Example News",
+    "image": "https://cdn.news.example/img/solar-1200.jpg",
+    "wordCount": 412,
+    "language": "en-GB",
+    "isPaywalled": false
+  }
+}

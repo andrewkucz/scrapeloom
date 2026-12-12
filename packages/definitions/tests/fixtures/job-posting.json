@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://careers.example/jobs/senior-data-engineer"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8"
+        },
+        "body": "<!doctype html><html><head><title>Senior Data Engineer</title>\n<script type=\"application/ld+json\">\n{\"@context\": \"https://schema.org/\", \"@type\": \"JobPosting\",\n \"title\": \"Senior Data Engineer\",\n \"description\": \"<p>Build and run our <strong>data platform</strong>.</p><ul><li>Python</li><li>SQL</li></ul>\",\n \"identifier\": {\"@type\": \"PropertyValue\", \"name\": \"Example Corp\", \"value\": \"DE-1042\"},\n \"datePosted\": \"2024-04-02\",\n \"validThrough\": \"2024-06-30T23:59\",\n \"employmentType\": [\"FULL_TIME\"],\n \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Example Corp\", \"sameAs\": \"https://corp.example\"},\n \"jobLocation\": [{\"@type\": \"Place\", \"address\": {\"@type\": \"PostalAddress\", \"addressLocality\": \"Berlin\", \"addressCountry\": \"DE\"}},\n                 {\"@type\": \"Place\", \"address\": {\"@type\": \"PostalAddress\", \"addressLocality\": \"Amsterdam\", \"addressCountry\": \"NL\"}}],\n \"baseSalary\": {\"@type\": \"MonetaryAmount\", \"currency\": \"EUR\", \"value\": {\"@type\": \"QuantitativeValue\", \"minValue\": 85000, \"maxValue\": 105000, \"unitText\": \"YEAR\"}}\n}\n</script></head><body><h1>Senior Data Engineer</h1></body></html>\n"
+      }
+    }
+  ]
+}

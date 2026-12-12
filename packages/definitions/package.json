@@ -1,0 +1,53 @@
+{
+  "name": "@scrapeloom/definitions",
+  "version": "0.1.0",
+  "description": "Curated, tested ScrapeLoom scraper definitions: page metadata, articles, products, recipes, events, jobs, feeds, sitemaps, oEmbed, Shopify, WordPress, and popular public APIs.",
+  "keywords": [
+    "json-ld",
+    "metadata",
+    "open-graph",
+    "schema.org",
+    "scrapeloom",
+    "scraper",
+    "scraper-definitions",
+    "web-scraping"
+  ],
+  "license": "MIT",
+  "author": "Andrew Kuczynski",
+  "files": [
+    "dist",
+    "definitions"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./definitions/*.json": "./definitions/*.json",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test",
+    "check": "vp check",
+    "prepublishOnly": "vp run build",
+    "update:examples": "vpx scripts/update-examples.ts",
+    "verify:package": "node scripts/verify-package.mjs"
+  },
+  "devDependencies": {
+    "@mozilla/readability": "catalog:",
+    "@scrapeloom/core": "workspace:^",
+    "@types/node": "catalog:",
+    "linkedom": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@scrapeloom/core": "^0.1.0"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

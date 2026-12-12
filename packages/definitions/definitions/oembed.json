@@ -1,0 +1,85 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "name": "oembed",
+  "description": "oEmbed data for a media page (videos, posts, slides, ...): discovers the page's oEmbed endpoint from its <link type=\"application/json+oembed\"> tag and returns type, title, author, provider, thumbnail, dimensions, and embed HTML.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "media",
+    "tags": ["oembed", "embed", "video", "media"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "A page that advertises an oEmbed endpoint."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://video.example/watch/abc123"
+  },
+  "source": {
+    "type": "html",
+    "url": "{+url}"
+  },
+  "extract": {
+    "follow": {
+      "type": "json",
+      "url": {
+        "css": "link[type='application/json+oembed']",
+        "attr": "href"
+      }
+    },
+    "missing": "error",
+    "fields": {
+      "type": {
+        "path": "/type"
+      },
+      "title": {
+        "path": "/title"
+      },
+      "authorName": {
+        "path": "/author_name"
+      },
+      "authorUrl": {
+        "path": "/author_url"
+      },
+      "providerName": {
+        "path": "/provider_name"
+      },
+      "providerUrl": {
+        "path": "/provider_url"
+      },
+      "thumbnailUrl": {
+        "path": "/thumbnail_url"
+      },
+      "width": {
+        "path": "/width",
+        "transform": "integer"
+      },
+      "height": {
+        "path": "/height",
+        "transform": "integer"
+      },
+      "html": {
+        "path": "/html"
+      }
+    }
+  },
+  "example": {
+    "type": "video",
+    "title": "Sunrise timelapse",
+    "authorName": "Lena Park",
+    "authorUrl": "https://video.example/@lena",
+    "providerName": "Example Video",
+    "providerUrl": "https://video.example/",
+    "thumbnailUrl": "https://video.example/thumbs/abc123.jpg",
+    "width": 640,
+    "height": 360,
+    "html": "<iframe width=\"640\" height=\"360\" src=\"https://video.example/embed/abc123\" allowfullscreen></iframe>"
+  }
+}

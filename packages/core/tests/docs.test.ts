@@ -1,0 +1,212 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vite-plus/test";
+import { run, type ScraperDefinition, validateDefinition } from "../src/index.ts";
+import { fixtureFetch, html, json, text } from "./helpers.ts";
+
+const docs = [
+  "../../../docs/definitions.md",
+  "../../../docs/examples.md",
+  "../../../docs/requests.md",
+  "../../../docs/inspect.md",
+  "../../../docs/reports.md",
+  "../../../docs/testing.md",
+  "../README.md",
+  "../../../README.md",
+].map((path) => ({
+  file: path.split("/").at(-1)!,
+  text: readFileSync(new URL(path, import.meta.url), "utf8"),
+}));
+
+/** Every ```json block in the docs that is a complete definition. */
+const definitions = docs.flatMap(({ file, text }) =>
+  [...text.matchAll(/```json\n([\s\S]*?)```/g)]
+    // Fragments such as `"request": { ... }` illustrate one property; whole objects must parse.
+    .filter((match) => match[1]!.trimStart().startsWith("{"))
+    .map((match) => JSON.parse(match[1]!) as Record<string, unknown>)
+    .filter((block) => "name" in block && "source" in block && "extract" in block)
+    .map((definition) => ({ file, name: definition.name as string, definition })),
+);
+
+const byName = (name: string) =>
+  definitions.find((entry) => entry.name === name)!.definition as unknown as ScraperDefinition;
+
+describe("documentation examples", () => {
+  test("contain definitions", () => {
+    expect(definitions.length).toBeGreaterThanOrEqual(32);
+  });
+
+  test.each(definitions)("$file: $name is valid", ({ definition }) => {
+    expect(validateDefinition(definition)).toEqual([]);
+  });
+
+  test("spec-table folds table rows into an object", async () => {
+    const { fetch } = fixtureFetch({
+      "https://shop.example/p/1/specs": html(
+        "<table class=specs><tr><th>Property</th><th>Value</th></tr><tr><td>Weight</td><td>1 kg</td></tr><tr><td>Color</td><td>Red</td></tr></table>",
+      ),
+    });
+    expect(await run(byName("spec-table"), { fetch })).toEqual({ Weight: "1 kg", Color: "Red" });
+  });
+
+  test("product-detail prefers JSON-LD and falls back to HTML", async () => {
+    const { fetch } = fixtureFetch({
+      "https://shop.example/w": html(`<html><head>
+        <meta property="og:image" content="/og.jpg">
+        <script type="application/ld+json">{"@type":["Product"],"name":"Widget","offers":{"price":"19.99","priceCurrency":"EUR","availability":"https://schema.org/InStock"}}</script>
+        </head><body><h1>Widget (HTML)</h1></body></html>`),
+      "https://shop.example/plain": html(
+        `<h1>Gadget</h1><span class="price">$5.00</span><main><img src="/g.png"></main><button class="add-to-cart">Add</button>`,
+      ),
+    });
+    const definition = byName("product-detail");
+    expect(await run(definition, { inputs: { url: "https://shop.example/w" }, fetch })).toEqual({
+      name: "Widget",
+      price: 19.99,
+      currency: "EUR",
+      image: "https://shop.example/og.jpg",
+      inStock: true,
+    });
+    expect(await run(definition, { inputs: { url: "https://shop.example/plain" }, fetch })).toEqual(
+      {
+        name: "Gadget",
+        price: 5,
+        currency: "USD",
+        image: "https://shop.example/g.png",
+        inStock: true,
+      },
+    );
+  });
+
+  test("xpath-listing mixes XPath and CSS", async () => {
+    const { fetch } = fixtureFetch({
+      "https://shop.example/catalog": html(`<h1> Catalog </h1><ul>
+        <li class="product"><h2>Widget</h2><a href="/p/widget">view</a><span class="price">$5</span><b class="badge">Sale!</b></li>
+        <li class="product featured"><h2>Gadget</h2><a href="/p/gadget">view</a><span class="price">$7</span></li></ul>`),
+    });
+    expect(await run(byName("xpath-listing"), { fetch })).toEqual({
+      heading: "Catalog",
+      count: 2,
+      products: [
+        { name: "Widget", url: "https://shop.example/p/widget", price: 5, onSale: true },
+        { name: "Gadget", url: "https://shop.example/p/gadget", price: 7, onSale: false },
+      ],
+    });
+  });
+
+  test("partner-orders sends definition-level and source headers", async () => {
+    const { fetch, calls } = fixtureFetch({
+      "https://partner.example/v1/accounts/acme/orders": json({
+        orders: [{ id: "o-1", total: 42 }],
+      }),
+      "https://partner.example/v1/accounts/acme": json({ currency: "EUR" }),
+    });
+    const definition = byName("partner-orders");
+    expect(await run(definition, { fetch, inputs: definition.exampleInputs })).toEqual(
+      definition.example,
+    );
+    for (const call of calls) {
+      expect(call.headers.get("x-api-key")).toBe("test-key");
+      expect(call.headers.get("user-agent")).toMatch(/^acme-sync/);
+    }
+    expect(calls[0]!.headers.get("accept")).toBe("application/vnd.partner.v1+json");
+    expect(calls[0]!.init?.cache).toBe("no-store");
+    expect(calls[1]!.headers.get("accept")).toMatch(/^application\/json/);
+  });
+
+  test("sitemap-products crawls robots.txt → sitemaps → product pages", async () => {
+    const product = (name: string, price: string) =>
+      html(
+        `<script type="application/ld+json">{"@type":"Product","name":"${name}","offers":{"price":"${price}"}}</script>`,
+      );
+    const { fetch } = fixtureFetch({
+      "https://shop.example/robots.txt": text(
+        "Sitemap: https://shop.example/sitemap.xml\n",
+        "text/plain",
+      ),
+      "https://shop.example/sitemap.xml": text(
+        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://shop.example/products/a</loc></url><url><loc>https://shop.example/about</loc></url><url><loc>https://shop.example/products/b</loc></url></urlset>`,
+        "application/xml",
+      ),
+      "https://shop.example/products/a": product("A", "1.50"),
+      "https://shop.example/products/b": product("B", "2"),
+    });
+    const definition = { ...byName("sitemap-products"), limits: { delay: 0 } };
+    expect(await run(definition, { fetch, inputs: { site: "https://shop.example" } })).toEqual([
+      { name: "A", price: 1.5 },
+      { name: "B", price: 2 },
+    ]);
+  });
+
+  test("price-list parses semicolon CSV with decimal commas", async () => {
+    const { fetch } = fixtureFetch({
+      "https://supplier.example/prices.csv": text(
+        "sku;price;updated\nA-1;12,50;01.05.2024\n;0;\n",
+        "text/csv",
+      ),
+    });
+    expect(await run(byName("price-list"), { fetch })).toEqual(byName("price-list").example);
+  });
+
+  test("structured-markup reads microformats, RDFa and Open Graph objects", async () => {
+    const { fetch } = fixtureFetch({
+      "https://blog.example/about": html(`<html><head>
+        <meta property="og:image" content="/a.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:alt" content="Jane">
+        <meta property="article:tag" content="news"><meta property="article:tag" content="tech"></head><body>
+        <div class="h-card"><a class="p-name u-url" href="/jane">Jane Doe</a></div>
+        <div vocab="https://schema.org/" typeof="Person"><span property="name">Jane Doe</span></div></body></html>`),
+    });
+    expect(await run(byName("structured-markup"), { fetch })).toEqual(
+      byName("structured-markup").example,
+    );
+  });
+
+  test("framework examples: SvelteKit, Gatsby, Shopify, Angular", async () => {
+    const { fetch } = fixtureFetch({
+      "https://svelte.example/blog/hello": html(
+        `<script>{ __sveltekit_x = {}; const data = [{type:"data",data:{site:"Demo"}},{type:"data",data:{post:{title:"Hello",tags:["a","b"]}}}]; }</script>`,
+      ),
+      "https://gatsby.example/blog/hello/": html(
+        `<script>window.pagePath="/blog/hello/";</script>`,
+      ),
+      "https://gatsby.example/page-data/blog/hello/page-data.json": json({
+        result: { data: { markdownRemark: { frontmatter: { title: "Hello" }, html: "<p>…</p>" } } },
+      }),
+      "https://shop.example/products/tee": html(
+        `<script>window.ShopifyAnalytics.meta.currency = 'EUR'; var meta = {"product":{"id":7,"vendor":"Acme","variants":[{"sku":"T-1","price":1999}]}};</script>`,
+      ),
+      "https://ng.example/products": html(
+        `<script id="ng-state" type="application/json">{"1234":{"b":[{"id":1,"name":"Widget"}],"s":200}}</script>`,
+      ),
+    });
+    for (const name of ["sveltekit-post", "gatsby-post", "shopify-page", "angular-state"]) {
+      expect(await run(byName(name), { fetch })).toEqual(byName(name).example);
+    }
+  });
+
+  test("shop-product maps page URLs onto its API", async () => {
+    const { fetch, calls } = fixtureFetch({
+      "https://shop.example/api/de/products/trail-runner": json({
+        name: "Trail Runner 3",
+        price: 129,
+      }),
+      "https://shop.example/api/en/products/trail-runner": json({
+        name: "Trail Runner 3",
+        price: 129,
+      }),
+    });
+    const definition = byName("shop-product");
+    expect(
+      await run(definition, { url: "https://shop.example/de/products/trail-runner?ref=ad", fetch }),
+    ).toEqual(definition.example);
+    await run(definition, { url: "https://shop.example/products/trail-runner", fetch });
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://shop.example/api/de/products/trail-runner",
+      "https://shop.example/api/en/products/trail-runner",
+    ]);
+    await expect(
+      run(definition, { url: "https://elsewhere.example/x", fetch }),
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+  });
+});
