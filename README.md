@@ -72,6 +72,7 @@ const result = await run(
   - **`runWithReport()`**: per-field coverage, fallbacks, and a field-by-field trace, alongside diagnostics and a request log;
   - **`@scrapeloom/core/testing`**: snapshot tests against each definition's `example`, with fixtures recorded and replayed without secrets;
   - **`checkScraper()`**: a live health check that reports whether a definition still works (`ok`, `degraded`, `broken`, `blocked`, `unreachable`, `invalid`) as storable JSON, never throwing for scrape failures;
+  - **`@scrapeloom/core/yaml`**: definitions written in YAML, with comments and multi-line JSONata, validated with line and column numbers;
   - up-front definition validation with JSON Pointer locations;
   - rich structured errors.
 

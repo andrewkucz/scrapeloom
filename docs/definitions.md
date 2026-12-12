@@ -5,6 +5,7 @@ A ScrapeLoom definition is a JSON document that describes **where data comes fro
 - TypeScript types: `ScraperDefinition` and friends, exported from `@scrapeloom/core`.
 - JSON Schema (draft-07, generated from the types): `@scrapeloom/core/schema.json`, also published at `https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json`. Reference it with `"$schema"` for editor autocomplete and to declare the [format version](#format-version).
 - Runtime validation: `validateDefinition(definition)` returns every issue with an RFC 6901 JSON Pointer. `run()` validates automatically and throws `ScraperDefinitionError`.
+- YAML: definitions can also be written in YAML and loaded with `parseDefinition()` from `@scrapeloom/core/yaml`. See [Writing definitions in YAML](#writing-definitions-in-yaml).
 
 Contents:
 
@@ -22,6 +23,7 @@ Contents:
 12. [React Server Components](#react-server-components)
 13. [Limits](#limits)
 14. [Execution order and semantics](#execution-order-and-semantics)
+15. [Writing definitions in YAML](#writing-definitions-in-yaml)
 
 ---
 
@@ -723,3 +725,69 @@ For each extractor: `from` → `let` → kind selection → `all` (array-ify) �
 - HTML elements never leak into output. An element that reaches an output position becomes its collapsed text.
 - Definitions are compiled once per object (cached in a `WeakMap`). Treat definitions as immutable after the first run.
 - `run()` returns the extracted data, or `null` when the root result is missing.
+
+## Writing definitions in YAML
+
+A definition is JSON data, and YAML 1.2 is a superset of JSON, so any definition can be written in YAML: with comments, without quotes, and with multi-line JSONata in block scalars. The top-level example above, in YAML:
+
+```yaml
+# yaml-language-server: $schema=https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json
+name: product-page
+description: Product details from a shop page
+version: "1" # quoted: a bare 1 would be a number
+inputs:
+  type: object
+  properties:
+    slug: { type: string }
+  required: [slug]
+source:
+  type: html
+  url: https://shop.example/products/{slug}
+extract:
+  fields:
+    title: { css: h1 }
+output:
+  type: object
+  properties:
+    title: { type: string, minLength: 1 }
+  required: [title]
+example:
+  title: Widget
+```
+
+The first-line comment points the [YAML language server](https://github.com/redhat-developer/yaml-language-server) (used by the VS Code YAML extension and most editors) at the published JSON Schema, for autocomplete and validation as you type. A `$schema` key works too and, unlike the comment, also records the [format version](#format-version) in the definition itself, so prefer it for definitions you store.
+
+Load YAML (or JSON) text with `parseDefinition()` from `@scrapeloom/core/yaml`. It needs the optional peer dependency [`yaml`](https://eemeli.org/yaml/); the main `@scrapeloom/core` entry never loads it.
+
+```bash
+npm install yaml
+```
+
+```ts
+import { readFile } from "node:fs/promises";
+import { run } from "@scrapeloom/core";
+import { parseDefinition } from "@scrapeloom/core/yaml";
+
+const definition = parseDefinition(await readFile("product-page.yaml", "utf8"));
+const data = await run(definition, { inputs: { slug: "widget" } });
+```
+
+`parseDefinition(text, { format? })` parses the text and validates the result with `validateDefinition()`. `format` is `"json"` or `"yaml"`; by default, text that starts with `{` is read as JSON and anything else as YAML. Any problem throws a `ScraperDefinitionError` (code `INVALID_DEFINITION`) whose `issues` carry a JSON Pointer and, when it can be located, the 1-based `line` and `column` in the text:
+
+```text
+Invalid scraper definition "product-page" (YAML): /extract/fields/title/atr (line 15, column 23): Unknown property "atr"
+Invalid YAML in scraper definition: Map keys must be unique (line 3, column 1)
+```
+
+YAML is read so that it produces exactly the data a JSON definition can hold:
+
+- **YAML 1.2 core schema.** Only JSON-compatible scalars are recognized: `2024-05-01`, `yes`, `no`, `on`, and `off` are strings, not dates or booleans. Quote values that would otherwise be numbers, booleans or `null`, such as `version: "1"` or a JSONata expression like `"true"`.
+- **Quoting.** Quote strings that YAML would otherwise read differently: URI templates that start with `{` (`url: "{+url}"`, which is otherwise a mapping), CSS selectors that start with `#` or `[` (`css: "#main"`; an unquoted `#` after a space starts a comment), keys and values that start with `@`, `*`, `&`, `!`, or `%` (`"@type"`), JSONata that starts with `{` or `[`, and any `{`, `}`, `[`, `]`, or `,` inside a flow collection (`source: { type: html, url: "https://shop.example/p/{id}" }`). Block scalars (`|`) need no quoting. Most of these mistakes surface as validation or syntax errors with a line number.
+- **Tags.** Core schema tags (`!!str`, `!!int`, `!!float`, `!!bool`, `!!null`, `!!map`, `!!seq`) work. Any other tag, including YAML 1.1's `!!timestamp`, `!!binary`, and `!!set`, and custom tags such as `!env`, is an error.
+- **Anchors and aliases** (`&name`, `*name`) are expanded into independent copies. A recursive alias is an error, and so are more than 100 aliases (a guard against "billion laughs" documents).
+- **Merge keys** (`<<: *defaults`) are supported; keys written in the mapping override merged ones. Keep shared anchors under an `x-` key, which validation ignores, e.g. `x-defaults: &defaults`.
+- **Duplicate keys** are an error (in JSON text, `JSON.parse` keeps the last one).
+- **Keys** are always strings: `1:` and `true:` become `"1"` and `"true"`. Collection keys (`? [a, b]`) are an error.
+- **One document per file.** A second document (after `---`) is an error. Comments are discarded.
+
+To convert an existing JSON definition, `stringify(definition)` from the `yaml` package produces YAML that `parseDefinition()` reads back as the same definition.

@@ -59,6 +59,8 @@ try {
     "package/dist/index.d.mts",
     "package/dist/testing.mjs",
     "package/dist/testing.d.mts",
+    "package/dist/yaml.mjs",
+    "package/dist/yaml.d.mts",
     "package/schema/scraper-definition.schema.json",
     "package/README.md",
     "package/LICENSE",
@@ -66,6 +68,22 @@ try {
     if (!files.includes(required)) fail(`missing ${required}`);
   }
   console.log(`✓ manifest and files: ${files.map((f) => f.replace("package/", "")).join(", ")}`);
+
+  // Only the `./yaml` entry may import the optional `yaml` peer dependency.
+  if (manifest.exports?.["./yaml"] !== "./dist/yaml.mjs") fail("missing ./yaml export");
+  if (manifest.peerDependenciesMeta?.yaml?.optional !== true)
+    fail("yaml must be an optional peer dependency");
+  if (manifest.dependencies?.yaml) fail("yaml must not be a runtime dependency");
+  const importsYaml = files.filter(
+    (file) =>
+      file.endsWith(".mjs") &&
+      /\bfrom\s*["']yaml["']|\bimport\s*\(?\s*["']yaml["']/.test(
+        readFileSync(join(work, file), "utf8"),
+      ),
+  );
+  if (importsYaml.join() !== "package/dist/yaml.mjs")
+    fail(`only dist/yaml.mjs may import "yaml"; found: ${importsYaml.join(", ") || "none"}`);
+  console.log("✓ yaml is imported only by the ./yaml entry");
 
   // 3. Install into a fresh consumer project
   const app = join(work, "app");
@@ -80,6 +98,7 @@ try {
         dependencies: {
           "@scrapeloom/core": `file:../${tarball}`,
           zod: "^4.0.0",
+          yaml: "^2.6.0",
           typescript: "^5.9.0",
           "@types/node": "^22.0.0",
         },
@@ -128,6 +147,12 @@ const check = await checkScraper({ ...definition, exampleInputs: { id: "1" } }, 
 if (check.status !== "ok" || JSON.parse(JSON.stringify(check)).status !== "ok") throw new Error("checkScraper failed: " + JSON.stringify(check));
 const [invalid] = await checkScrapers([definition], { fetch });
 if (invalid.status !== "invalid" || invalid.error.code !== "INVALID_INPUT") throw new Error("checkScrapers failed: " + JSON.stringify(invalid));
+const { parseDefinition } = await import("@scrapeloom/core/yaml");
+const yamlDefinition = parseDefinition("name: consumer\\nsource: { type: html, url: 'https://shop.example/p/{id}' }\\nextract: { fields: { title: { css: h1 } } }\\nexample: { title: Widget, released: 2024-05-01 }\\n");
+if (yamlDefinition.example.released !== "2024-05-01") throw new Error("YAML dates must stay strings");
+if (JSON.stringify(await run(yamlDefinition, { inputs: { id: "1" }, fetch })) !== '{"title":"Widget"}') throw new Error("YAML definition run failed");
+const yamlError = (() => { try { parseDefinition("name: a\\nname: b\\n"); } catch (e) { return e; } })();
+if (!isScraperError(yamlError, "INVALID_DEFINITION") || yamlError.issues[0]?.line !== 2) throw new Error("expected a located ScraperDefinitionError");
 const { inspect } = await import("@scrapeloom/core");
 const report = await inspect({ content: "<h1>Widget</h1>", url: "https://shop.example/" });
 if (report.format !== "html") throw new Error("inspect failed");
@@ -142,6 +167,7 @@ console.log("ok", JSON.stringify(result));
     join(app, "consumer.ts"),
     `import { checkScraper, defineScraper, run, runWithReport, type ScraperCheckResult, type ScraperCheckStatus, type ScraperDefinition, ScraperOutputValidationError } from "@scrapeloom/core";
 import { testScraper, type ScraperTestResult } from "@scrapeloom/core/testing";
+import { parseDefinition, type DefinitionFormat } from "@scrapeloom/core/yaml";
 import { z } from "zod";
 const definition = defineScraper({
   name: "typed",
@@ -166,7 +192,9 @@ export async function main() {
   const status: ScraperCheckStatus = checked.status;
   // @ts-expect-error not a status
   const badStatus: ScraperCheckStatus = "fine";
-  return { unknownCheck, explicit, id, count, notTyped, tested, coverage, status, badStatus, ScraperOutputValidationError };
+  const format: DefinitionFormat = "yaml";
+  const parsed: ScraperDefinition = parseDefinition("name: x", { format });
+  return { unknownCheck, explicit, id, count, notTyped, tested, coverage, status, badStatus, parsed, ScraperOutputValidationError };
 }
 `,
   );

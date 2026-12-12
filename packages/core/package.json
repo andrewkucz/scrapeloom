@@ -44,6 +44,7 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./testing": "./dist/testing.mjs",
+    "./yaml": "./dist/yaml.mjs",
     "./package.json": "./package.json",
     "./schema.json": "./schema/scraper-definition.schema.json"
   },
@@ -82,17 +83,22 @@
     "typescript": "catalog:",
     "valibot": "catalog:",
     "vite-plus": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "peerDependencies": {
     "@mozilla/readability": ">=0.5.0",
-    "linkedom": ">=0.16.0"
+    "linkedom": ">=0.16.0",
+    "yaml": "^2.6.0"
   },
   "peerDependenciesMeta": {
     "@mozilla/readability": {
       "optional": true
     },
     "linkedom": {
+      "optional": true
+    },
+    "yaml": {
       "optional": true
     }
   },

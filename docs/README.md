@@ -19,12 +19,12 @@
 
 ## Reference
 
-| Document                                 | Contents                                                                                                                              |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [Definition reference](./definitions.md) | Every property: inputs, output, format version, sources, requests, pagination, extractors, `from`, transforms, embedded kinds, limits |
-| [Standards](./standards.md)              | Each standard ScrapeLoom adopts (RFC 6570, JSON Schema, JSONata, XPath, CSV, feeds, ...) and how                                      |
-| [Architecture](./architecture.md)        | Packages, module map, pipeline, dependencies, error and security model, tradeoffs                                                     |
-| [Research](./research.md)                | What we learned from x-ray, scrape-it, Fitter, Scrapit, extruct, and scrape-ts                                                        |
+| Document                                 | Contents                                                                                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Definition reference](./definitions.md) | Every property: inputs, output, format version, sources, requests, pagination, extractors, `from`, transforms, embedded kinds, limits, YAML |
+| [Standards](./standards.md)              | Each standard ScrapeLoom adopts (RFC 6570, JSON Schema, JSONata, XPath, CSV, feeds, ...) and how                                            |
+| [Architecture](./architecture.md)        | Packages, module map, pipeline, dependencies, error and security model, tradeoffs                                                           |
+| [Research](./research.md)                | What we learned from x-ray, scrape-it, Fitter, Scrapit, extruct, and scrape-ts                                                              |
 
 ## Cheat sheet
 
@@ -39,6 +39,8 @@ matchDefinitionUrl(definition, url)                                     → { in
 @scrapeloom/core/testing:
   testScraper / assertScraper(definition, { fixtures?, mode?, ignore?, minCoverage? })
   recordFetch(fetch?) · replayFetch(fixtures) · saveFixtures(path, fixtures) · loadFixtures(path)
+@scrapeloom/core/yaml (optional peer dependency: yaml):
+  parseDefinition(text, { format?: "json" | "yaml" })                  → ScraperDefinition (validated)
 
 sources:     json · graphql · html · embedded-json · rsc · xml · feed · sitemap · csv · text
 extractors:  css · xpath · jsonata · path · const · first · merge · if/then/else · pipe · follow · $ref

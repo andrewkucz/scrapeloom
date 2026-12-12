@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vite-plus/test";
+import { parse } from "yaml";
 import { run, type ScraperDefinition, validateDefinition } from "../src/index.ts";
+import { parseDefinition } from "../src/yaml/index.ts";
 import { fixtureFetch, html, json, text } from "./helpers.ts";
 
 const docs = [
@@ -28,8 +30,24 @@ const definitions = docs.flatMap(({ file, text }) =>
     .map((definition) => ({ file, name: definition.name as string, definition })),
 );
 
+/** Every ```yaml block in the docs that is a complete definition (fragments are skipped). */
+const yamlDefinitions = docs.flatMap(({ file, text }) =>
+  [...text.matchAll(/```yaml\n([\s\S]*?)```/g)]
+    .map((match) => ({ file, text: match[1]!, data: parse(match[1]!) as unknown }))
+    .filter(
+      ({ data }) =>
+        typeof data === "object" &&
+        data !== null &&
+        "name" in data &&
+        "source" in data &&
+        "extract" in data,
+    )
+    .map(({ file, text, data }) => ({ file, name: (data as { name: string }).name, text })),
+);
+
 const byName = (name: string) =>
-  definitions.find((entry) => entry.name === name)!.definition as unknown as ScraperDefinition;
+  (definitions.find((entry) => entry.name === name)?.definition as unknown as ScraperDefinition) ??
+  parseDefinition(yamlDefinitions.find((entry) => entry.name === name)!.text);
 
 describe("documentation examples", () => {
   test("contain definitions", () => {
@@ -38,6 +56,47 @@ describe("documentation examples", () => {
 
   test.each(definitions)("$file: $name is valid", ({ definition }) => {
     expect(validateDefinition(definition)).toEqual([]);
+  });
+
+  test("contain YAML definitions", () => {
+    expect(yamlDefinitions.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test.each(yamlDefinitions)("$file: $name (YAML) is valid", ({ text }) => {
+    expect(() => parseDefinition(text, { format: "yaml" })).not.toThrow();
+  });
+
+  test("the YAML top-level example equals its JSON version", () => {
+    const yaml = yamlDefinitions.find((entry) => entry.file === "definitions.md")!;
+    const json = definitions.find((entry) => entry.name === yaml.name)!.definition;
+    const { $schema, ...rest } = json;
+    expect($schema).toBeTypeOf("string");
+    expect(parseDefinition(yaml.text)).toEqual(rest);
+  });
+
+  test("job-board (YAML) sorts open positions and builds locations", async () => {
+    const position = (title: string, status: string, postedAt: string, extra = {}) => ({
+      title,
+      status,
+      postedAt,
+      location: { city: "Berlin", country: "DE" },
+      ...extra,
+    });
+    const { fetch } = fixtureFetch({
+      "https://jobs.example/api/teams/platform/positions": json({
+        positions: [
+          position("Site Reliability Engineer", "open", "2024-04-18", {
+            location: { city: "Lisbon", country: "PT" },
+          }),
+          position("Closed Role", "closed", "2024-05-10"),
+          position("Staff Engineer", "open", "2024-05-02", { remote: true }),
+        ],
+      }),
+    });
+    const definition = byName("job-board");
+    expect(await run(definition, { fetch, inputs: definition.exampleInputs })).toEqual(
+      definition.example,
+    );
   });
 
   test("spec-table folds table rows into an object", async () => {

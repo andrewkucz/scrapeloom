@@ -122,6 +122,16 @@ await assertScraper(definition, { fixtures: await loadFixtures("fixtures/product
 
 `testScraper()` / `assertScraper()` run a definition (with its `exampleInputs`) and compare the output with its `example` (`shape`, `subset`, or `exact`, with `ignore` patterns and `minCoverage`). `recordFetch()` records responses, with secrets redacted, and `replayFetch()` serves them back. See [Testing](https://github.com/andrewkucz/scrapeloom/blob/main/docs/testing.md).
 
+### `@scrapeloom/core/yaml`
+
+```ts
+import { parseDefinition } from "@scrapeloom/core/yaml";
+
+const definition = parseDefinition(await readFile("product.yaml", "utf8"));
+```
+
+`parseDefinition()` reads a definition from YAML (or JSON) text and validates it, reporting problems with their JSON Pointer, line, and column. YAML is parsed with the YAML 1.2 core schema, so `2024-05-01` stays a string. Requires the optional peer dependency `yaml`. See [Writing definitions in YAML](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#writing-definitions-in-yaml).
+
 ## Definitions at a glance
 
 ```json
@@ -211,6 +221,12 @@ try {
 
 ```bash
 npm install @mozilla/readability linkedom
+```
+
+`@scrapeloom/core/yaml` (definitions in YAML) uses the optional peer dependency `yaml`:
+
+```bash
+npm install yaml
 ```
 
 ## License

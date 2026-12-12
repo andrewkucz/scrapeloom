@@ -72,6 +72,10 @@ export interface DefinitionIssue {
   /** JSON Pointer (RFC 6901) into the definition, e.g. `/extract/fields/title/css`. */
   pointer: string;
   message: string;
+  /** 1-based line in the definition text, when it was parsed from text (see `@scrapeloom/core/yaml`). */
+  line?: number;
+  /** 1-based column in the definition text, when `line` is set. */
+  column?: number;
 }
 
 /** The scraper definition is structurally or semantically invalid. */

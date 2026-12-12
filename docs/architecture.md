@@ -4,7 +4,7 @@
 
 **ScrapeLoom** is the project brand. It may eventually cover a hosted scraping platform, an SDK, a CLI, and browser integration. Two packages exist today:
 
-- **`@scrapeloom/core`**: a self-contained declarative scraping engine that runs anywhere `fetch` exists. It needs no hosted service, no account, and no network access beyond the requests your definitions make. It has two entry points: `@scrapeloom/core` (engine, `inspect()`, helpers) and `@scrapeloom/core/testing` (snapshot tests and fixtures, the only code that may touch `node:fs`, and only lazily).
+- **`@scrapeloom/core`**: a self-contained declarative scraping engine that runs anywhere `fetch` exists. It needs no hosted service, no account, and no network access beyond the requests your definitions make. It has three entry points: `@scrapeloom/core` (engine, `inspect()`, helpers), `@scrapeloom/core/testing` (snapshot tests and fixtures, the only code that may touch `node:fs`, and only lazily), and `@scrapeloom/core/yaml` (`parseDefinition()` for definitions written in YAML or JSON text, the only code that imports the optional `yaml` peer dependency).
 - **`@scrapeloom/definitions`**: curated definitions as JSON data, plus type-level output types. It has no runtime dependency on core (`@scrapeloom/core` is a peer dependency used for types), so the package is just data and tiny helpers.
 
 ## Monorepo
@@ -49,6 +49,8 @@ checkScrapers(definitions, options?) // → Promise<ScraperCheckResult[]> (bound
 // @scrapeloom/core/testing
 testScraper(definition, options?), assertScraper(...), compareWithExample(...), formatDifferences(...)
 recordFetch(fetch?), replayFetch(fixtures), saveFixtures(path, fixtures), loadFixtures(path)
+// @scrapeloom/core/yaml (optional peer dependency: yaml)
+parseDefinition(text, { format? })   // → ScraperDefinition (validated; issues carry line/column)
 // pure helpers (no network)
 discoverEmbeddedData(html), extractPageMetadata(html, url), parseFlight(content)
 parseUriTemplate(template), expandUriTemplate(template, vars), detectBotProtection(response)
@@ -110,6 +112,7 @@ data (+ diagnostics, requests, field coverage, trace)
 | `inspect/`                  | `index.ts` (`inspect()`: fetch once, detect the format, analyse, propose, and **verify** suggestions by running them against a replay of the response), `lists.ts` (repeated-structure, table, and pagination detection), `selectors.ts` (stable CSS selector generation), `summarize.ts` (JSON array discovery, example trimming).                                                                                |
 | `check/`                    | `compare.ts` (shape/subset/exact comparison with the `example`, pure, shared by both entry points), `index.ts` (`checkScraper()` / `checkScrapers()`: run with the example inputs, compare, and map the outcome or error code to a status; JSON-serializable, redacted results).                                                                                                                                   |
 | `testing/`                  | The `@scrapeloom/core/testing` entry: `fixtures.ts` (record/replay with redaction, body hashing, file I/O through lazy `node:fs` imports), `index.ts` (`testScraper`, `assertScraper`, re-exporting the comparison from `check/compare.ts`).                                                                                                                                                                       |
+| `yaml/`                     | The `@scrapeloom/core/yaml` entry: `parseDefinition()` parses JSON or YAML (YAML 1.2 core schema, merge keys, no custom tags), expands aliases into copies, validates, and maps issue JSON Pointers to lines and columns.                                                                                                                                                                                          |
 | `types/`                    | Definition types (`definition.ts`), JSON and JSON Schema types, options and report types. These are the single source of truth for the generated JSON Schema.                                                                                                                                                                                                                                                      |
 | `definition/`               | `compile.ts`: structural and semantic validation (`validateDefinition`), limit resolution, `$ref` resolution, a compile cache. `format.ts`: the definition format version and its `$schema` URL.                                                                                                                                                                                                                   |
 | `inputs/validate.ts`        | Input validation (JSON Schema 2020-12) and default application.                                                                                                                                                                                                                                                                                                                                                    |
@@ -157,6 +160,7 @@ data (+ diagnostics, requests, field coverage, trace)
 | `@rsc-parser/react-client`                   | ^1.1                           | A port of React's Flight row parser (adopted from scrape-ts); 32 KB, no dependencies.                                                                                                     | `react-server-dom-webpack` (needs a bundler runtime, and loads client modules).                          |
 | `@standard-schema/spec`                      | ^1.1                           | Types only; zero runtime cost.                                                                                                                                                            | —                                                                                                        |
 | `@mozilla/readability`, `linkedom`           | optional peers                 | `from: "article"`, loaded lazily with dynamic `import()`. Clear `OPTIONAL_DEPENDENCY_MISSING` error when absent.                                                                          | jsdom (heavy, narrow engines), happy-dom.                                                                |
+| `yaml`                                       | ^2.6, optional peer            | Only `@scrapeloom/core/yaml` imports it. YAML 1.2 core schema, merge keys, a line counter for issue positions, an alias-count limit, and no dependencies.                                 | js-yaml (YAML 1.1 types by default, such as timestamps that become `Date`; no node positions).           |
 
 **Not used.**
 
@@ -167,7 +171,7 @@ data (+ diagnostics, requests, field coverage, trace)
 - **JMESPath.**
 - **jsonrepair:** the acorn literal path covers its cases without silently corrupting `!0`.
 
-**Footprint.** The main bundle is about 270 KB of unminified ESM (about 78 KB gzipped, shared between the two entry points), plus about 60 KB of declarations. `@scrapeloom/core/testing` adds 12 KB. Installing pulls Cheerio's full dependency tree, including undici, which is never loaded at runtime.
+**Footprint.** The main bundle is about 270 KB of unminified ESM (about 78 KB gzipped, shared between the two entry points), plus about 60 KB of declarations. `@scrapeloom/core/testing` adds 12 KB and `@scrapeloom/core/yaml` about 8 KB (plus `yaml` itself, when installed). Installing pulls Cheerio's full dependency tree, including undici, which is never loaded at runtime.
 
 ## Error model
 

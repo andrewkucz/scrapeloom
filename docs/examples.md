@@ -1,6 +1,6 @@
 # Examples
 
-Practical definitions, from simple to advanced. Every JSON definition on this page is checked by the test suite with `validateDefinition()` (`packages/core/tests/docs.test.ts`), so these examples stay valid as the library evolves.
+Practical definitions, from simple to advanced. Every JSON and YAML definition on this page is checked by the test suite with `validateDefinition()` (`packages/core/tests/docs.test.ts`), so these examples stay valid as the library evolves.
 
 Run any of them with:
 
@@ -44,6 +44,7 @@ const data = await run(definition, { inputs: {/* ... */} });
 - [31. Monitoring field coverage](#31-monitoring-field-coverage)
 - [32. Using curated definitions](#32-using-curated-definitions)
 - [33. Running with a URL](#33-running-with-a-url)
+- [34. A definition in YAML](#34-a-definition-in-yaml)
 
 ---
 
@@ -1193,3 +1194,53 @@ await run(shopProduct, { url: "https://elsewhere.example/x" }); // ScraperInputE
 ```
 
 The URL a person copies from the browser maps onto the API the definition actually calls. Without `urlPattern`, definitions with a `url` input take the URL as is, and simple templates such as `https://shop.example/p/{id}` are matched in reverse. See [Running with a URL](./definitions.md#running-with-a-url).
+
+## 34. A definition in YAML
+
+```yaml
+# yaml-language-server: $schema=https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json
+name: job-board
+description: Open positions for one team, newest first.
+inputs:
+  type: object
+  properties:
+    team: { type: string, pattern: "^[a-z-]+$" }
+  required: [team]
+exampleInputs: { team: platform }
+source:
+  type: json
+  url: https://jobs.example/api/teams/{team}/positions
+  request:
+    headers: { Accept: application/json }
+extract:
+  # A block scalar keeps JSONata readable: no JSON string escaping.
+  jsonata: |
+    positions[status = "open"]^(>postedAt)
+  all: true
+  fields:
+    title: { path: /title }
+    location:
+      jsonata: location.city & ", " & location.country
+    remote: { path: /remote, default: false }
+    postedAt: { path: /postedAt } # dates stay strings (YAML 1.2 core schema)
+example:
+  - title: Staff Engineer
+    location: Berlin, DE
+    remote: true
+    postedAt: 2024-05-02
+  - title: Site Reliability Engineer
+    location: Lisbon, PT
+    remote: false
+    postedAt: 2024-04-18
+```
+
+```ts
+import { readFile } from "node:fs/promises";
+import { run } from "@scrapeloom/core";
+import { parseDefinition } from "@scrapeloom/core/yaml"; // npm install yaml
+
+const jobBoard = parseDefinition(await readFile("job-board.yaml", "utf8"));
+const jobs = await run(jobBoard, { inputs: { team: "platform" } });
+```
+
+`parseDefinition()` validates the definition and reports problems with their line and column. See [Writing definitions in YAML](./definitions.md#writing-definitions-in-yaml).
