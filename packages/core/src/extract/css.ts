@@ -6,7 +6,7 @@ import { loadHtmlFragment } from "../html/load.ts";
 import type { CssExtractor, CssValue } from "../types/definition.ts";
 import { collapseWhitespace, HtmlNode } from "./context.ts";
 import type { Scope } from "./scope.ts";
-import { resolveSrcset, resolveUrl, SRCSET_ATTRIBUTES, URL_ATTRIBUTES } from "./urls.ts";
+import { isUrlAttribute, resolveSrcset, resolveUrl, SRCSET_ATTRIBUTES } from "./urls.ts";
 
 /**
  * Evaluates a CSS extractor against an HTML node (or an HTML string, which is
@@ -81,7 +81,8 @@ function readValue(
     if (raw === undefined) return undefined;
     if (extractor.resolveUrls === false) return raw;
     const lower = name.toLowerCase();
-    if (URL_ATTRIBUTES.has(lower)) return resolveUrl(raw, baseUrl) ?? raw;
+    if (isUrlAttribute(lower, (element as { name?: string }).name))
+      return resolveUrl(raw, baseUrl) ?? raw;
     if (SRCSET_ATTRIBUTES.has(lower)) return resolveSrcset(raw, baseUrl);
     return raw;
   }

@@ -165,6 +165,7 @@ const EMBEDDED_KINDS = new Set([
   "angular",
   "gatsby",
   "shopify",
+  "livewire",
 ]);
 const KIND_KEYS = [
   "css",

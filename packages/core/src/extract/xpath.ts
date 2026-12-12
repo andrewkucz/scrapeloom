@@ -13,7 +13,7 @@ import { loadHtmlFragment } from "../html/load.ts";
 import type { XPathExtractor } from "../types/definition.ts";
 import { collapseWhitespace, HtmlNode } from "./context.ts";
 import type { Scope } from "./scope.ts";
-import { resolveSrcset, resolveUrl, SRCSET_ATTRIBUTES, URL_ATTRIBUTES } from "./urls.ts";
+import { isUrlAttribute, resolveSrcset, resolveUrl, SRCSET_ATTRIBUTES } from "./urls.ts";
 
 const ELEMENT = 1;
 const ATTRIBUTE = 2;
@@ -389,7 +389,8 @@ function readValue(
   if (item instanceof AttributeView) {
     const name = item.name.toLowerCase();
     if (extractor.resolveUrls === false) return item.value;
-    if (URL_ATTRIBUTES.has(name)) return resolveUrl(item.value, context.baseUrl) ?? item.value;
+    if (isUrlAttribute(name, item.ownerElement.nodeName))
+      return resolveUrl(item.value, context.baseUrl) ?? item.value;
     if (SRCSET_ATTRIBUTES.has(name)) return resolveSrcset(item.value, context.baseUrl);
     return item.value;
   }

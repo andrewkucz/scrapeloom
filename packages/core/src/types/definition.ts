@@ -387,7 +387,12 @@ export type EmbeddedKind =
   /** Gatsby page info: `{ pagePath, pageDataUrl }`, for following `page-data.json`. */
   | "gatsby"
   /** Shopify storefront data: `ShopifyAnalytics.meta` and product JSON scripts. */
-  | "shopify";
+  | "shopify"
+  /**
+   * Laravel Livewire components (`wire:snapshot` in v3, `wire:initial-data` in v2), one
+   * candidate per component: `{ name, id, version, parent, data, snapshot, effects }`.
+   */
+  | "livewire";
 
 /** Selects embedded structured data from a page. */
 export interface EmbeddedSelector {

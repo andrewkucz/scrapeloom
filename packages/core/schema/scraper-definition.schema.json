@@ -758,7 +758,8 @@
         "qwik",
         "angular",
         "gatsby",
-        "shopify"
+        "shopify",
+        "livewire"
       ],
       "description": "Which embedded payload kinds to discover."
     },

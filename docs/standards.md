@@ -4,52 +4,53 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 
 **Summary**
 
-| Concern                     | Standard                                                                            | Status                                                   |
-| --------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| URL interpolation           | RFC 6570 URI Template, Level 4                                                      | Adopted, full conformance with the official suite        |
-| Input and output schemas    | JSON Schema draft 2020-12                                                           | Adopted                                                  |
-| Definition format schema    | JSON Schema draft-07                                                                | Adopted (generated)                                      |
-| Output validation (runtime) | Standard Schema v1                                                                  | Adopted                                                  |
-| JSON transformation         | JSONata                                                                             | Adopted                                                  |
-| HTML/XML selection          | CSS Selectors (Level 3 + parts of Level 4)                                          | Adopted                                                  |
-| HTML/XML selection          | XPath 1.0                                                                           | Adopted (via the `xpath` package)                        |
-| HTTP configuration          | WHATWG Fetch (`RequestInit`, `AbortSignal`)                                         | Adopted                                                  |
-| Definition serialization    | JSON (RFC 8259)                                                                     | Adopted                                                  |
-| Pointers into JSON          | RFC 6901 JSON Pointer                                                               | Adopted                                                  |
-| Fragment references         | JSON Reference-style `$ref`                                                         | Adopted (local only)                                     |
-| HTML parsing                | WHATWG HTML parsing algorithm                                                       | Adopted (via parse5)                                     |
-| URL resolution              | WHATWG URL                                                                          | Adopted                                                  |
-| Character encodings         | WHATWG Encoding                                                                     | Adopted (simplified sniffing)                            |
-| Structured data             | JSON-LD 1.1, Schema.org, WHATWG Microdata, Open Graph, Twitter Cards, Dublin Core   | Adopted (extraction, not semantic processing)            |
-| Structured data             | RDFa Lite 1.1                                                                       | Adopted (Lite subset)                                    |
-| Structured data             | microformats2 parsing                                                               | Adopted (via `microformats-parser`)                      |
-| Feeds and XML               | XML 1.0, RSS 0.9x/1.0/2.0, Atom (RFC 4287), JSON Feed 1.1                           | Adopted (normalized `feed` source)                       |
-| Sitemaps                    | Sitemaps 0.9 protocol (+ Google image/video/news extensions), robots.txt `Sitemap:` | Adopted (`sitemap` source)                               |
-| Tabular data                | RFC 4180 CSV (and TSV)                                                              | Adopted (`csv` source)                                   |
-| GraphQL                     | GraphQL over HTTP (draft), Apollo APQ                                               | Adopted (`graphql` source)                               |
-| Compression                 | gzip (RFC 1952) via Compression Streams                                             | Adopted (raw `.gz` bodies)                               |
-| Line-delimited JSON         | NDJSON / JSON Lines, RFC 7464                                                       | Adopted                                                  |
-| Event streams               | WHATWG HTML server-sent events (`text/event-stream`)                                | Adopted (`sse` source)                                   |
-| Calendars                   | RFC 5545 iCalendar (+ RFC 6868, RFC 7986 `NAME`/`URL`)                              | Adopted (`ical` source; no recurrence expansion)         |
-| HTTP semantics              | RFC 9110 (status codes, `Retry-After`)                                              | Adopted                                                  |
-| Dates                       | ISO 8601 / RFC 3339 output; XPath F&O picture strings                               | Adopted                                                  |
-| JavaScript literals         | ECMAScript grammar (ESTree AST)                                                     | Adopted for safe literal parsing                         |
-| React Flight / RSC          | React's Flight wire format (unspecified)                                            | Adopted, de facto format                                 |
-| Hypermedia JSON APIs        | JSON:API 1.1 (and 1.0)                                                              | Adopted (`jsonApi` transform, link objects)              |
-| Linked-data collections     | ActivityStreams 2.0 collections (ActivityPub)                                       | Adopted for collections and paging (no AS2 vocabulary)   |
-| Discovery documents         | llms.txt (llmstxt.org proposal)                                                     | Adopted (`llmsTxt` transform)                            |
-| Discovery documents         | W3C Web App Manifest                                                                | Adopted (curated `web-app-manifest` definition)          |
-| JSONPath                    | RFC 9535                                                                            | Considered, not adopted                                  |
-| JMESPath                    | JMESPath spec                                                                       | Considered, not adopted                                  |
-| XPath 2.0+ / 3.1            | XPath 3.1                                                                           | Considered, not adopted                                  |
-| RDFa (full)                 | RDFa 1.1 Core                                                                       | Considered, not adopted (Lite subset adopted)            |
-| JSON-LD processing          | JSON-LD 1.1 Processing Algorithms                                                   | Considered, not adopted                                  |
-| Relaxed JSON                | JSON5                                                                               | Considered, not adopted                                  |
-| Linked-data collections     | Hydra Core Vocabulary                                                               | Considered, not adopted (documented pattern)             |
-| Hypermedia JSON APIs        | HAL (`application/hal+json`)                                                        | Considered, not adopted (`href` link objects work)       |
-| Crawling etiquette          | RFC 9309 (robots.txt) allow/disallow rules                                          | Considered, not adopted (only `Sitemap:` lines are read) |
-| HTTP caching                | RFC 9111                                                                            | Considered, not adopted                                  |
-| URL matching                | WHATWG URLPattern                                                                   | Adopted (`urlPattern`; native or `urlpattern-polyfill`)  |
+| Concern                     | Standard                                                                                | Status                                                   |
+| --------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| URL interpolation           | RFC 6570 URI Template, Level 4                                                          | Adopted, full conformance with the official suite        |
+| Input and output schemas    | JSON Schema draft 2020-12                                                               | Adopted                                                  |
+| Definition format schema    | JSON Schema draft-07                                                                    | Adopted (generated)                                      |
+| Output validation (runtime) | Standard Schema v1                                                                      | Adopted                                                  |
+| JSON transformation         | JSONata                                                                                 | Adopted                                                  |
+| HTML/XML selection          | CSS Selectors (Level 3 + parts of Level 4)                                              | Adopted                                                  |
+| HTML/XML selection          | XPath 1.0                                                                               | Adopted (via the `xpath` package)                        |
+| HTTP configuration          | WHATWG Fetch (`RequestInit`, `AbortSignal`)                                             | Adopted                                                  |
+| Definition serialization    | JSON (RFC 8259)                                                                         | Adopted                                                  |
+| Pointers into JSON          | RFC 6901 JSON Pointer                                                                   | Adopted                                                  |
+| Fragment references         | JSON Reference-style `$ref`                                                             | Adopted (local only)                                     |
+| HTML parsing                | WHATWG HTML parsing algorithm                                                           | Adopted (via parse5)                                     |
+| URL resolution              | WHATWG URL                                                                              | Adopted                                                  |
+| Character encodings         | WHATWG Encoding                                                                         | Adopted (simplified sniffing)                            |
+| Structured data             | JSON-LD 1.1, Schema.org, WHATWG Microdata, Open Graph, Twitter Cards, Dublin Core       | Adopted (extraction, not semantic processing)            |
+| Structured data             | RDFa Lite 1.1                                                                           | Adopted (Lite subset)                                    |
+| Structured data             | microformats2 parsing                                                                   | Adopted (via `microformats-parser`)                      |
+| Feeds and XML               | XML 1.0, RSS 0.9x/1.0/2.0, Atom (RFC 4287), JSON Feed 1.1                               | Adopted (normalized `feed` source)                       |
+| Sitemaps                    | Sitemaps 0.9 protocol (+ Google image/video/news extensions), robots.txt `Sitemap:`     | Adopted (`sitemap` source)                               |
+| Tabular data                | RFC 4180 CSV (and TSV)                                                                  | Adopted (`csv` source)                                   |
+| GraphQL                     | GraphQL over HTTP (draft), Apollo APQ                                                   | Adopted (`graphql` source)                               |
+| Compression                 | gzip (RFC 1952) via Compression Streams                                                 | Adopted (raw `.gz` bodies)                               |
+| Line-delimited JSON         | NDJSON / JSON Lines, RFC 7464                                                           | Adopted                                                  |
+| Event streams               | WHATWG HTML server-sent events (`text/event-stream`)                                    | Adopted (`sse` source)                                   |
+| Calendars                   | RFC 5545 iCalendar (+ RFC 6868, RFC 7986 `NAME`/`URL`)                                  | Adopted (`ical` source; no recurrence expansion)         |
+| HTTP semantics              | RFC 9110 (status codes, `Retry-After`)                                                  | Adopted                                                  |
+| Dates                       | ISO 8601 / RFC 3339 output; XPath F&O picture strings                                   | Adopted                                                  |
+| JavaScript literals         | ECMAScript grammar (ESTree AST)                                                         | Adopted for safe literal parsing                         |
+| React Flight / RSC          | React's Flight wire format (unspecified)                                                | Adopted, de facto format                                 |
+| Server-rendered UI state    | Livewire snapshots, Hotwire Turbo Streams/Frames, Phoenix LiveView markup (unspecified) | Adopted, de facto formats (LiveView: detection only)     |
+| Hypermedia JSON APIs        | JSON:API 1.1 (and 1.0)                                                                  | Adopted (`jsonApi` transform, link objects)              |
+| Linked-data collections     | ActivityStreams 2.0 collections (ActivityPub)                                           | Adopted for collections and paging (no AS2 vocabulary)   |
+| Discovery documents         | llms.txt (llmstxt.org proposal)                                                         | Adopted (`llmsTxt` transform)                            |
+| Discovery documents         | W3C Web App Manifest                                                                    | Adopted (curated `web-app-manifest` definition)          |
+| JSONPath                    | RFC 9535                                                                                | Considered, not adopted                                  |
+| JMESPath                    | JMESPath spec                                                                           | Considered, not adopted                                  |
+| XPath 2.0+ / 3.1            | XPath 3.1                                                                               | Considered, not adopted                                  |
+| RDFa (full)                 | RDFa 1.1 Core                                                                           | Considered, not adopted (Lite subset adopted)            |
+| JSON-LD processing          | JSON-LD 1.1 Processing Algorithms                                                       | Considered, not adopted                                  |
+| Relaxed JSON                | JSON5                                                                                   | Considered, not adopted                                  |
+| Linked-data collections     | Hydra Core Vocabulary                                                                   | Considered, not adopted (documented pattern)             |
+| Hypermedia JSON APIs        | HAL (`application/hal+json`)                                                            | Considered, not adopted (`href` link objects work)       |
+| Crawling etiquette          | RFC 9309 (robots.txt) allow/disallow rules                                              | Considered, not adopted (only `Sitemap:` lines are read) |
+| HTTP caching                | RFC 9111                                                                                | Considered, not adopted                                  |
+| URL matching                | WHATWG URLPattern                                                                       | Adopted (`urlPattern`; native or `urlpattern-polyfill`)  |
 
 ---
 
@@ -234,6 +235,8 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 - **Deviations:**
   - `<base href>` is honoured for URL resolution; Cheerio itself ignores it.
   - Scripts never execute, and there is no rendering or layout (no `innerText` semantics).
+  - `<template>` content is moved into the `<template>` element instead of a separate document fragment, so CSS and XPath can select into it (Turbo Stream templates, declarative shadow DOM). Browsers' `querySelector` does not search template content. Serialization is unchanged.
+  - The `action` attribute is resolved as a URL only on `<form>`, where HTML defines it as one.
 
 ## WHATWG URL
 
@@ -434,6 +437,17 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 - **Astro island props.** Decoder for Astro's `[type, value]` prop serialization.
 - **SvelteKit** start scripts: `const data = [...]` / `kit.start(...)` / `start({ hydrate })`, written with devalue's `uneval` (JavaScript, not JSON). They are read with the acorn literal converter, including `new Date(...)` and literal IIFEs; `data-sveltekit-fetched` scripts are JSON.
 - **Qwik** `qwik/json` (returned raw), **Angular TransferState** (`ng-state` JSON, plus the legacy `&q;` escaping), **Gatsby** `window.pagePath` → `page-data.json` path convention, and **Shopify** `ShopifyAnalytics.meta` assignments and `ProductJson-*` scripts.
+
+## Server-rendered UI formats (de facto)
+
+None of these has a specification beyond its framework's implementation and documentation, so each is pinned to the versions below and tested with hand-written fixtures modelled on their output.
+
+- **Laravel Livewire 3 snapshots** (`wire:snapshot`, `wire:effects`, `wire:id`): https://livewire.laravel.com/docs/synthesizers and `src/Mechanisms/HandleComponents` in livewire/livewire 3.x. The snapshot is `{ data, memo, checksum }`; non-scalar properties are dehydrated to `[value, { s: key, ...meta }]` tuples by synthesizers (`arr`, `clctn`, `std`, `cbn`, `enm`, `str`, `mdl`, `elcln`, `form`, `wrbl`, `fil`, ...). `src/embedded/livewire.ts` unwraps every tuple generically, so new synthesizers decode to their value; models and Eloquent collections (dehydrated to `null` plus `class`/`key`/`keys`) become their identity.
+- **Laravel Livewire 2** `wire:initial-data`: `{ fingerprint, effects, serverMemo: { data, dataMeta, checksum, ... } }`, with plain JSON `data`.
+- **Hotwire Turbo Streams** (Turbo 7–8): https://turbo.hotwired.dev/reference/streams. `text/vnd.turbo-stream.html` responses of `<turbo-stream action target|targets><template>…</template></turbo-stream>`, with the actions `append`, `prepend`, `replace`, `update`, `remove`, `before`, `after`, `refresh` (Turbo 8, with `request-id`), the `method="morph"` attribute, and custom actions. Parsed as HTML; nothing is applied to a DOM.
+- **Hotwire Turbo Frames**: https://turbo.hotwired.dev/reference/frames. `<turbo-frame id src loading>`; frame requests carry a `Turbo-Frame: <id>` header, which turbo-rails uses to render only the frame.
+- **Phoenix LiveView** (0.18 – 1.x): https://hexdocs.pm/phoenix_live_view. Detected by `data-phx-main` / `data-phx-session` (views), `data-phx-parent-id`, `data-phx-sticky`, `data-phx-component` (LiveComponents), and `phx-update="stream"` (streams). `data-phx-session` / `data-phx-static` are signed `Phoenix.Token`s carrying Erlang terms for the server and are deliberately not decoded; updates are diffs over the LiveView channel protocol (WebSocket or long polling), which is not implemented.
+- **Stimulus values** (Stimulus 2–3): https://stimulus.hotwired.dev/reference/values. `data-<controller>-<name>-value` attributes; `Array`/`Object` values are JSON. Read with `attr` and the existing transforms; there is no dedicated support.
 
 ---
 

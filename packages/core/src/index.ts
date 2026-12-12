@@ -28,6 +28,7 @@ export type { CompareMode, CompareOptions, Difference } from "./check/compare.ts
 export { inspect } from "./inspect/index.ts";
 export type {
   EmbeddedSummary,
+  FrameworkDetection,
   InspectContent,
   InspectFormat,
   InspectOptions,
@@ -35,8 +36,11 @@ export type {
   InspectSuggestion,
   JsonArrayCandidate,
   ListCandidate,
+  LiveViewDetection,
+  LivewireDetection,
   PaginationCandidate,
   TableCandidate,
+  TurboDetection,
 } from "./inspect/index.ts";
 
 // Errors
@@ -67,6 +71,7 @@ export { detectBotProtection } from "./http/bot-protection.ts";
 export type { BotProtectionDetection, BotProtectionProvider } from "./http/bot-protection.ts";
 export { discoverEmbeddedData, extractPageMetadata, parseFlight } from "./utilities.ts";
 export type { EmbeddedCandidate } from "./embedded/discover.ts";
+export type { LivewireComponent } from "./embedded/livewire.ts";
 export type { PageLink, PageMetadata } from "./metadata/metadata.ts";
 export type { MicrodataItem } from "./metadata/microdata.ts";
 export type { MicroformatItem, MicroformatsResult } from "./metadata/microformats.ts";

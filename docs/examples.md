@@ -51,6 +51,11 @@ const data = await run(definition, { inputs: {/* ... */} });
 - [38. ActivityPub and ActivityStreams collections](#38-activitypub-and-activitystreams-collections)
 - [39. Hydra collections (API Platform)](#39-hydra-collections-api-platform)
 - [40. Discovery documents: llms.txt and web app manifests](#40-discovery-documents-llmstxt-and-web-app-manifests)
+- [41. Laravel Livewire components](#41-laravel-livewire-components)
+- [42. Hotwire Turbo Streams](#42-hotwire-turbo-streams)
+- [43. Lazy Turbo Frames](#43-lazy-turbo-frames)
+- [44. Phoenix LiveView pages](#44-phoenix-liveview-pages)
+- [45. Stimulus values](#45-stimulus-values)
 
 ---
 
@@ -1517,3 +1522,152 @@ A [Web App Manifest](https://www.w3.org/TR/appmanifest/) is found through the pa
 ```
 
 The curated [`llms-txt`](../packages/definitions/README.md) and [`web-app-manifest`](../packages/definitions/README.md) definitions return the complete documents; `web-app-manifest` also applies the manifest spec's processing rules (a cross-origin `start_url` falls back to the page, `id` and `scope` defaults, `display` defaults to `browser`).
+
+## 41. Laravel Livewire components
+
+```json
+{
+  "name": "livewire-posts",
+  "source": {
+    "type": "embedded-json",
+    "url": "https://blog.example/posts",
+    "kind": "livewire",
+    "match": "name = 'posts.index'"
+  },
+  "extract": {
+    "fields": {
+      "search": { "path": "/data/search" },
+      "posts": { "jsonata": "data.posts.{ 'id': id, 'title': title }", "all": true },
+      "authorId": { "path": "/data/author/key" }
+    }
+  },
+  "example": {
+    "search": "laravel",
+    "posts": [
+      { "id": 1, "title": "Hello Livewire" },
+      { "id": 2, "title": "Synthesizers" }
+    ],
+    "authorId": 42
+  }
+}
+```
+
+Each Livewire component on the page is one `livewire` candidate, `{ name, id, version, parent, data, snapshot, effects }`, read from its `wire:snapshot` (Livewire 3) or `wire:initial-data` (Livewire 2) attribute. Livewire 3 wraps arrays, collections, enums, dates, and models in `[value, { "s": ... }]` tuples; `data` unwraps them, so `posts` above is a plain array even though Livewire sent a collection of arrays. A model property such as `author` holds only its identity (`{ "class": "App\\Models\\User", "key": 42 }`). Use `"all": true` with a `match` on `name` to collect every instance of a repeated component (one per list row, for example). See [Livewire](./definitions.md#livewire).
+
+## 42. Hotwire Turbo Streams
+
+```json
+{
+  "name": "turbo-stream-messages",
+  "source": {
+    "type": "html",
+    "url": "https://chat.example/rooms/1/messages",
+    "request": { "headers": { "Accept": "text/vnd.turbo-stream.html, text/html" } }
+  },
+  "extract": {
+    "css": "turbo-stream[action=append][target=messages] > template > .message",
+    "all": true,
+    "fields": {
+      "id": { "css": ":scope", "attr": "id" },
+      "author": { "css": ".author" },
+      "body": { "css": ".body" }
+    }
+  },
+  "example": [
+    { "id": "message_42", "author": "Ann", "body": "Hello & welcome" },
+    { "id": "message_43", "author": "Bo", "body": "Hi!" }
+  ]
+}
+```
+
+A Turbo Stream response (`text/vnd.turbo-stream.html`) is a list of `<turbo-stream action="..." target="...">` elements, each carrying new HTML in a `<template>`. The `html` source parses it, and template content is selectable like any other markup. The `Accept` header asks the server for streams instead of a full page, as Turbo does. See [Hotwire Turbo](./definitions.md#hotwire-turbo) for a generic "every action" extractor.
+
+## 43. Lazy Turbo Frames
+
+```json
+{
+  "name": "post-with-comments",
+  "source": { "type": "html", "url": "https://blog.example/posts/1" },
+  "extract": {
+    "fields": {
+      "title": { "css": "turbo-frame#post_1 h1" },
+      "comments": {
+        "css": "turbo-frame#comments[src]",
+        "extract": {
+          "follow": {
+            "type": "html",
+            "url": { "css": ":scope", "attr": "src" },
+            "variables": { "frame": { "css": ":scope", "attr": "id" } },
+            "request": { "headers": { "Turbo-Frame": { "jsonata": "frame" } } }
+          },
+          "extract": {
+            "css": "turbo-frame#comments > .comment",
+            "all": true,
+            "fields": { "author": { "css": ".author" }, "body": { "css": ".body" } }
+          }
+        }
+      }
+    }
+  },
+  "example": {
+    "title": "Hello Turbo",
+    "comments": [
+      { "author": "Ann", "body": "Great post" },
+      { "author": "Bo", "body": "Thanks!" }
+    ]
+  }
+}
+```
+
+The page ships `<turbo-frame id="comments" src="/posts/1/comments" loading="lazy">` with a placeholder, and the browser fetches the frame afterwards. `follow` fetches it too, sending the frame id in the `Turbo-Frame` header like Turbo does (turbo-rails then renders just the frame). The header is computed from the frame's `id`, so the same extractor works for any frame.
+
+## 44. Phoenix LiveView pages
+
+```json
+{
+  "name": "liveview-products",
+  "source": { "type": "html", "url": "https://shop.example/products" },
+  "extract": {
+    "css": "[data-phx-main] [phx-update=stream] > [id]",
+    "all": true,
+    "fields": {
+      "id": { "css": ":scope", "attr": "id" },
+      "name": { "css": "h2" },
+      "price": { "css": ".price", "transform": "number" }
+    }
+  },
+  "example": [
+    { "id": "products-1", "name": "Widget", "price": 5 },
+    { "id": "products-2", "name": "Gadget", "price": 7.5 }
+  ]
+}
+```
+
+A LiveView's first response is a complete server render, so CSS is all you need: the main view is `[data-phx-main]`, and LiveView streams render their items as children of a `phx-update="stream"` container with DOM ids like `products-1`. The `data-phx-session` and `data-phx-static` tokens are signed server state and are not decoded, and later updates travel over a WebSocket, which ScrapeLoom does not open. `inspect()` lists the page's LiveViews, LiveComponents, and streams. See [Phoenix LiveView](./definitions.md#phoenix-liveview).
+
+## 45. Stimulus values
+
+```json
+{
+  "name": "stimulus-price-history",
+  "source": { "type": "html", "url": "https://shop.example/p/1/history" },
+  "extract": {
+    "css": "[data-controller~=price-chart]",
+    "fields": {
+      "series": { "css": ":scope", "attr": "data-price-chart-series-value", "transform": "json" },
+      "currency": { "css": ":scope", "attr": "data-price-chart-currency-value" },
+      "live": { "css": ":scope", "attr": "data-price-chart-live-value", "transform": "boolean" }
+    }
+  },
+  "example": {
+    "series": [
+      { "date": "2024-05-01", "price": 19.99 },
+      { "date": "2024-06-01", "price": 17.5 }
+    ],
+    "currency": "EUR",
+    "live": true
+  }
+}
+```
+
+Stimulus controllers read typed values from `data-<controller>-<name>-value` attributes: `Array` and `Object` values are JSON, and `Number` and `Boolean` values are strings, so the `json`, `number`, and `boolean` transforms convert them.

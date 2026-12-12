@@ -326,6 +326,64 @@ describe("documentation examples", () => {
     }
   });
 
+  test("server-rendered UI examples: Livewire, Turbo, LiveView, Stimulus", async () => {
+    const snapshot = {
+      data: {
+        search: "laravel",
+        posts: [
+          [
+            [{ id: 1, title: "Hello Livewire", body: "…" }, { s: "arr" }],
+            [{ id: 2, title: "Synthesizers", body: "…" }, { s: "arr" }],
+          ],
+          { class: "Illuminate\\Support\\Collection", s: "clctn" },
+        ],
+        author: [null, { class: "App\\Models\\User", key: 42, s: "mdl" }],
+      },
+      memo: { id: "x7Yb2kLmQp9RtVw3ZaCd", name: "posts.index", path: "posts", method: "GET" },
+      checksum: "4f1c",
+    };
+    const attribute = JSON.stringify(snapshot).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    const streams = `<turbo-stream action="append" target="messages"><template><div id="message_42" class="message"><span class="author">Ann</span><p class="body">Hello &amp; welcome</p></div></template></turbo-stream>
+      <turbo-stream action="append" target="messages"><template><div id="message_43" class="message"><span class="author">Bo</span><p class="body">Hi!</p></div></template></turbo-stream>
+      <turbo-stream action="replace" target="message_counter"><template><span id="message_counter">43</span></template></turbo-stream>`;
+    const { fetch, calls } = fixtureFetch({
+      "https://blog.example/posts": html(
+        `<div wire:snapshot="${attribute}" wire:effects="[]" wire:id="x7Yb2kLmQp9RtVw3ZaCd"></div>`,
+      ),
+      "https://chat.example/rooms/1/messages": text(streams, "text/vnd.turbo-stream.html"),
+      "https://blog.example/posts/1": html(
+        `<turbo-frame id="post_1"><h1>Hello Turbo</h1></turbo-frame><turbo-frame id="comments" src="/posts/1/comments" loading="lazy">Loading…</turbo-frame>`,
+      ),
+      "https://blog.example/posts/1/comments": html(
+        `<turbo-frame id="comments"><div class="comment"><p class="author">Ann</p><p class="body">Great post</p></div><div class="comment"><p class="author">Bo</p><p class="body">Thanks!</p></div></turbo-frame>`,
+      ),
+      "https://shop.example/products": html(
+        `<div id="phx-F1" data-phx-main data-phx-session="SFMyNTY.x.y" data-phx-static="SFMyNTY.z"><div id="products" phx-update="stream">
+          <div id="products-1"><h2>Widget</h2><span class="price">$5.00</span></div>
+          <div id="products-2"><h2>Gadget</h2><span class="price">$7.50</span></div></div></div>`,
+      ),
+      "https://shop.example/p/1/history": html(
+        `<div data-controller="price-chart tooltip" data-price-chart-series-value="[{&quot;date&quot;:&quot;2024-05-01&quot;,&quot;price&quot;:19.99},{&quot;date&quot;:&quot;2024-06-01&quot;,&quot;price&quot;:17.5}]" data-price-chart-currency-value="EUR" data-price-chart-live-value="true"></div>`,
+      ),
+    });
+    for (const name of [
+      "livewire-posts",
+      "turbo-stream-messages",
+      "post-with-comments",
+      "liveview-products",
+      "stimulus-price-history",
+    ]) {
+      expect(await run(byName(name), { fetch })).toEqual(byName(name).example);
+    }
+    const actions = byName("turbo-stream-actions");
+    expect((await run(actions, { fetch })) as unknown[]).toContainEqual(
+      (actions.example as unknown[])[0],
+    );
+    expect(calls.find((call) => call.url.endsWith("/comments"))!.headers.get("turbo-frame")).toBe(
+      "comments",
+    );
+  });
+
   test("shop-product maps page URLs onto its API", async () => {
     const { fetch, calls } = fixtureFetch({
       "https://shop.example/api/de/products/trail-runner": json({

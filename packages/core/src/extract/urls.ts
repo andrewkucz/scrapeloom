@@ -74,5 +74,15 @@ export const URL_ATTRIBUTES = new Set([
   "data-lazy-src",
 ]);
 
+/**
+ * Whether an attribute of an element holds a URL to resolve. `action` is a
+ * URL only on `<form>` (HTML); elsewhere it is ordinary data, such as a Turbo
+ * Stream's `<turbo-stream action="append">`.
+ */
+export function isUrlAttribute(name: string, tagName: string | undefined): boolean {
+  if (!URL_ATTRIBUTES.has(name)) return false;
+  return name !== "action" || tagName === undefined || tagName.toLowerCase() === "form";
+}
+
 /** Attributes holding a `srcset`-style list. */
 export const SRCSET_ATTRIBUTES = new Set(["srcset", "imagesrcset", "data-srcset"]);

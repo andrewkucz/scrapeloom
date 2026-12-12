@@ -43,9 +43,25 @@ import {
   type TableCandidate,
 } from "./lists.ts";
 import { jsonFormatProposals, textFormatProposals } from "./hypermedia.ts";
+import {
+  detectFrameworks,
+  type FrameworkDetection,
+  type LiveViewDetection,
+  type LivewireDetection,
+  type TurboDetection,
+} from "./frameworks.ts";
 import { describe, findJsonArrays, type JsonArrayCandidate, trimExample } from "./summarize.ts";
 
-export type { JsonArrayCandidate, ListCandidate, PaginationCandidate, TableCandidate };
+export type {
+  FrameworkDetection,
+  JsonArrayCandidate,
+  ListCandidate,
+  LiveViewDetection,
+  LivewireDetection,
+  PaginationCandidate,
+  TableCandidate,
+  TurboDetection,
+};
 
 export interface InspectOptions {
   /** Fetch implementation (proxies, test fixtures). Defaults to `globalThis.fetch`. */
@@ -118,6 +134,8 @@ export interface InspectReport {
   tables: TableCandidate[];
   pagination: PaginationCandidate[];
   jsonArrays: JsonArrayCandidate[];
+  /** Server-rendered UI frameworks (Livewire, Phoenix LiveView, Hotwire Turbo) found in the page. */
+  frameworks: FrameworkDetection[];
   /** Payloads that looked like data but could not be decoded. */
   skipped: string[];
 }
@@ -165,6 +183,7 @@ export async function inspect(
     tables: [],
     pagination: [],
     jsonArrays: [],
+    frameworks: [],
     skipped: [],
   };
 
@@ -421,6 +440,7 @@ function analyseHtml(
     summary: describe(candidate.value),
     selector: embeddedSelector(candidate.kind, candidate.name),
   }));
+  report.frameworks = detectFrameworks($, discovery.candidates, baseUrl);
 
   // 1. JSON-LD, grouped by type.
   // Short type name → the raw `@type` strings it was written as (`Product`, `https://schema.org/Product`).
@@ -467,12 +487,19 @@ function analyseHtml(
 
   // 2. Framework hydration data and named JSON/state.
   const seen = new Set<string>();
+  const counts = new Map<string, number>();
+  for (const candidate of discovery.candidates) {
+    const key = `${candidate.kind}:${candidate.name ?? ""}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
   for (const candidate of discovery.candidates) {
     if (candidate.kind === "json-ld") continue;
     const key = `${candidate.kind}:${candidate.name ?? ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const selector = embeddedSelector(candidate.kind, candidate.name);
+    // Several components with the same name (e.g. one per list row) are selected together.
+    if (candidate.kind === "livewire" && counts.get(key)! > 1) selector.all = true;
     proposals.push({
       title: `${KIND_LABELS[candidate.kind] ?? candidate.kind}${candidate.name ? ` (${candidate.name})` : ""}`,
       description: describe(candidate.value),
@@ -484,7 +511,37 @@ function analyseHtml(
     });
   }
 
-  // 3. React Server Components.
+  // 3. Turbo Stream actions (a `text/vnd.turbo-stream.html` response, or inline streams).
+  if ($("turbo-stream").length > 0) {
+    const streamResponse = page.mediaType === TURBO_STREAM_MEDIA_TYPE;
+    proposals.push({
+      title: `Turbo Stream actions (${$("turbo-stream").length})`,
+      description:
+        "Each <turbo-stream> action with its target and template HTML. Query the templates with CSS (turbo-stream > template > ...).",
+      definition: draft(
+        `${name}-turbo-streams`,
+        {
+          type: "html",
+          url,
+          ...(streamResponse
+            ? { request: { headers: { Accept: `${TURBO_STREAM_MEDIA_TYPE}, text/html` } } }
+            : {}),
+        },
+        {
+          css: "turbo-stream",
+          all: true,
+          fields: {
+            action: { css: ":scope", attr: "action" },
+            target: { css: ":scope", attr: "target" },
+            targets: { css: ":scope", attr: "targets" },
+            html: { css: ":scope > template", value: "html" },
+          },
+        },
+      ),
+    });
+  }
+
+  // 4. React Server Components.
   const flight = extractNextFlight($);
   if (flight.payload) {
     const payload = safeFlight(() => normalizeFlight(decodeFlightChunks(flight.payload!)));
@@ -501,7 +558,7 @@ function analyseHtml(
     });
   }
 
-  // 4. Repeated lists, with pagination when a next link exists.
+  // 5. Repeated lists, with pagination when a next link exists.
   report.lists = detectLists($);
   report.pagination = detectPagination($, baseUrl);
   const next = report.pagination[0];
@@ -524,7 +581,7 @@ function analyseHtml(
     });
   }
 
-  // 5. Tables.
+  // 6. Tables.
   report.tables = detectTables($);
   for (const [index, table] of report.tables.entries()) {
     proposals.push({
@@ -543,7 +600,7 @@ function analyseHtml(
     });
   }
 
-  // 6. Page metadata (always available).
+  // 7. Page metadata (always available).
   proposals.push({
     title: "Page metadata",
     description: "Title, description, image, canonical URL, and site name from meta tags.",
@@ -579,13 +636,17 @@ const KIND_LABELS: Record<string, string> = {
   gatsby: "Gatsby page data reference",
   shopify: "Shopify data",
   assignment: "Script state",
+  livewire: "Livewire component",
   json: "JSON script",
   attribute: "JSON attribute",
 };
 
+const TURBO_STREAM_MEDIA_TYPE = "text/vnd.turbo-stream.html";
+
 function embeddedSelector(kind: string, name: string | undefined): EmbeddedSelector {
   const selector: EmbeddedSelector = { kind: kind as EmbeddedSelector["kind"] & string };
   if (kind === "assignment" && name) return { variable: name };
+  if (kind === "livewire" && name) return { ...selector, match: `name = ${JSON.stringify(name)}` };
   if (kind === "json" && name && /^[A-Za-z][\w-]*$/.test(name))
     return { ...selector, selector: `script#${name}` };
   return selector;

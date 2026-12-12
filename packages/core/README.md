@@ -8,7 +8,7 @@ Describe **where data lives** and **what you want**, as a JSON document; ScrapeL
 - **HTML and XML**, using CSS selectors or XPath 1.0, with nested objects, lists, tables (`rowspan`/`colspan`), fallbacks, and URL resolution.
 - **Feeds, sitemaps, and CSV**: RSS/Atom/JSON Feed normalized into one shape; sitemap indexes, `.gz` files, and robots.txt; RFC 4180 CSV/TSV.
 - **Streams and calendars**: server-sent events (`text/event-stream`, such as streaming AI APIs) and NDJSON streams, read incrementally with clean stop conditions; RFC 5545 iCalendar (`.ics`, `webcal://`) normalized to JSON events.
-- **Embedded data**: JSON-LD, JSON scripts, Next.js `__NEXT_DATA__`, Nuxt, Remix, React Router, Apollo, Inertia, Astro, SvelteKit, Qwik, Angular, Gatsby, Shopify, and `window.__STATE__` assignments. Scripts are parsed safely and never executed.
+- **Embedded data**: JSON-LD, JSON scripts, Next.js `__NEXT_DATA__`, Nuxt, Remix, React Router, Apollo, Inertia, Astro, SvelteKit, Qwik, Angular, Gatsby, Shopify, Laravel Livewire, and `window.__STATE__` assignments. Scripts are parsed safely and never executed.
 - **React Server Components**: Next.js App Router Flight payloads, decoded into queryable data.
 - **Page metadata**: Open Graph (flat or grouped), Twitter Cards, microdata, RDFa Lite, microformats2, Dublin Core, links, and readable article text.
 - **Hypermedia APIs and discovery documents**: JSON:API compound documents joined into nested objects (`"transform": "jsonApi"`), ActivityStreams/ActivityPub collections, Hydra, and HAL, whose link objects pagination and `follow` understand; llms.txt files (`"transform": "llmsTxt"`) and web app manifests.

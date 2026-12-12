@@ -19,7 +19,7 @@ Contents:
 8. [Data references (`from`)](#data-references-from)
 9. [Transforms](#transforms): [JSON:API documents](#jsonapi-documents), [llms.txt files](#llmstxt-files)
 10. [Missing values](#missing-values)
-11. [Embedded data](#embedded-data)
+11. [Embedded data](#embedded-data): [server-rendered UI frameworks](#server-rendered-ui-frameworks) (Livewire, Hotwire Turbo, Phoenix LiveView, Stimulus)
 12. [React Server Components](#react-server-components)
 13. [Hypermedia APIs and discovery documents](#hypermedia-apis-and-discovery-documents)
 14. [Limits](#limits)
@@ -210,6 +210,8 @@ The response body is parsed into the root context.
 ### `html`
 
 The response is parsed with parse5 (WHATWG HTML tree construction, so implied `<tbody>` elements exist, as in browsers), and the document root is the context. The document base URL honours `<base href>`. All [`from`](#data-references-from) representations are available.
+
+Any markup response is accepted, including HTML fragments such as Turbo Stream responses (`text/vnd.turbo-stream.html`). `<template>` content is part of the tree: browsers keep it in a separate, inert fragment that `querySelector` skips, but here `template > li` and `turbo-stream > template > .message` match like any other markup (CSS and XPath), and `html`/`outerHtml` serialize it unchanged. See [Server-rendered UI frameworks](#server-rendered-ui-frameworks).
 
 ### `embedded-json`
 
@@ -577,7 +579,7 @@ An extractor is an object. It has **at most one kind key**, which determines how
 - `css`: a selector, or fallback selectors tried **in order** until one matches anything. A CSS comma list instead returns document order.
 - Matching is against **descendants** of the context. Use `:scope` to refer to the context element itself: `":scope > li"`, `":scope.sold-out"`, `{ "css": ":scope", "attr": "data-id" }`.
 - Without `all`, only the **first** match is used.
-- `attr`: read an attribute. URL attributes are resolved against the document base URL unless `resolveUrls` is `false`: `href`, `src`, `action`, `formaction`, `poster`, `cite`, `data`, `background`, `longdesc`, `manifest`, `codebase`, `itemid`, `data-src`, `data-href`, `data-url`, `data-original`, `data-lazy-src`, plus every candidate in `srcset`, `imagesrcset`, and `data-srcset`.
+- `attr`: read an attribute. URL attributes are resolved against the document base URL unless `resolveUrls` is `false`: `href`, `src`, `action` (on `<form>` only, so a `<turbo-stream action="append">` stays `append`), `formaction`, `poster`, `cite`, `data`, `background`, `longdesc`, `manifest`, `codebase`, `itemid`, `data-src`, `data-href`, `data-url`, `data-original`, `data-lazy-src`, plus every candidate in `srcset`, `imagesrcset`, and `data-srcset`.
 - `value` (cannot be combined with `attr`):
 
 | `value`              | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -811,28 +813,128 @@ An embedded selector picks payloads from a page:
 | `match`     | A JSONata predicate. Only candidates for which it is truthy are kept.                                                                                                                                                   |
 | `all`       | Return every matching candidate (an array) instead of the first.                                                                                                                                                        |
 
-| Kind           | Discovers                                                                                                                                                                                                                                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `json-ld`      | `<script type="application/ld+json">`. Top-level arrays and `@graph` are flattened into individual nodes. Repairs comments, trailing commas, raw newlines, comment/CDATA wrappers, and HTML-escaped quotes. Malformed blocks are skipped individually.                                                       |
-| `json`         | `<script type="application/json">`, `application/*+json`, `text/json`. The candidate name is the `id` or `data-url`.                                                                                                                                                                                         |
-| `next-data`    | Next.js Pages Router `<script id="__NEXT_DATA__">`.                                                                                                                                                                                                                                                          |
-| `nuxt`         | Nuxt 3 `__NUXT_DATA__` (devalue format, with Nuxt reactivity wrappers unwrapped) and Nuxt 2 `window.__NUXT__` (literal-only IIFEs).                                                                                                                                                                          |
-| `remix`        | `window.__remixContext`.                                                                                                                                                                                                                                                                                     |
-| `react-router` | `window.__reactRouterContext`, merged with the streamed turbo-stream data from `streamController.enqueue(...)` calls.                                                                                                                                                                                        |
-| `apollo`       | `window.__APOLLO_STATE__`.                                                                                                                                                                                                                                                                                   |
-| `inertia`      | Inertia.js `data-page` attributes (and `<script data-page type="application/json">`).                                                                                                                                                                                                                        |
-| `astro`        | `<astro-island props="...">`, decoded from Astro's prop serialization. The name is the component name.                                                                                                                                                                                                       |
-| `assignment`   | `window.X = …`, `X = …`, and `var/let/const X = …` with a literal value. Automatic discovery accepts names starting with `__` and names like `INITIAL_STATE`, `PRELOADED_STATE`, `APP_DATA`, `SERVER_PROPS`, `PAGE_CONFIG`, but only for object/array values. With `variable`, exactly those names are read. |
-| `attribute`    | JSON in `attribute` on elements matching `selector`.                                                                                                                                                                                                                                                         |
-| `sveltekit`    | SvelteKit server `load` data from the start script (`const data = [...]` / `kit.start(...)` / early `start({ hydrate })`), as `{ nodes, data }` (`data` merges layout and page data), plus `data-sveltekit-fetched` responses as `{ url, status, body }`.                                                    |
-| `qwik`         | `<script type="qwik/json">` state, raw (Qwik's object graph is not resolved).                                                                                                                                                                                                                                |
-| `angular`      | Angular TransferState: `<script id="ng-state">` and legacy `<app>-state` scripts with `&q;` escaping. Without this kind, `ng-state` is a plain `json` candidate.                                                                                                                                             |
-| `gatsby`       | `{ pagePath, pageDataUrl, compilationHash }` from `window.pagePath`. Gatsby keeps page data in `page-data.json`; `follow` the `pageDataUrl`.                                                                                                                                                                 |
-| `shopify`      | `ShopifyAnalytics.meta` (product, variants, page type, currency) and `ProductJson-*` / `data-product-json` scripts.                                                                                                                                                                                          |
+| Kind           | Discovers                                                                                                                                                                                                                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `json-ld`      | `<script type="application/ld+json">`. Top-level arrays and `@graph` are flattened into individual nodes. Repairs comments, trailing commas, raw newlines, comment/CDATA wrappers, and HTML-escaped quotes. Malformed blocks are skipped individually.                                                         |
+| `json`         | `<script type="application/json">`, `application/*+json`, `text/json`. The candidate name is the `id` or `data-url`.                                                                                                                                                                                           |
+| `next-data`    | Next.js Pages Router `<script id="__NEXT_DATA__">`.                                                                                                                                                                                                                                                            |
+| `nuxt`         | Nuxt 3 `__NUXT_DATA__` (devalue format, with Nuxt reactivity wrappers unwrapped) and Nuxt 2 `window.__NUXT__` (literal-only IIFEs).                                                                                                                                                                            |
+| `remix`        | `window.__remixContext`.                                                                                                                                                                                                                                                                                       |
+| `react-router` | `window.__reactRouterContext`, merged with the streamed turbo-stream data from `streamController.enqueue(...)` calls.                                                                                                                                                                                          |
+| `apollo`       | `window.__APOLLO_STATE__`.                                                                                                                                                                                                                                                                                     |
+| `inertia`      | Inertia.js `data-page` attributes (and `<script data-page type="application/json">`).                                                                                                                                                                                                                          |
+| `astro`        | `<astro-island props="...">`, decoded from Astro's prop serialization. The name is the component name.                                                                                                                                                                                                         |
+| `assignment`   | `window.X = …`, `X = …`, and `var/let/const X = …` with a literal value. Automatic discovery accepts names starting with `__` and names like `INITIAL_STATE`, `PRELOADED_STATE`, `APP_DATA`, `SERVER_PROPS`, `PAGE_CONFIG`, but only for object/array values. With `variable`, exactly those names are read.   |
+| `attribute`    | JSON in `attribute` on elements matching `selector`.                                                                                                                                                                                                                                                           |
+| `sveltekit`    | SvelteKit server `load` data from the start script (`const data = [...]` / `kit.start(...)` / early `start({ hydrate })`), as `{ nodes, data }` (`data` merges layout and page data), plus `data-sveltekit-fetched` responses as `{ url, status, body }`.                                                      |
+| `qwik`         | `<script type="qwik/json">` state, raw (Qwik's object graph is not resolved).                                                                                                                                                                                                                                  |
+| `angular`      | Angular TransferState: `<script id="ng-state">` and legacy `<app>-state` scripts with `&q;` escaping. Without this kind, `ng-state` is a plain `json` candidate.                                                                                                                                               |
+| `gatsby`       | `{ pagePath, pageDataUrl, compilationHash }` from `window.pagePath`. Gatsby keeps page data in `page-data.json`; `follow` the `pageDataUrl`.                                                                                                                                                                   |
+| `shopify`      | `ShopifyAnalytics.meta` (product, variants, page type, currency) and `ProductJson-*` / `data-product-json` scripts.                                                                                                                                                                                            |
+| `livewire`     | Laravel Livewire components: one candidate per component (`wire:snapshot` in Livewire 3, `wire:initial-data` in Livewire 2), as `{ name, id, version, parent, data, snapshot, effects }`, with Livewire 3 synthesized values decoded to plain JSON. The name is the component name. See [Livewire](#livewire). |
 
 **Scripts are never executed.** JavaScript is parsed with acorn and only literal-shaped syntax is converted. That includes objects, arrays, strings, numbers, booleans, `null`, `undefined`, `NaN`, `Infinity`, `!0`/`!1`, unary `-`/`+`, string concatenation, template literals, `JSON.parse("<literal>")`, `new Date(<literal>)` (converted to an ISO string), `Object.freeze(...)`, and literal-only IIFEs such as `(function(a){return {x:a}})("v")`. Function values and non-literal expressions become `undefined` (dropped).
 
 All embedded values are normalized to plain JSON-friendly data: `Date` becomes an ISO string, `BigInt` a decimal string, `Map` an object, `Set` an array. Shared references stay shared, and cycles become `null`.
+
+### Server-rendered UI frameworks
+
+Livewire, Hotwire, and Phoenix LiveView render complete HTML on the server and then keep it current over the network, so most of what they show is ordinary markup for `css` and `xpath`. What each adds, and what ScrapeLoom does with it:
+
+| Framework              | In the page                                                                                        | ScrapeLoom                                                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Laravel Livewire 2 / 3 | Each component's state as attribute JSON (`wire:snapshot`, `wire:initial-data`).                   | The `livewire` embedded kind decodes it.                                                                                       |
+| Hotwire Turbo Streams  | `<turbo-stream action target><template>…</template></turbo-stream>` responses and inline elements. | `html` source; template content is selectable with CSS and XPath.                                                              |
+| Hotwire Turbo Frames   | `<turbo-frame id src loading>`; frames with a `src` load their content with another request.       | `follow` the `src`, sending the `Turbo-Frame` header.                                                                          |
+| Phoenix LiveView       | A full server render inside `[data-phx-main]`, plus signed session tokens.                         | `html` source with CSS. Tokens are not decoded, and updates (WebSocket diffs) are out of scope. `inspect()` reports the views. |
+| Stimulus               | Controller values in `data-<controller>-<name>-value` attributes.                                  | `css` + `attr`, with the `json`, `number`, or `boolean` transform.                                                             |
+
+`inspect()` reports each framework it detects in `frameworks` (components, views, frames, stream actions) and proposes verified definitions for Livewire components and Turbo Stream actions. See [Inspecting pages](./inspect.md).
+
+#### Livewire
+
+Livewire renders each component's state on its root element. A `livewire` candidate (selected by `kind: "livewire"`, `match`, `selector`, `all`, as with every kind) is:
+
+| Key        | Value                                                                                                                        |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `name`     | Component name (`memo.name`, or `fingerprint.name` in Livewire 2), e.g. `posts.index`.                                       |
+| `id`       | Component id (`wire:id`).                                                                                                    |
+| `version`  | `3` (`wire:snapshot`, Livewire 3 and later) or `2` (`wire:initial-data`).                                                    |
+| `parent`   | The id of the enclosing component for nested components, else `null`.                                                        |
+| `data`     | Public properties as plain JSON.                                                                                             |
+| `snapshot` | The raw parsed attribute: `{ data, memo, checksum }` in Livewire 3, `{ fingerprint, effects, serverMemo }` in Livewire 2.    |
+| `effects`  | The parsed `wire:effects` attribute (listeners, `#[Url]` bindings, ...) in Livewire 3, `effects` in Livewire 2, else `null`. |
+
+Livewire 3 "dehydrates" non-scalar properties into tuples `[value, { "s": "<synthesizer>", ... }]`, nested at every level. `data` decodes them: arrays (`arr`), collections (`clctn`), `stdClass` (`std`), form objects (`form`), Wireables (`wrbl`), Carbon dates (`cbn`, an ISO string), backed enums (`enm`, the backing value), Stringables (`str`), and any other synthesizer become their value. Eloquent models (`mdl`) and Eloquent collections (`elcln`), which Livewire serializes as `null` plus their identity, become that identity without `s`, e.g. `{ "class": "App\\Models\\User", "key": 42 }`: the model's attributes are not in the page. PHP's empty array (`[]`) becomes `{}` for `data` and `effects`. Livewire 2 `data` is plain JSON already; models are described in `serverMemo.dataMeta`.
+
+A snapshot that is not valid JSON, or not a Livewire snapshot, is skipped with a `CANDIDATE_SKIPPED` warning, and the other components still decode. ScrapeLoom does not call Livewire's update endpoint: its requests need the snapshot's `checksum` and a CSRF token, and they change server state.
+
+#### Hotwire Turbo
+
+**Turbo Streams.** A Turbo Stream response (`Content-Type: text/vnd.turbo-stream.html`) is a list of actions. Read it with an `html` source. Servers usually return streams only when the request asks for them, so send Turbo's `Accept` header:
+
+```json
+{
+  "name": "turbo-stream-actions",
+  "source": {
+    "type": "html",
+    "url": "https://chat.example/rooms/1/messages",
+    "request": { "headers": { "Accept": "text/vnd.turbo-stream.html, text/html" } }
+  },
+  "extract": {
+    "css": "turbo-stream",
+    "all": true,
+    "fields": {
+      "action": { "css": ":scope", "attr": "action" },
+      "target": { "css": ":scope", "attr": "target" },
+      "targets": { "css": ":scope", "attr": "targets" },
+      "html": { "css": ":scope > template", "value": "html" }
+    }
+  },
+  "example": [
+    {
+      "action": "replace",
+      "target": "message_counter",
+      "targets": null,
+      "html": "<span id=\"message_counter\">43</span>"
+    }
+  ]
+}
+```
+
+`target` is an element id and `targets` a CSS selector; `remove` and `refresh` actions have no template, so their `html` is `null`. Select inside templates directly, for example `turbo-stream[action=append][target=messages] > template > .message`. Most stream responses answer form submissions (`POST`); set `request.method` and `request.body` to reproduce one. Live streams (`<turbo-stream-source>`, `<turbo-cable-stream-source>` over WebSocket or server-sent events) are not fetched.
+
+**Turbo Frames.** `<turbo-frame id="comments" src="/posts/1/comments" loading="lazy">` loads its content with a separate request, sending a `Turbo-Frame: comments` header. Many servers (turbo-rails) then render only the frame. `follow` the `src`; `src` is a URL attribute, so it is resolved against the page:
+
+```json
+{
+  "css": "turbo-frame#comments[src]",
+  "extract": {
+    "follow": {
+      "type": "html",
+      "url": { "css": ":scope", "attr": "src" },
+      "variables": { "frame": { "css": ":scope", "attr": "id" } },
+      "request": { "headers": { "Turbo-Frame": { "jsonata": "frame" } } }
+    },
+    "extract": { "css": "turbo-frame#comments > .comment", "all": true }
+  }
+}
+```
+
+The response contains a `<turbo-frame>` with the same id (Turbo itself extracts it from a full page if needed), so select inside it. Frames without `src` are already in the page.
+
+#### Phoenix LiveView
+
+A LiveView page's first response is a complete server render, so the HTML source and CSS are the way in: the main view is `[data-phx-main]`, nested views have `data-phx-parent-id`, LiveComponents have `data-phx-component`, and stream items are the children of `[phx-update="stream"]` containers, with DOM ids such as `products-1`. There is deliberately no `liveview` embedded kind:
+
+- `data-phx-session` and `data-phx-static` are signed Phoenix tokens holding Erlang terms for the server. They are not page data, and they are not decoded.
+- Later updates are rendered diffs pushed over a WebSocket (or long polling) after a channel join, which is out of scope for an HTTP scraper.
+
+`inspect()` reports the views, LiveComponents, and stream containers it finds.
+
+#### Stimulus values
+
+Stimulus controllers read values from `data-<controller>-<name>-value` attributes: `Array` and `Object` values are JSON, `Number` and `Boolean` values are strings. Read them with `attr` and a transform: `{ "css": "[data-controller~='chart']", "attr": "data-chart-series-value", "transform": "json" }`. For JSON in an attribute anywhere in a page, the `attribute` embedded kind also works: `{ "from": { "embedded": { "attribute": "data-chart-series-value" } } }`.
 
 ## React Server Components
 

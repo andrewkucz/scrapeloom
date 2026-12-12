@@ -7,6 +7,7 @@ import { parseTextXScriptTurboStreamBody } from "../formats/turbo-stream.ts";
 import type { EmbeddedKind } from "../types/definition.ts";
 import { setOwn } from "../formats/safe.ts";
 import { findCallArguments, findScriptAssignments } from "./js-literal.ts";
+import { collectLivewire } from "./livewire.ts";
 import { parseJsonValue } from "./json-repair.ts";
 
 /** A structured-data payload found in a page. */
@@ -57,6 +58,7 @@ export const ALL_EMBEDDED_KINDS: readonly EmbeddedKind[] = [
   "angular",
   "gatsby",
   "shopify",
+  "livewire",
 ];
 
 const JSON_SCRIPT_TYPE = /^(?:application\/(?:[\w.+-]+\+)?json|text\/json)$/;
@@ -215,6 +217,8 @@ export function discoverEmbedded($: CheerioAPI, options: DiscoveryOptions = {}):
       pushJson(result, "inertia", $(element).attr("id"), $(element).attr("data-page") ?? "");
     });
   }
+
+  if (kinds.has("livewire")) collectLivewire($, inScope, result);
 
   if (kinds.has("astro")) {
     $("astro-island[props]").each((_, element) => {

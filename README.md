@@ -47,7 +47,8 @@ const result = await run(
   - **CSV/TSV** (RFC 4180) and plain text;
   - **server-sent events** (`text/event-stream`, e.g. streaming AI APIs) and NDJSON streams, read incrementally and stopped cleanly at an event count, an event type, a `[DONE]` sentinel, or the timeout;
   - **iCalendar** (RFC 5545 `.ics` and `webcal://` feeds): events, to-dos, and journal entries normalized to JSON with ISO 8601 dates;
-  - **embedded JSON**: JSON-LD, `__NEXT_DATA__`, Nuxt, Remix, React Router, Apollo, Inertia, Astro, SvelteKit, Qwik, Angular TransferState, Gatsby, Shopify, and JS state assignments, all parsed without executing scripts;
+  - **embedded JSON**: JSON-LD, `__NEXT_DATA__`, Nuxt, Remix, React Router, Apollo, Inertia, Astro, SvelteKit, Qwik, Angular TransferState, Gatsby, Shopify, Laravel Livewire component state, and JS state assignments, all parsed without executing scripts;
+  - **server-rendered UI**: Hotwire Turbo Stream responses (template content is selectable) and lazy Turbo Frames (`follow` with the `Turbo-Frame` header), plus Phoenix LiveView detection in `inspect()`;
   - **React Server Components**: Next.js App Router Flight data;
   - **hypermedia and linked-data APIs**: JSON:API compound documents joined into nested objects, ActivityStreams 2.0 / ActivityPub collections, Hydra, and HAL, with link objects (`{ "href" }`, `{ "@id" }`) followed by pagination and `follow`;
   - **discovery documents**: llms.txt files parsed into sections and links, and web app manifests.
@@ -88,7 +89,7 @@ Start with the [documentation index](./docs/README.md). Highlights:
 | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
 | [packages/core/README.md](./packages/core/README.md)               | Installation and API overview                                      |
 | [docs/definitions.md](./docs/definitions.md)                       | Complete definition format reference                               |
-| [docs/examples.md](./docs/examples.md)                             | 40 practical, tested examples                                      |
+| [docs/examples.md](./docs/examples.md)                             | 45 practical, tested examples                                      |
 | [docs/requests.md](./docs/requests.md)                             | Headers, fetch options, authentication, bodies, retries            |
 | [docs/inspect.md](./docs/inspect.md)                               | Exploring pages and generating definitions with `inspect()`        |
 | [docs/reports.md](./docs/reports.md)                               | `runWithReport()`: coverage, tracing, diagnostics                  |
