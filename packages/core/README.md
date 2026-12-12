@@ -11,7 +11,7 @@ Describe **where data lives** and **what you want**, as a JSON document; ScrapeL
 - **React Server Components**: Next.js App Router Flight payloads, decoded into queryable data.
 - **Page metadata**: Open Graph (flat or grouped), Twitter Cards, microdata, RDFa Lite, microformats2, Dublin Core, links, and readable article text.
 
-Plus tools for writing and maintaining scrapers: **`inspect()`** proposes definitions verified against a page, **`runWithReport()`** reports per-field coverage and traces, and **`@scrapeloom/core/testing`** tests definitions against their `example` with recorded fixtures.
+Plus tools for writing and maintaining scrapers: **`inspect()`** proposes definitions verified against a page, **`runWithReport()`** reports per-field coverage and traces, **`checkScraper()`** tells you whether a definition still works against the live site, and **`@scrapeloom/core/testing`** tests definitions against their `example` with recorded fixtures.
 
 Built on standards: **RFC 6570** URI templates (Level 4, the full official test suite passes), **JSON Schema** 2020-12 inputs and outputs, **Standard Schema** output validation (Zod, Valibot, ArkType, ...), **JSONata**, **CSS selectors**, **RFC 6901** JSON Pointers, and the **Fetch API**.
 
@@ -103,6 +103,15 @@ const report = await inspect("https://shop.example/collections/shoes");
 report.suggestions[0]?.definition; // e.g. the product grid, with fields and pagination
 ```
 
+### `checkScraper(definition, options?)`
+
+Runs a definition with its `exampleInputs` / `exampleUrl`, compares the output with its `example` (`shape` by default), and returns a JSON-serializable result: `{ scraper, status, message, checkedAt, durationMs, differences, coverage, warnings, requests, botProtection?, error? }`. `status` is `ok`, `degraded` (coverage below `minCoverage`, or warnings), `broken` (output or extraction changed), `blocked` (bot protection, 401/403/429), `unreachable` (network, timeout, 5xx), or `invalid` (definition or inputs). It never throws for scrape failures, and works in edge runtimes. `checkScrapers(definitions, { concurrency })` checks many. See [Health checks](https://github.com/andrewkucz/scrapeloom/blob/main/docs/health-checks.md).
+
+```ts
+const result = await checkScraper(definition, { minCoverage: 0.9, timeout: 30_000 });
+if (result.status !== "ok") console.warn(result.message);
+```
+
 ### `@scrapeloom/core/testing`
 
 ```ts
@@ -190,6 +199,7 @@ try {
 - [Inspecting pages](https://github.com/andrewkucz/scrapeloom/blob/main/docs/inspect.md)
 - [Run reports, coverage, and tracing](https://github.com/andrewkucz/scrapeloom/blob/main/docs/reports.md)
 - [Testing definitions](https://github.com/andrewkucz/scrapeloom/blob/main/docs/testing.md)
+- [Health checks](https://github.com/andrewkucz/scrapeloom/blob/main/docs/health-checks.md)
 - [Curated definitions (`@scrapeloom/definitions`)](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md)
 - [Architecture](https://github.com/andrewkucz/scrapeloom/blob/main/docs/architecture.md)
 - [Standards](https://github.com/andrewkucz/scrapeloom/blob/main/docs/standards.md)

@@ -15,6 +15,16 @@ export {
 } from "./definition/format.ts";
 export { inputsFromUrl, matchDefinitionUrl } from "./inputs/url.ts";
 export type { UrlMatch, UrlMatchKind } from "./inputs/url.ts";
+export { checkScraper, checkScrapers } from "./check/index.ts";
+export type {
+  CheckCoverage,
+  CheckScraperOptions,
+  CheckScrapersOptions,
+  ScraperCheckResult,
+  ScraperCheckStatus,
+  SerializedScraperError,
+} from "./check/index.ts";
+export type { CompareMode, CompareOptions, Difference } from "./check/compare.ts";
 export { inspect } from "./inspect/index.ts";
 export type {
   EmbeddedSummary,

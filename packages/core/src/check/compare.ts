@@ -1,5 +1,7 @@
 /**
- * Compares a run's output with a definition's `example`.
+ * Compares a run's output with a definition's `example`. Pure (no I/O), so
+ * it is shared by `checkScraper()` (main entry) and `testScraper()`
+ * (`@scrapeloom/core/testing`).
  *
  * - `shape` (default): the output has the example's structure — every
  *   example key is present (and not missing when the example has a value),
@@ -11,6 +13,8 @@
  *   the output may have extra keys and longer arrays.
  * - `exact`: deep equality.
  */
+
+import type { FieldReport } from "../types/options.ts";
 
 export type CompareMode = "shape" | "subset" | "exact";
 
@@ -168,6 +172,29 @@ function walk(
       message: `${label(path)} is ${preview(actual)}, expected ${preview(expected)}`,
     });
   }
+}
+
+/**
+ * One `coverage` difference per field whose coverage is below `minCoverage`.
+ * Fields that `missing: "omit"` removed every time are not counted.
+ */
+export function coverageDifferences(
+  fields: readonly FieldReport[],
+  minCoverage: number,
+): Difference[] {
+  const differences: Difference[] = [];
+  for (const field of fields) {
+    if (field.coverage < minCoverage && field.omitted < field.total) {
+      differences.push({
+        path: field.path,
+        kind: "coverage",
+        expected: minCoverage,
+        actual: field.coverage,
+        message: `Field ${field.path} was found in ${field.found}/${field.total} evaluations (coverage ${field.coverage} < ${minCoverage})`,
+      });
+    }
+  }
+  return differences;
 }
 
 /** Human-readable list of differences, one per line. */

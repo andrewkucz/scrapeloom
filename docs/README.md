@@ -14,6 +14,7 @@
 | [Inspecting pages](./inspect.md)                         | find out what a page contains and get draft definitions                                                    |
 | [Run reports, coverage, and tracing](./reports.md)       | understand why a field is `null`, monitor scraper health, read diagnostics                                 |
 | [Testing definitions](./testing.md)                      | snapshot-test definitions against their `example`, and record and replay fixtures                          |
+| [Health checks](./health-checks.md)                      | check that a definition still works against the live site, from a canary, a cron job, or a health endpoint |
 | [Curated definitions](../packages/definitions/README.md) | reuse ready-made definitions (metadata, products, recipes, feeds, Shopify, GitHub, ...)                    |
 
 ## Reference
@@ -32,6 +33,8 @@ run(definition, { inputs?, url?, schema?, fetchOptions?, fetch? })    → data
 runWithReport(definition, { ...same, trace? })                          → { data, diagnostics, requests, fields, trace? }
 inspect(url | { content, url? }, { fetch?, request?, limit? })          → { format, embedded, lists, tables, pagination, suggestions, ... }
 validateDefinition(definition)                                          → DefinitionIssue[]
+checkScraper(definition, { mode?, minCoverage?, timeout?, signal?, ... })   → { status, message, differences, coverage, error?, ... }
+checkScrapers(definitions, { concurrency?, ...same })                   → results, in order
 matchDefinitionUrl(definition, url)                                     → { inputs, match } | undefined
 @scrapeloom/core/testing:
   testScraper / assertScraper(definition, { fixtures?, mode?, ignore?, minCoverage? })

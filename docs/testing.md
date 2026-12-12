@@ -40,7 +40,7 @@ The testing helpers live in a separate entry point (`@scrapeloom/core/testing`),
 3. **Test offline** with `assertScraper` / `testScraper`, in CI, on every change.
 4. **Re-record** when the site changes or the definition starts making different requests. An unmatched request fails clearly: `No fixture for GET https://… Re-record the fixtures if the definition changed.`
 
-A live "canary" test (the same assertion with the real `fetch`, scheduled daily) catches site changes early. Fixture tests catch definition regressions.
+Fixture tests catch definition regressions. To catch site changes early, run a live canary on a schedule with [`checkScraper()`](./health-checks.md) from the main entry point: it runs the same comparison against the real site and returns a JSON status (`ok`, `degraded`, `broken`, `blocked`, `unreachable`, `invalid`) instead of throwing, so you can store it, alert on it, or serve it from a health endpoint.
 
 ## Comparison modes
 
@@ -72,7 +72,7 @@ for (const difference of result.differences)
 // kinds: missing, extra, type, value, empty, length, coverage, schema, error
 ```
 
-`compareWithExample(example, actual, { mode, ignore })` and `formatDifferences(differences)` are exported for custom assertions.
+`compareWithExample(example, actual, { mode, ignore })` and `formatDifferences(differences)` are exported for custom assertions. The comparison itself is pure and shared with `checkScraper()`.
 
 ## Output schemas
 

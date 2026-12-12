@@ -90,6 +90,24 @@ function redactJsonText(text: string): string {
   return changed ? JSON.stringify(redacted) : text;
 }
 
+/**
+ * Redacts every absolute http(s) URL inside free text (an error message, for
+ * example). URLs with nothing to redact are left exactly as written, so text
+ * that is already redacted passes through unchanged.
+ */
+export function redactUrlsInText(text: string): string {
+  return text.replace(/\bhttps?:\/\/[^\s<>"'`]+/gi, (url) => {
+    const redacted = redactUrl(url);
+    let normalized: string;
+    try {
+      normalized = new URL(url).href;
+    } catch {
+      normalized = url;
+    }
+    return redacted === normalized ? url : redacted;
+  });
+}
+
 /** Last resort for strings that are not URLs at all: mask `name=value` pairs with secret names. */
 function redactLoosely(text: string): string {
   return text.replace(/([\w.-]+)=([^&#\s]*)/g, (match, name: string) =>

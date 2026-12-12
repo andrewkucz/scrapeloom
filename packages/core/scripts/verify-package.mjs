@@ -123,6 +123,11 @@ await run(definition, { inputs: { id: "1" }, fetch: recorder.fetch });
 const test = await testScraper({ ...definition, exampleInputs: { id: "1" } }, { fixtures: recorder.fixtures() });
 if (!test.pass) throw new Error("testScraper failed: " + JSON.stringify(test.differences));
 if (typeof replayFetch !== "function") throw new Error("testing export missing");
+const { checkScraper, checkScrapers } = await import("@scrapeloom/core");
+const check = await checkScraper({ ...definition, exampleInputs: { id: "1" } }, { fetch });
+if (check.status !== "ok" || JSON.parse(JSON.stringify(check)).status !== "ok") throw new Error("checkScraper failed: " + JSON.stringify(check));
+const [invalid] = await checkScrapers([definition], { fetch });
+if (invalid.status !== "invalid" || invalid.error.code !== "INVALID_INPUT") throw new Error("checkScrapers failed: " + JSON.stringify(invalid));
 const { inspect } = await import("@scrapeloom/core");
 const report = await inspect({ content: "<h1>Widget</h1>", url: "https://shop.example/" });
 if (report.format !== "html") throw new Error("inspect failed");
@@ -135,7 +140,7 @@ console.log("ok", JSON.stringify(result));
   // 5. Type-check consumer code
   writeFileSync(
     join(app, "consumer.ts"),
-    `import { defineScraper, run, runWithReport, type ScraperDefinition, ScraperOutputValidationError } from "@scrapeloom/core";
+    `import { checkScraper, defineScraper, run, runWithReport, type ScraperCheckResult, type ScraperCheckStatus, type ScraperDefinition, ScraperOutputValidationError } from "@scrapeloom/core";
 import { testScraper, type ScraperTestResult } from "@scrapeloom/core/testing";
 import { z } from "zod";
 const definition = defineScraper({
@@ -157,7 +162,11 @@ export async function main() {
   const notTyped: Item[] = untyped;
   const tested: ScraperTestResult = await testScraper(definition, { mode: "subset", minCoverage: 1 });
   const coverage: number | undefined = report.fields[0]?.coverage;
-  return { unknownCheck, explicit, id, count, notTyped, tested, coverage, ScraperOutputValidationError };
+  const checked: ScraperCheckResult = await checkScraper(definition, { mode: "shape", minCoverage: 0.9, timeout: 1000 });
+  const status: ScraperCheckStatus = checked.status;
+  // @ts-expect-error not a status
+  const badStatus: ScraperCheckStatus = "fine";
+  return { unknownCheck, explicit, id, count, notTyped, tested, coverage, status, badStatus, ScraperOutputValidationError };
 }
 `,
   );

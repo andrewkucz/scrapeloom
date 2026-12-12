@@ -71,6 +71,7 @@ const result = await run(
   - **`inspect(url)`**: reports everything extractable on a page and proposes definitions that were verified against it;
   - **`runWithReport()`**: per-field coverage, fallbacks, and a field-by-field trace, alongside diagnostics and a request log;
   - **`@scrapeloom/core/testing`**: snapshot tests against each definition's `example`, with fixtures recorded and replayed without secrets;
+  - **`checkScraper()`**: a live health check that reports whether a definition still works (`ok`, `degraded`, `broken`, `blocked`, `unreachable`, `invalid`) as storable JSON, never throwing for scrape failures;
   - up-front definition validation with JSON Pointer locations;
   - rich structured errors.
 
@@ -87,6 +88,7 @@ Start with the [documentation index](./docs/README.md). Highlights:
 | [docs/inspect.md](./docs/inspect.md)                               | Exploring pages and generating definitions with `inspect()`        |
 | [docs/reports.md](./docs/reports.md)                               | `runWithReport()`: coverage, tracing, diagnostics                  |
 | [docs/testing.md](./docs/testing.md)                               | Snapshot testing, fixture recording and replay                     |
+| [docs/health-checks.md](./docs/health-checks.md)                   | `checkScraper()`: live health checks and statuses                  |
 | [packages/definitions/README.md](./packages/definitions/README.md) | The curated definitions catalog                                    |
 | [docs/architecture.md](./docs/architecture.md)                     | Modules, pipeline, dependencies, security model, tradeoffs         |
 | [docs/standards.md](./docs/standards.md)                           | Every standard considered or adopted, and how                      |

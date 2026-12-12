@@ -22,13 +22,14 @@ import { outputIssues } from "../validation/output.ts";
 import {
   type CompareMode,
   compareWithExample,
+  coverageDifferences,
   type Difference,
   formatDifferences,
-} from "./compare.ts";
+} from "../check/compare.ts";
 import { type Fixture, replayFetch } from "./fixtures.ts";
 
-export { compareWithExample, formatDifferences } from "./compare.ts";
-export type { CompareMode, CompareOptions, Difference } from "./compare.ts";
+export { compareWithExample, formatDifferences } from "../check/compare.ts";
+export type { CompareMode, CompareOptions, Difference } from "../check/compare.ts";
 export { loadFixtures, recordFetch, replayFetch, saveFixtures } from "./fixtures.ts";
 export type { Fixture, FixtureFile, Recorder, ReplayOptions } from "./fixtures.ts";
 
@@ -112,19 +113,8 @@ export async function testScraper(
       ...(ignore ? { ignore } : {}),
     }),
   ];
-  if (minCoverage !== undefined) {
-    for (const field of report.fields) {
-      if (field.coverage < minCoverage && field.omitted < field.total) {
-        differences.push({
-          path: field.path,
-          kind: "coverage",
-          expected: minCoverage,
-          actual: field.coverage,
-          message: `Field ${field.path} was found in ${field.found}/${field.total} evaluations (coverage ${field.coverage} < ${minCoverage})`,
-        });
-      }
-    }
-  }
+  if (minCoverage !== undefined)
+    differences.push(...coverageDifferences(report.fields, minCoverage));
   return { pass: differences.length === 0, differences, data: report.data, report };
 }
 
