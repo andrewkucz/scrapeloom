@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in @scrapeloom/core or @scrapeloom/definitions doesn't work as documented.
+labels: [bug]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - "@scrapeloom/core"
+        - "@scrapeloom/definitions"
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you expected, and what happened instead. Include the full error if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: >-
+        The smallest scraper definition and input that show the problem. If it depends on a
+        page, include the relevant HTML or a public URL. Remove any secrets (tokens, cookies).
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime
+      placeholder: Node.js 24.1.0 on macOS

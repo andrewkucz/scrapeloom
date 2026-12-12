@@ -79,21 +79,21 @@ const d = await run(definition, {
 });
 ```
 
-| Option         | Description                                                                                                                                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `inputs`       | `Record<string, unknown>`. Validated against `definition.inputs` (JSON Schema 2020-12) before any request; schema `default`s are applied.                                                                                               |
-| `schema`       | Any [Standard Schema](https://standardschema.dev) validator, sync or async. The validator's output, transforms included, is returned, and its type is inferred.                                                                         |
-| `fetchOptions` | A `RequestInit` merged over the definition's request settings for every request. Headers merge per name, and `signal` is combined with timeouts.                                                                                        |
-| `fetch`        | A custom `fetch` implementation.                                                                                                                                                                                                        |
-| `url`          | A page URL instead of (or with) `inputs`: matched against the definition's `urlPattern`, passed as its `url` input, or matched against its source URL template. See [Running with a URL](../../docs/definitions.md#running-with-a-url). |
+| Option         | Description                                                                                                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `inputs`       | `Record<string, unknown>`. Validated against `definition.inputs` (JSON Schema 2020-12) before any request; schema `default`s are applied.                                                                                                                                            |
+| `schema`       | Any [Standard Schema](https://standardschema.dev) validator, sync or async. The validator's output, transforms included, is returned, and its type is inferred.                                                                                                                      |
+| `fetchOptions` | A `RequestInit` merged over the definition's request settings for every request. Headers merge per name, and `signal` is combined with timeouts.                                                                                                                                     |
+| `fetch`        | A custom `fetch` implementation.                                                                                                                                                                                                                                                     |
+| `url`          | A page URL instead of (or with) `inputs`: matched against the definition's `urlPattern`, passed as its `url` input, or matched against its source URL template. See [Running with a URL](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#running-with-a-url). |
 
 ### `runWithReport(definition, options?)`
 
-Takes the same arguments (plus `trace: true`) and returns `{ data, diagnostics, requests, fields, trace?, durationMs }`. `fields` reports per-field coverage across list items (`items[].price`: found 38/40, 2 fallbacks); `trace` logs every field evaluation with its status, document URL, and value preview. See [Run reports](../../docs/reports.md).
+Takes the same arguments (plus `trace: true`) and returns `{ data, diagnostics, requests, fields, trace?, durationMs }`. `fields` reports per-field coverage across list items (`items[].price`: found 38/40, 2 fallbacks); `trace` logs every field evaluation with its status, document URL, and value preview. See [Run reports](https://github.com/andrewkucz/scrapeloom/blob/main/docs/reports.md).
 
 ### `inspect(url | { content, url?, contentType? }, options?)`
 
-Fetches a page and reports what can be extracted from it: embedded payloads, JSON-LD, microdata, RDFa, microformats, Open Graph, RSC data, repeated lists, tables, pagination links, feeds, and JSON arrays. It also returns **suggestions**: complete definitions that were run against the page, with real `example` output. See [Inspecting pages](../../docs/inspect.md).
+Fetches a page and reports what can be extracted from it: embedded payloads, JSON-LD, microdata, RDFa, microformats, Open Graph, RSC data, repeated lists, tables, pagination links, feeds, and JSON arrays. It also returns **suggestions**: complete definitions that were run against the page, with real `example` output. See [Inspecting pages](https://github.com/andrewkucz/scrapeloom/blob/main/docs/inspect.md).
 
 ```ts
 const report = await inspect("https://shop.example/collections/shoes");
@@ -108,7 +108,7 @@ import { assertScraper, loadFixtures, recordFetch, saveFixtures } from "@scrapel
 await assertScraper(definition, { fixtures: await loadFixtures("fixtures/product.json") });
 ```
 
-`testScraper()` / `assertScraper()` run a definition (with its `exampleInputs`) and compare the output with its `example` (`shape`, `subset`, or `exact`, with `ignore` patterns and `minCoverage`). `recordFetch()` records responses, with secrets redacted, and `replayFetch()` serves them back. See [Testing](../../docs/testing.md).
+`testScraper()` / `assertScraper()` run a definition (with its `exampleInputs`) and compare the output with its `example` (`shape`, `subset`, or `exact`, with `ignore` patterns and `minCoverage`). `recordFetch()` records responses, with secrets redacted, and `replayFetch()` serves them back. See [Testing](https://github.com/andrewkucz/scrapeloom/blob/main/docs/testing.md).
 
 ## Definitions at a glance
 
@@ -160,7 +160,7 @@ await assertScraper(definition, { fixtures: await loadFixtures("fixtures/product
 - **Extractor kinds:** `css`, `xpath`, `jsonata`, `path` (JSON Pointer), `const`, `first` (fallbacks), `merge`, `if`/`then`/`else`, `pipe` (multi-stage), `follow` (dependent requests), and `$ref` (reusable, recursive fragments).
 - **Modifiers:** `from`, `let`, `all`, `fields`, `extract`, `filter`, `transform`, `default`, `missing` (`null` | `omit` | `error`).
 - **Transforms:** `trim`, `number`, `date`, `boolean`, `url`, `regex`, `replace`, `split`, `join`, `unique`, `map`, `jsonata`, and more.
-- **Requests:** method, headers (static or computed from inputs, e.g. API tokens), JSON/form/text bodies, every JSON-serializable `RequestInit` option, timeout, retries with backoff and `Retry-After`, `acceptStatus`, bot-protection detection, and limits. Set them once for the whole definition (top-level `request`) or per source. See [Requests](../../docs/requests.md).
+- **Requests:** method, headers (static or computed from inputs, e.g. API tokens), JSON/form/text bodies, every JSON-serializable `RequestInit` option, timeout, retries with backoff and `Retry-After`, `acceptStatus`, bot-protection detection, and limits. Set them once for the whole definition (top-level `request`) or per source. See [Requests](https://github.com/andrewkucz/scrapeloom/blob/main/docs/requests.md).
 - **Pagination:** `next` link, `increment` (page or offset), `cursor`, with `stopWhen`, `maxPages`, and loop detection.
 
 ## Errors
@@ -180,17 +180,17 @@ try {
 
 ## Documentation
 
-- [Documentation index](../../docs/README.md)
-- [Definition reference](../../docs/definitions.md)
-- [Examples](../../docs/examples.md) (32 tested examples)
-- [Requests, headers, and authentication](../../docs/requests.md)
-- [Inspecting pages](../../docs/inspect.md)
-- [Run reports, coverage, and tracing](../../docs/reports.md)
-- [Testing definitions](../../docs/testing.md)
-- [Curated definitions (`@scrapeloom/definitions`)](../definitions/README.md)
-- [Architecture](../../docs/architecture.md)
-- [Standards](../../docs/standards.md)
-- [Research](../../docs/research.md)
+- [Documentation index](https://github.com/andrewkucz/scrapeloom/blob/main/docs/README.md)
+- [Definition reference](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md)
+- [Examples](https://github.com/andrewkucz/scrapeloom/blob/main/docs/examples.md) (32 tested examples)
+- [Requests, headers, and authentication](https://github.com/andrewkucz/scrapeloom/blob/main/docs/requests.md)
+- [Inspecting pages](https://github.com/andrewkucz/scrapeloom/blob/main/docs/inspect.md)
+- [Run reports, coverage, and tracing](https://github.com/andrewkucz/scrapeloom/blob/main/docs/reports.md)
+- [Testing definitions](https://github.com/andrewkucz/scrapeloom/blob/main/docs/testing.md)
+- [Curated definitions (`@scrapeloom/definitions`)](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md)
+- [Architecture](https://github.com/andrewkucz/scrapeloom/blob/main/docs/architecture.md)
+- [Standards](https://github.com/andrewkucz/scrapeloom/blob/main/docs/standards.md)
+- [Research](https://github.com/andrewkucz/scrapeloom/blob/main/docs/research.md)
 
 ## Optional features
 
@@ -202,4 +202,4 @@ npm install @mozilla/readability linkedom
 
 ## License
 
-MIT
+[MIT](https://github.com/andrewkucz/scrapeloom/blob/main/packages/core/LICENSE) © Andrew Kuczynski

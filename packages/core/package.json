@@ -13,6 +13,7 @@
     "react-server-components",
     "rfc6570",
     "rsc",
+    "scrapeloom",
     "scraper",
     "scraping",
     "standard-schema",
@@ -20,8 +21,20 @@
     "uri-template",
     "web-scraping"
   ],
+  "homepage": "https://github.com/andrewkucz/scrapeloom/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/andrewkucz/scrapeloom/issues"
+  },
   "license": "MIT",
-  "author": "Andrew Kuczynski",
+  "author": {
+    "name": "Andrew Kuczynski",
+    "url": "https://github.com/andrewkucz"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewkucz/scrapeloom.git",
+    "directory": "packages/core"
+  },
   "files": [
     "dist",
     "schema"

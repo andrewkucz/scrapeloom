@@ -1,6 +1,6 @@
 # @scrapeloom/definitions
 
-Curated, tested scraper definitions for [`@scrapeloom/core`](../core/README.md).
+Curated, tested scraper definitions for [`@scrapeloom/core`](https://github.com/andrewkucz/scrapeloom/blob/main/packages/core/README.md).
 
 Each definition is a plain JSON file. It works on any site that uses the same standard (schema.org JSON-LD, Open Graph, RSS, sitemaps, oEmbed), the same platform (Shopify, WordPress), or the same public API. Every definition has:
 
@@ -160,8 +160,8 @@ vp run update:examples <name>
 vp test
 ```
 
-See [Testing definitions](../../docs/testing.md) for the recording workflow.
+See [Testing definitions](https://github.com/andrewkucz/scrapeloom/blob/main/docs/testing.md) for the recording workflow.
 
 ## License
 
-MIT
+[MIT](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/LICENSE) © Andrew Kuczynski

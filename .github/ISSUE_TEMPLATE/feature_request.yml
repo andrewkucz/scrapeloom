@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest a new source type, extractor, option, or curated definition.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The scraping problem you have, and why the current features don't cover it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How it could look in a definition. Mention any standard or prior art it should follow.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

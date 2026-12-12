@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/andrewkucz/scrapeloom/security/advisories/new
+    about: Please report security issues privately, not as public issues.
+  - name: Documentation
+    url: https://github.com/andrewkucz/scrapeloom/blob/main/docs/README.md
+    about: The definition format reference, examples, and guides.

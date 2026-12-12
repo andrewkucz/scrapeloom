@@ -1,5 +1,10 @@
 # ScrapeLoom
 
+[![CI](https://github.com/andrewkucz/scrapeloom/actions/workflows/ci.yml/badge.svg)](https://github.com/andrewkucz/scrapeloom/actions/workflows/ci.yml)
+[![@scrapeloom/core on npm](https://img.shields.io/npm/v/@scrapeloom/core?label=%40scrapeloom%2Fcore)](https://www.npmjs.com/package/@scrapeloom/core)
+[![@scrapeloom/definitions on npm](https://img.shields.io/npm/v/@scrapeloom/definitions?label=%40scrapeloom%2Fdefinitions)](https://www.npmjs.com/package/@scrapeloom/definitions)
+[![MIT license](https://img.shields.io/github/license/andrewkucz/scrapeloom)](./LICENSE)
+
 **ScrapeLoom** is a standards-first toolkit for declarative web data extraction. You describe a scraper as a JSON document; the engine fetches, parses, extracts, and validates.
 
 This repository is the ScrapeLoom monorepo:
@@ -114,6 +119,10 @@ vp run update:examples     # regenerate examples from fixtures after a deliberat
 vp run verify:package      # pack both packages and verify them as a consumer
 ```
 
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup and conventions, and [SECURITY.md](./SECURITY.md) for reporting vulnerabilities. This project follows a [code of conduct](./CODE_OF_CONDUCT.md).
+
 ## License
 
-MIT
+[MIT](./LICENSE) © Andrew Kuczynski
