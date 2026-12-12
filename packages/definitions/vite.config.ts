@@ -13,7 +13,9 @@ export default defineConfig({
     ],
   },
   pack: {
-    // `@scrapeloom/core` is a peer dependency, so it is never bundled.
+    // `@scrapeloom/core` is a peer dependency, so it is never bundled. The build
+    // tsconfig drops the `paths` mapping to core's sources (see its comment).
+    tsconfig: "tsconfig.build.json",
     dts: { generator: "tsgo" },
   },
 });

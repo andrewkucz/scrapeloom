@@ -17,5 +17,17 @@ export default defineConfig({
   },
   run: {
     cache: true,
+    tasks: {
+      // Never cache or replay a release. Uncached tasks also run without file
+      // tracking, which the release script's nested `vp` commands need.
+      release: { command: "vpx scripts/release.ts", cache: false },
+      "release:dry": {
+        command: [
+          "vp run release:check",
+          "vp pm publish -r --access public --dry-run --no-git-checks",
+        ],
+        cache: false,
+      },
+    },
   },
 });

@@ -1,0 +1,10 @@
+{
+  // Used by `vp pack` only. Without the `paths` mapping to core's sources,
+  // `@scrapeloom/core` resolves to the built package, so declaration
+  // generation doesn't write .d.ts files into packages/core/src.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {}
+  },
+  "include": ["src"]
+}

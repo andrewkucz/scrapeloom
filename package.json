@@ -20,8 +20,6 @@
   "scripts": {
     "ready": "vp check && vp run -r test && vp run -r build",
     "release:check": "vp run ready && vp run -r verify:package",
-    "release:dry": "vp run release:check && vp pm publish -r --access public --dry-run --no-git-checks",
-    "release": "vpx scripts/release.ts",
     "dev": "vp run website#dev",
     "prepare": "vp config"
   },
