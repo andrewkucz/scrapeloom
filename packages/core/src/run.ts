@@ -10,6 +10,7 @@ import { inputsFromUrl } from "./inputs/url.ts";
 import { validateInputs } from "./inputs/validate.ts";
 import type { ScraperDefinition } from "./types/definition.ts";
 import type { RunOptions, RunReport } from "./types/options.ts";
+import { validateDefinitionOutput } from "./validation/output.ts";
 import { validateOutput } from "./validation/standard-schema.ts";
 
 /** Options without an output schema. */
@@ -30,6 +31,10 @@ export type ValidatedRunOptions<TSchema extends StandardSchemaV1> = RunOptions<T
  * const data = await run(definition, { schema: ProductSchema }); // inferred & validated
  * const data = await run(definition, { url: "https://shop.example/p/123" }); // inputs from the URL
  * ```
+ *
+ * The result is validated against the definition's `output` JSON Schema
+ * (when present, unless `validateOutput: false`) and then against
+ * `options.schema` (when given).
  *
  * @throws ScraperDefinitionError | ScraperInputError | ScraperTemplateError |
  *   ScraperFetchError | ScraperSourceError | ScraperExtractionError |
@@ -166,6 +171,9 @@ async function execute(
   }
 
   const output = extracted === undefined || extracted === OMIT ? null : extracted;
+  // The definition's own contract first, then the caller's (possibly transforming) Standard Schema.
+  if (def.output !== undefined && options.validateOutput !== false)
+    validateDefinitionOutput(def.output, output, def.name);
   const data = options.schema ? await validateOutput(options.schema, output, def.name) : output;
 
   const collector = state.collector;

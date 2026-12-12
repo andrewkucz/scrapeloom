@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "recipe",
   "description": "A recipe from any cooking site: name, author, times, yield, ingredients, step-by-step instructions, cuisine, category, nutrition, and rating — from schema.org Recipe JSON-LD (used by virtually every recipe site for search results).",
   "version": "1.0.0",

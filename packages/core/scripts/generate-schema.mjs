@@ -11,6 +11,9 @@ import { createGenerator } from "ts-json-schema-generator";
 
 const root = resolve(import.meta.dirname, "..");
 const output = resolve(root, "schema/scraper-definition.schema.json");
+// The definition format version is the package's major version (DEFINITION_FORMAT_VERSION in
+// src/definition/format.ts; a test keeps the two in sync).
+const major = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).version.split(".")[0];
 
 export function generateSchema() {
   const schema = createGenerator({
@@ -36,7 +39,7 @@ export function generateSchema() {
 
   return {
     $schema: "http://json-schema.org/draft-07/schema#",
-    $id: "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+    $id: `https://unpkg.com/@scrapeloom/core@${major}/schema/scraper-definition.schema.json`,
     title: "ScrapeLoom scraper definition",
     description: "A declarative, JSON-serializable scraper definition for @scrapeloom/core.",
     ...Object.fromEntries(Object.entries(schema).filter(([key]) => key !== "$schema")),

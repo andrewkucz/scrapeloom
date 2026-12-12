@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "wordpress-posts",
   "description": "Posts from any WordPress site with the REST API enabled (/wp-json/wp/v2/posts), newest first, following pages: id, title, excerpt, link, slug, dates, author id, and category/tag ids.",
   "version": "1.0.0",

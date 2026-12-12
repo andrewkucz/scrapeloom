@@ -4,44 +4,44 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 
 **Summary**
 
-| Concern                          | Standard                                                                            | Status                                                   |
-| -------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| URL interpolation                | RFC 6570 URI Template, Level 4                                                      | Adopted, full conformance with the official suite        |
-| Input definitions and validation | JSON Schema draft 2020-12                                                           | Adopted                                                  |
-| Definition format schema         | JSON Schema draft-07                                                                | Adopted (generated)                                      |
-| Output validation                | Standard Schema v1                                                                  | Adopted                                                  |
-| JSON transformation              | JSONata                                                                             | Adopted                                                  |
-| HTML/XML selection               | CSS Selectors (Level 3 + parts of Level 4)                                          | Adopted                                                  |
-| HTML/XML selection               | XPath 1.0                                                                           | Adopted (via the `xpath` package)                        |
-| HTTP configuration               | WHATWG Fetch (`RequestInit`, `AbortSignal`)                                         | Adopted                                                  |
-| Definition serialization         | JSON (RFC 8259)                                                                     | Adopted                                                  |
-| Pointers into JSON               | RFC 6901 JSON Pointer                                                               | Adopted                                                  |
-| Fragment references              | JSON Reference-style `$ref`                                                         | Adopted (local only)                                     |
-| HTML parsing                     | WHATWG HTML parsing algorithm                                                       | Adopted (via parse5)                                     |
-| URL resolution                   | WHATWG URL                                                                          | Adopted                                                  |
-| Character encodings              | WHATWG Encoding                                                                     | Adopted (simplified sniffing)                            |
-| Structured data                  | JSON-LD 1.1, Schema.org, WHATWG Microdata, Open Graph, Twitter Cards, Dublin Core   | Adopted (extraction, not semantic processing)            |
-| Structured data                  | RDFa Lite 1.1                                                                       | Adopted (Lite subset)                                    |
-| Structured data                  | microformats2 parsing                                                               | Adopted (via `microformats-parser`)                      |
-| Feeds and XML                    | XML 1.0, RSS 0.9x/1.0/2.0, Atom (RFC 4287), JSON Feed 1.1                           | Adopted (normalized `feed` source)                       |
-| Sitemaps                         | Sitemaps 0.9 protocol (+ Google image/video/news extensions), robots.txt `Sitemap:` | Adopted (`sitemap` source)                               |
-| Tabular data                     | RFC 4180 CSV (and TSV)                                                              | Adopted (`csv` source)                                   |
-| GraphQL                          | GraphQL over HTTP (draft), Apollo APQ                                               | Adopted (`graphql` source)                               |
-| Compression                      | gzip (RFC 1952) via Compression Streams                                             | Adopted (raw `.gz` bodies)                               |
-| Line-delimited JSON              | NDJSON / JSON Lines, RFC 7464                                                       | Adopted                                                  |
-| HTTP semantics                   | RFC 9110 (status codes, `Retry-After`)                                              | Adopted                                                  |
-| Dates                            | ISO 8601 / RFC 3339 output; XPath F&O picture strings                               | Adopted                                                  |
-| JavaScript literals              | ECMAScript grammar (ESTree AST)                                                     | Adopted for safe literal parsing                         |
-| React Flight / RSC               | React's Flight wire format (unspecified)                                            | Adopted, de facto format                                 |
-| JSONPath                         | RFC 9535                                                                            | Considered, not adopted                                  |
-| JMESPath                         | JMESPath spec                                                                       | Considered, not adopted                                  |
-| XPath 2.0+ / 3.1                 | XPath 3.1                                                                           | Considered, not adopted                                  |
-| RDFa (full)                      | RDFa 1.1 Core                                                                       | Considered, not adopted (Lite subset adopted)            |
-| JSON-LD processing               | JSON-LD 1.1 Processing Algorithms                                                   | Considered, not adopted                                  |
-| Relaxed JSON                     | JSON5                                                                               | Considered, not adopted                                  |
-| Crawling etiquette               | RFC 9309 (robots.txt) allow/disallow rules                                          | Considered, not adopted (only `Sitemap:` lines are read) |
-| HTTP caching                     | RFC 9111                                                                            | Considered, not adopted                                  |
-| URL matching                     | WHATWG URLPattern                                                                   | Adopted (`urlPattern`; native or `urlpattern-polyfill`)  |
+| Concern                     | Standard                                                                            | Status                                                   |
+| --------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| URL interpolation           | RFC 6570 URI Template, Level 4                                                      | Adopted, full conformance with the official suite        |
+| Input and output schemas    | JSON Schema draft 2020-12                                                           | Adopted                                                  |
+| Definition format schema    | JSON Schema draft-07                                                                | Adopted (generated)                                      |
+| Output validation (runtime) | Standard Schema v1                                                                  | Adopted                                                  |
+| JSON transformation         | JSONata                                                                             | Adopted                                                  |
+| HTML/XML selection          | CSS Selectors (Level 3 + parts of Level 4)                                          | Adopted                                                  |
+| HTML/XML selection          | XPath 1.0                                                                           | Adopted (via the `xpath` package)                        |
+| HTTP configuration          | WHATWG Fetch (`RequestInit`, `AbortSignal`)                                         | Adopted                                                  |
+| Definition serialization    | JSON (RFC 8259)                                                                     | Adopted                                                  |
+| Pointers into JSON          | RFC 6901 JSON Pointer                                                               | Adopted                                                  |
+| Fragment references         | JSON Reference-style `$ref`                                                         | Adopted (local only)                                     |
+| HTML parsing                | WHATWG HTML parsing algorithm                                                       | Adopted (via parse5)                                     |
+| URL resolution              | WHATWG URL                                                                          | Adopted                                                  |
+| Character encodings         | WHATWG Encoding                                                                     | Adopted (simplified sniffing)                            |
+| Structured data             | JSON-LD 1.1, Schema.org, WHATWG Microdata, Open Graph, Twitter Cards, Dublin Core   | Adopted (extraction, not semantic processing)            |
+| Structured data             | RDFa Lite 1.1                                                                       | Adopted (Lite subset)                                    |
+| Structured data             | microformats2 parsing                                                               | Adopted (via `microformats-parser`)                      |
+| Feeds and XML               | XML 1.0, RSS 0.9x/1.0/2.0, Atom (RFC 4287), JSON Feed 1.1                           | Adopted (normalized `feed` source)                       |
+| Sitemaps                    | Sitemaps 0.9 protocol (+ Google image/video/news extensions), robots.txt `Sitemap:` | Adopted (`sitemap` source)                               |
+| Tabular data                | RFC 4180 CSV (and TSV)                                                              | Adopted (`csv` source)                                   |
+| GraphQL                     | GraphQL over HTTP (draft), Apollo APQ                                               | Adopted (`graphql` source)                               |
+| Compression                 | gzip (RFC 1952) via Compression Streams                                             | Adopted (raw `.gz` bodies)                               |
+| Line-delimited JSON         | NDJSON / JSON Lines, RFC 7464                                                       | Adopted                                                  |
+| HTTP semantics              | RFC 9110 (status codes, `Retry-After`)                                              | Adopted                                                  |
+| Dates                       | ISO 8601 / RFC 3339 output; XPath F&O picture strings                               | Adopted                                                  |
+| JavaScript literals         | ECMAScript grammar (ESTree AST)                                                     | Adopted for safe literal parsing                         |
+| React Flight / RSC          | React's Flight wire format (unspecified)                                            | Adopted, de facto format                                 |
+| JSONPath                    | RFC 9535                                                                            | Considered, not adopted                                  |
+| JMESPath                    | JMESPath spec                                                                       | Considered, not adopted                                  |
+| XPath 2.0+ / 3.1            | XPath 3.1                                                                           | Considered, not adopted                                  |
+| RDFa (full)                 | RDFa 1.1 Core                                                                       | Considered, not adopted (Lite subset adopted)            |
+| JSON-LD processing          | JSON-LD 1.1 Processing Algorithms                                                   | Considered, not adopted                                  |
+| Relaxed JSON                | JSON5                                                                               | Considered, not adopted                                  |
+| Crawling etiquette          | RFC 9309 (robots.txt) allow/disallow rules                                          | Considered, not adopted (only `Sitemap:` lines are read) |
+| HTTP caching                | RFC 9111                                                                            | Considered, not adopted                                  |
+| URL matching                | WHATWG URLPattern                                                                   | Adopted (`urlPattern`; native or `urlpattern-polyfill`)  |
 
 ---
 
@@ -70,11 +70,13 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 - **Example:** `https://api.example.com/products/{id}{?page,tags*}` with `{ id: "a b", page: 2, tags: ["x","y"] }` expands to `https://api.example.com/products/a%20b?page=2&tags=x&tags=y`.
 - **Alternatives considered:** url-template 3.1.1, uri-template 2.0.0, uri-templates 0.2.0, URI.js `URITemplate` 1.19.11, @hyperjump/uri-template 0.3.0 (it treats `null` as defined), rfc6570-uri-template 1.1.0 (the closest; it rejects templates without expressions), and uri-template-lite. URI.js was also evaluated as a general URI utility; WHATWG `URL` covers ScrapeLoom's needs.
 
-## JSON Schema (inputs)
+## JSON Schema (inputs and output)
 
 - **Specification:** https://json-schema.org/draft/2020-12
-- **Version:** **draft 2020-12**, the only dialect used for `definition.inputs`.
-- **Purpose:** declares and validates runtime inputs before any request is made.
+- **Version:** **draft 2020-12**, the only dialect used for `definition.inputs` and `definition.output`. A `$schema` keyword inside them, if present, must be `https://json-schema.org/draft/2020-12/schema`.
+- **Purpose:**
+  - `inputs` declares and validates runtime inputs before any request is made;
+  - `output` declares the shape of the result and validates it at the end of every run, so a definition stored as data carries its own output contract.
 - **Implementation:** [@cfworker/json-schema](https://github.com/cfworker/cfworker/tree/main/packages/json-schema) 4.1.6, used internally and never exposed.
 - **Rationale:**
   - It is an interpreter, with no `eval` or `new Function`, so it works under strict CSP and in edge runtimes such as Cloudflare Workers.
@@ -84,10 +86,12 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
   - All draft 2020-12 vocabularies supported by the validator, including `$ref`/`$defs`, combinators, `if`/`then`/`else`, `unevaluatedProperties`, and `dependentSchemas`.
   - `format` is **asserted** for `date`, `time`, `date-time`, `duration`, `email`, `hostname`, `ipv4`, `ipv6`, `uri`, `uri-reference`, `uri-template`, `url`, `uuid`, `regex`, `json-pointer`, and `relative-json-pointer`.
   - Validators are cached per schema object.
+  - `output` schemas are checked structurally by `validateDefinition()` (keyword value types, `type` names, regular expressions, and `$ref`s that must resolve inside the schema), so a malformed schema fails before any request rather than during validation.
 - **Deviations and choices:**
-  - **Defaults are applied** (JSON Schema defines `default` only as an annotation). Missing properties receive their `default` before validation, recursively through `properties` and `items`, but not through `$ref` or combinators.
+  - **Input defaults are applied** (JSON Schema defines `default` only as an annotation). Missing properties receive their `default` before validation, recursively through `properties` and `items`, but not through `$ref` or combinators.
+  - **Output defaults are not applied.** In `output`, `default` stays an annotation, as the specification defines it: output validation never changes the data, and extractors already have their own `default`.
   - No type coercion.
-  - Validation issues are reported as `{ instancePath, schemaPath, keyword, message }`, preferring leaf errors over aggregate ones (`properties`, `items`, ...).
+  - Validation issues are reported as `{ instancePath, schemaPath, keyword, message }`, preferring leaf errors over aggregate ones (`properties`, `items`, ...). Output issues also carry a Standard Schema `path`, so `ScraperOutputValidationError.issues` has one shape whichever schema failed.
   - The validator intentionally skips a small set of official test-suite cases; see its `test/unsupported.ts`.
   - Remote `$ref`s are not fetched.
 - **Example:** `{ "type": "object", "properties": { "page": { "type": "integer", "minimum": 1, "default": 1 } } }`
@@ -100,8 +104,15 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 
 - **Specification:** https://json-schema.org/draft-07/schema
 - **Version:** **draft-07**, the dialect with the broadest editor support (VS Code and JetBrains).
-- **Purpose:** the published schema `@scrapeloom/core/schema.json` (`schema/scraper-definition.schema.json`). It gives editors autocomplete and validation for `.json` definitions that use `"$schema"`.
-- **Implementation:** generated from the TypeScript types with `ts-json-schema-generator` (`vp run generate:schema`). A test fails if the published file is stale.
+- **Purpose:**
+  - the published schema `@scrapeloom/core/schema.json` (`schema/scraper-definition.schema.json`). It gives editors autocomplete and validation for `.json` definitions that use `"$schema"`;
+  - the **format version** of a definition. Its `$id` is versioned by the major version of `@scrapeloom/core` (`https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json`), and a definition's `"$schema"` names the format it was written against, the way a JSON Schema's `$schema` names its dialect.
+- **Implementation:** generated from the TypeScript types with `ts-json-schema-generator` (`vp run generate:schema`). A test fails if the published file is stale, or if its `$id` disagrees with `DEFINITION_SCHEMA_URL`.
+- **Versioning:**
+  - The version is read from `@scrapeloom/core@<version>/` in the `$schema` URL (any CDN or path). A major other than the one this release reads is a definition issue at `/$schema`.
+  - Unversioned URLs, dist-tags, other URLs, and a missing `$schema` are read as the current format, so definitions written before versioned URLs keep working.
+  - The format changes incompatibly only in a major release. A future major can recognize older definitions by their `$schema` and migrate them.
+  - Alternatives considered: a dedicated field (like OpenAPI's `"openapi": "3.1.0"`). Rejected because `$schema` already identifies the document's vocabulary in JSON Schema-based formats, every curated definition already carries it, and editors use the same URL to load the matching schema. A second marker could disagree with it. The user's own `version` field stays free for versioning the definition itself.
 - **Rationale:** generating the schema from the types prevents the drift the research found in Scrapit, whose schema and code disagree.
 - **Deviations and limitations:**
   - The JSON Schema checks **structure** only. `validateDefinition()` additionally checks semantics: CSS selector syntax, JSONata syntax, regular expressions, URI template syntax, JSON Pointers, `$ref` targets, named-source references, and pagination variables.
@@ -112,7 +123,7 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 
 - **Specification:** https://standardschema.dev (https://github.com/standard-schema/standard-schema)
 - **Version:** `StandardSchemaV1` from `@standard-schema/spec` 1.1.0.
-- **Purpose:** optional output validation through `run(definition, { schema })`, with the result type inferred from the schema.
+- **Purpose:** optional, runtime output validation through `run(definition, { schema })`, with the result type inferred from the schema. It complements the definition's own [`output` JSON Schema](#json-schema-inputs-and-output).
 - **Implementation:** `src/validation/standard-schema.ts`. It calls `schema["~standard"].validate(value)` and awaits a `Promise` result when there is one. The spec package is types-only, so it adds nothing at runtime.
 - **Supported:**
   - Any compliant validator, including Zod, Valibot, ArkType, and Effect Schema (Zod, Valibot, and ArkType are tested).
@@ -120,10 +131,10 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
   - Transformations: the validator's output value is returned.
   - Issues are preserved on `ScraperOutputValidationError.issues`, and the unvalidated value on `.output`.
   - Types: `StandardSchemaV1.InferOutput<TSchema>`.
-- **Deviations:** none. The schema is supplied at runtime and is never part of the JSON definition, by design.
+- **Deviations:** none. The Standard Schema is supplied at runtime and is never part of the JSON definition, by design: it is code (Zod, Valibot, ...), and it provides type inference and transforms.
+- **Relation to `output`:** a definition can also carry a JSON Schema `output`, which travels with the definition when it is stored as data. Both apply when both are present: `output` first, against the extracted value (`ScraperOutputValidationError.origin === "definition"`), then `options.schema` against the same value, whose result (transforms included) is returned (`origin === "runtime"`). `validateOutput: false` skips only `output`. Earlier designs rejected JSON Schema output validation in the definition as a _replacement_ for the runtime schema, because the runtime requirement is validator-agnostic validation with type inference; as a complement, it makes definitions self-contained without losing either.
 - **Alternatives considered:**
-  - JSON Schema output validation inside the definition. Rejected for the core API because the requirement is runtime, validator-agnostic validation with type inference.
-  - `StandardJSONSchemaV1` (new in 1.1), which could later convert a Zod schema into a JSON definition.
+  - `StandardJSONSchemaV1` (new in 1.1), which could later convert a Zod schema into a definition's `output`.
 
 ## JSONata
 

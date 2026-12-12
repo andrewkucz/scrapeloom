@@ -47,6 +47,7 @@ Every suggestion is `{ title, description, definition }`. The definition:
 - is valid (`validateDefinition()` returns no issues);
 - was **executed against the fetched content**, and `example` is its output, trimmed to three items per array and 200 characters per string;
 - uses the URL you inspected as a literal `source.url`. Replace the variable parts with template variables and add `inputs`;
+- declares the [definition format version](./definitions.md#format-version) with a versioned `$schema` URL, so it can be stored as is;
 - for the top list, includes `next`-link `pagination` (with `maxPages: 5`) when the page has a next link. Pagination is added **after** verification, because it needs pages `inspect()` did not fetch, so test it before relying on it.
 
 Proposals that fail or produce nothing are dropped, so `suggestions` only lists things that work on this page. A typical workflow:

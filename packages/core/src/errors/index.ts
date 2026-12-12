@@ -197,22 +197,45 @@ export class ScraperExtractionError extends ScraperError {
   }
 }
 
-/** The extracted output failed the caller-supplied Standard Schema. */
+/**
+ * One output validation failure. Issues from the definition's `output` JSON
+ * Schema also carry JSON Pointer locations (like {@link InputIssue}); issues
+ * from a Standard Schema (`options.schema`) carry only `message` and `path`.
+ */
+export interface OutputIssue extends StandardSchemaV1.Issue {
+  /** JSON Pointer into the output, e.g. `/items/0/price`. Empty for the root. (`output` schema only.) */
+  readonly instancePath?: string;
+  /** JSON Pointer into the `output` schema that produced the failure. (`output` schema only.) */
+  readonly schemaPath?: string;
+  /** The JSON Schema keyword that failed (`type`, `required`, ...). (`output` schema only.) */
+  readonly keyword?: string;
+}
+
+/**
+ * Which schema rejected the output: the definition's `output` JSON Schema
+ * (`"definition"`) or the Standard Schema passed as `options.schema` (`"runtime"`).
+ */
+export type OutputValidationOrigin = "definition" | "runtime";
+
+/** The extracted output failed the definition's `output` JSON Schema or the caller-supplied Standard Schema. */
 export class ScraperOutputValidationError extends ScraperError {
   public override readonly name: string = "ScraperOutputValidationError";
-  public readonly issues: readonly StandardSchemaV1.Issue[];
+  public readonly issues: readonly OutputIssue[];
   /** The unvalidated extracted value. */
   public readonly output: unknown;
+  /** Which schema failed. */
+  public readonly origin: OutputValidationOrigin;
 
   constructor(
     message: string,
-    issues: readonly StandardSchemaV1.Issue[],
+    issues: readonly OutputIssue[],
     output: unknown,
-    options: ScraperErrorOptions = {},
+    options: ScraperErrorOptions & { origin?: OutputValidationOrigin } = {},
   ) {
     super(message, "INVALID_OUTPUT", options);
     this.issues = issues;
     this.output = output;
+    this.origin = options.origin ?? "runtime";
   }
 }
 

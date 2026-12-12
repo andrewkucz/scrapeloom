@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "sitemap-urls",
   "description": "Every URL listed in a site's sitemaps, with last-modified dates. Accepts a sitemap, a sitemap index (followed recursively, up to 50 sitemaps), a .xml.gz file, or robots.txt.",
   "version": "1.0.0",

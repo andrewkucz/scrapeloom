@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "article-text",
   "description": "The readable main text of an article page (Mozilla Readability): title, byline, excerpt, plain text, and cleaned HTML. Requires the optional peer dependencies @mozilla/readability and linkedom.",
   "version": "1.0.0",

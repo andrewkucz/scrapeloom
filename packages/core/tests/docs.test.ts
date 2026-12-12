@@ -137,6 +137,36 @@ describe("documentation examples", () => {
     ]);
   });
 
+  test("store-locations validates its result against its output schema", async () => {
+    const definition = byName("store-locations");
+    const { fetch } = fixtureFetch({
+      "https://api.shop.example/stores": json({
+        stores: [
+          { id: "s-1", address: { city: "Lyon" }, open: true },
+          { id: "s-2", address: {} },
+        ],
+      }),
+    });
+    expect(await run(definition, { fetch })).toEqual([
+      { id: "s-1", city: "Lyon", openNow: true },
+      { id: "s-2", city: null, openNow: false },
+    ]);
+
+    const broken = fixtureFetch({
+      "https://api.shop.example/stores": json({ stores: [{ id: 7, address: { city: "Lyon" } }] }),
+    });
+    await expect(run(definition, { fetch: broken.fetch })).rejects.toMatchObject({
+      code: "INVALID_OUTPUT",
+      origin: "definition",
+      issues: [
+        expect.objectContaining({ instancePath: "/0/id", keyword: "type", path: [0, "id"] }),
+      ],
+    });
+    expect(await run(definition, { fetch: broken.fetch, validateOutput: false })).toEqual([
+      { id: 7, city: "Lyon", openNow: false },
+    ]);
+  });
+
   test("price-list parses semicolon CSV with decimal commas", async () => {
     const { fetch } = fixtureFetch({
       "https://supplier.example/prices.csv": text(

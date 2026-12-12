@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "job-posting",
   "description": "A job posting from any careers page or job board with schema.org JobPosting JSON-LD (required for Google Jobs): title, company, locations, remote flag, employment type, salary range, dates, and description text.",
   "version": "1.0.0",

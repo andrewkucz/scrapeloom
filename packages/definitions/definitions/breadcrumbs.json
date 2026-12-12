@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "breadcrumbs",
   "description": "The breadcrumb trail of a page as an ordered list of { position, name, url }, from schema.org BreadcrumbList JSON-LD, then microdata, then common breadcrumb markup (nav[aria-label=breadcrumb], .breadcrumb).",
   "version": "1.0.0",

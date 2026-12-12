@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "page-metadata",
   "description": "Normalized metadata for any web page — title, description, image, site name, type, author, dates, canonical URL, language, keywords, icon and feeds — with fallbacks across Open Graph, Twitter Cards, JSON-LD, Dublin Core, and plain HTML.",
   "version": "1.0.0",

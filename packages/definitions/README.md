@@ -6,7 +6,10 @@ Each definition is a plain JSON file. It works on any site that uses the same st
 
 - an `inputs` JSON Schema and `exampleInputs`;
 - an `example` that is the definition's **exact** output on recorded fixture responses, checked in CI with `assertScraper(..., { mode: "exact" })`;
-- fallbacks for sites that publish less structured data.
+- fallbacks for sites that publish less structured data;
+- a versioned `$schema` URL that records the [definition format version](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#format-version).
+
+API-backed definitions with a stable shape (`github-repository`, `npm-package`) also carry an [`output` JSON Schema](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#output), checked against the result of every run.
 
 ```sh
 npm install @scrapeloom/core @scrapeloom/definitions
@@ -85,7 +88,7 @@ import productDefinition from "@scrapeloom/definitions/definitions/product.json"
 
 ### Typed results
 
-`OutputOf<typeof definition>` and `InputsOf<typeof definition>` give you a definition's types. For runtime validation, pass a Standard Schema (Zod, Valibot, ArkType) as usual:
+`OutputOf<typeof definition>` and `InputsOf<typeof definition>` give you a definition's types. Definitions with an `output` schema validate their results on every run. For your own runtime validation and transforms, pass a Standard Schema (Zod, Valibot, ArkType) as usual; it runs after the definition's `output` schema:
 
 ```ts
 import { z } from "zod";
@@ -146,7 +149,7 @@ const myProduct = {
 Each definition has a fixture file at `tests/fixtures/<name>.json`, containing recorded responses in the `@scrapeloom/core/testing` format. The test suite:
 
 1. validates every definition and checks its `version`, `description`, and `exampleInputs`;
-2. replays the fixtures and asserts the output equals `example` **exactly**;
+2. replays the fixtures and asserts the output equals `example` **exactly** (and, with an `output` schema, that both the output and the example satisfy it);
 3. exercises fallbacks, such as microdata-only products, HTML-only breadcrumbs, a repository without releases, and auth headers.
 
 To add or change a definition:

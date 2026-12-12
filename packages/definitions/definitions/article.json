@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "article",
   "description": "News and blog article metadata — headline, authors, dates, section, keywords, publisher, image, word count — from schema.org Article JSON-LD (Article, NewsArticle, BlogPosting, ...) with Open Graph and HTML fallbacks. Does not include body text; see article-text.",
   "version": "1.0.0",

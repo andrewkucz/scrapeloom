@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "oembed",
   "description": "oEmbed data for a media page (videos, posts, slides, ...): discovers the page's oEmbed endpoint from its <link type=\"application/json+oembed\"> tag and returns type, title, author, provider, thumbnail, dimensions, and embed HTML.",
   "version": "1.0.0",

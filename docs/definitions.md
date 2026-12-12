@@ -3,24 +3,25 @@
 A ScrapeLoom definition is a JSON document that describes **where data comes from** (`source`, `sources`) and **how to turn it into output** (`extract`). Definitions contain no functions, so they can be stored, versioned, generated, and validated like any other data.
 
 - TypeScript types: `ScraperDefinition` and friends, exported from `@scrapeloom/core`.
-- JSON Schema (draft-07, generated from the types): `@scrapeloom/core/schema.json`, also published at `https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json`. Reference it with `"$schema"` for editor autocomplete.
+- JSON Schema (draft-07, generated from the types): `@scrapeloom/core/schema.json`, also published at `https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json`. Reference it with `"$schema"` for editor autocomplete and to declare the [format version](#format-version).
 - Runtime validation: `validateDefinition(definition)` returns every issue with an RFC 6901 JSON Pointer. `run()` validates automatically and throws `ScraperDefinitionError`.
 
 Contents:
 
-1. [Top level](#top-level)
+1. [Top level](#top-level): [format version](#format-version)
 2. [Inputs](#inputs)
-3. [Sources](#sources): `json`, `html`, `embedded-json`, `rsc`, `xml`, `text`, `graphql`, `sitemap`, `feed`, `csv`
-4. [Requests](#requests)
-5. [Pagination](#pagination)
-6. [Extractors](#extractors): `css`, `xpath`, `jsonata`, `path`, `const`, `first`, `merge`, `if`, `pipe`, `follow`, `$ref`
-7. [Data references (`from`)](#data-references-from)
-8. [Transforms](#transforms)
-9. [Missing values](#missing-values)
-10. [Embedded data](#embedded-data)
-11. [React Server Components](#react-server-components)
-12. [Limits](#limits)
-13. [Execution order and semantics](#execution-order-and-semantics)
+3. [Output](#output)
+4. [Sources](#sources): `json`, `html`, `embedded-json`, `rsc`, `xml`, `text`, `graphql`, `sitemap`, `feed`, `csv`
+5. [Requests](#requests)
+6. [Pagination](#pagination)
+7. [Extractors](#extractors): `css`, `xpath`, `jsonata`, `path`, `const`, `first`, `merge`, `if`, `pipe`, `follow`, `$ref`
+8. [Data references (`from`)](#data-references-from)
+9. [Transforms](#transforms)
+10. [Missing values](#missing-values)
+11. [Embedded data](#embedded-data)
+12. [React Server Components](#react-server-components)
+13. [Limits](#limits)
+14. [Execution order and semantics](#execution-order-and-semantics)
 
 ---
 
@@ -28,7 +29,7 @@ Contents:
 
 ```json
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "product-page",
   "description": "Product details from a shop page",
   "version": "1",
@@ -39,28 +40,50 @@ Contents:
   },
   "source": { "type": "html", "url": "https://shop.example/products/{slug}" },
   "extract": { "fields": { "title": { "css": "h1" } } },
+  "output": {
+    "type": "object",
+    "properties": { "title": { "type": "string", "minLength": 1 } },
+    "required": ["title"]
+  },
   "example": { "title": "Widget" }
 }
 ```
 
-| Property                            | Required | Description                                                                                                                           |
-| ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                              | ✓        | Identifier used in errors and diagnostics.                                                                                            |
-| `source`                            | ✓        | The primary [source](#sources). Its document is the root extraction context.                                                          |
-| `extract`                           | ✓        | The root [extractor](#extractors).                                                                                                    |
-| `example`                           | ✓        | A JSON illustration of the output. Documentation only: it never validates results and never determines types. `null` is allowed.      |
-| `inputs`                            |          | A JSON Schema for runtime inputs. See [Inputs](#inputs).                                                                              |
-| `sources`                           |          | Named additional sources, fetched lazily when referenced with `"from": { "source": "<name>" }`.                                       |
-| `fragments`                         |          | Reusable extractors, referenced with `{ "$ref": "#/fragments/<name>" }`.                                                              |
-| `request`                           |          | Default [request settings](#requests) for **every** request (headers, retries, timeouts, ...). Sources' own `request` merges over it. |
-| `exampleInputs`                     |          | The inputs that produce `example`. Checked against `inputs`; used by `testScraper()` and tooling.                                     |
-| `exampleUrl`                        |          | A URL that produces `example` (alternative to `exampleInputs`; merged under it). Checked against `urlPattern`/`inputs`.               |
-| `urlPattern`                        |          | WHATWG URLPattern string(s) for the URLs this definition handles. See [Running with a URL](#running-with-a-url).                      |
-| `limits`                            |          | [Execution limits](#limits).                                                                                                          |
-| `description`, `version`, `$schema` |          | Strings, ignored at runtime.                                                                                                          |
-| `metadata`                          |          | A free-form object, ignored at runtime.                                                                                               |
+| Property                 | Required | Description                                                                                                                           |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | ✓        | Identifier used in errors and diagnostics.                                                                                            |
+| `source`                 | ✓        | The primary [source](#sources). Its document is the root extraction context.                                                          |
+| `extract`                | ✓        | The root [extractor](#extractors).                                                                                                    |
+| `example`                | ✓        | A JSON illustration of the output. Documentation only: it never validates results and never determines types. `null` is allowed.      |
+| `inputs`                 |          | A JSON Schema for runtime inputs. See [Inputs](#inputs).                                                                              |
+| `output`                 |          | A JSON Schema the extracted result must satisfy, checked at the end of every run. See [Output](#output).                              |
+| `sources`                |          | Named additional sources, fetched lazily when referenced with `"from": { "source": "<name>" }`.                                       |
+| `fragments`              |          | Reusable extractors, referenced with `{ "$ref": "#/fragments/<name>" }`.                                                              |
+| `request`                |          | Default [request settings](#requests) for **every** request (headers, retries, timeouts, ...). Sources' own `request` merges over it. |
+| `exampleInputs`          |          | The inputs that produce `example`. Checked against `inputs`; used by `testScraper()` and tooling.                                     |
+| `exampleUrl`             |          | A URL that produces `example` (alternative to `exampleInputs`; merged under it). Checked against `urlPattern`/`inputs`.               |
+| `urlPattern`             |          | WHATWG URLPattern string(s) for the URLs this definition handles. See [Running with a URL](#running-with-a-url).                      |
+| `limits`                 |          | [Execution limits](#limits).                                                                                                          |
+| `$schema`                |          | The definition schema URL. Its version declares the [format version](#format-version).                                                |
+| `description`, `version` |          | Strings, ignored at runtime. `version` is your own version of the definition, not the format version.                                 |
+| `metadata`               |          | A free-form object, ignored at runtime.                                                                                               |
 
 Any key starting with `x-` is allowed anywhere, as a vendor extension (as in OpenAPI). Any other unknown key is a validation error, which catches typos such as `"atr"`.
+
+### Format version
+
+A definition declares the format it is written in through its `"$schema"` URL, the way a JSON Schema names its dialect (`https://json-schema.org/draft/2020-12/schema`). The format version is the **major version of `@scrapeloom/core`** in the URL:
+
+```text
+https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json
+```
+
+The format changes incompatibly only in a major release. When you store definitions (in a database, a repository, or a registry), keep a versioned `$schema` on them, so a later major can recognize the format and migrate them.
+
+- A definition whose `$schema` declares another version fails validation with an issue at `/$schema`: a newer version asks you to upgrade `@scrapeloom/core`, an older one to migrate the definition.
+- The version is read from any URL or path containing `@scrapeloom/core@<version>/` (unpkg, jsDelivr, esm.sh, ...). `<version>` can be a major (`1`), an exact version (`1.4.0`), or a range (`^1.2`).
+- A definition with no `$schema`, an unversioned URL (`https://unpkg.com/@scrapeloom/core/schema/…`, used before 1.x declared versions), a dist-tag (`@latest`), or any other URL is read as the current format. Existing definitions keep working unchanged.
+- `DEFINITION_FORMAT_VERSION` (`1`) and `DEFINITION_SCHEMA_URL` are exported to stamp definitions you generate: `{ $schema: DEFINITION_SCHEMA_URL, ...definition }`. `definitionFormatVersion(definition)` returns the declared version, or `undefined`. [`inspect()`](./inspect.md) suggestions already carry the current `$schema`.
 
 ## Inputs
 
@@ -113,6 +136,48 @@ Instead of (or in addition to) `inputs`, pass a page URL: `run(definition, { url
 URL-derived values are strings. They are converted to numbers or booleans **only** where the inputs schema declares `integer`, `number`, or `boolean` (explicit inputs are never coerced). Explicit `inputs` win over URL-derived values, so you can pass a URL plus a token: `run(definition, { url, inputs: { token } })`.
 
 `matchDefinitionUrl(definition, url)` returns `{ inputs, match: "pattern" | "input" | "template" }`, or `undefined`, without throwing; it is useful for routing a URL to one of several definitions. `inputsFromUrl(definition, url)` throws the same `ScraperInputError` that `run()` would.
+
+## Output
+
+`output` is a **JSON Schema, draft 2020-12**, describing the result of the definition. It makes a stored definition self-contained: whoever runs it later gets the same guarantee about its data, without code.
+
+```json
+{
+  "name": "store-locations",
+  "source": { "type": "json", "url": "https://api.shop.example/stores" },
+  "extract": {
+    "path": "/stores",
+    "all": true,
+    "fields": {
+      "id": { "path": "/id" },
+      "city": { "path": "/address/city" },
+      "openNow": { "path": "/open", "default": false }
+    }
+  },
+  "output": {
+    "type": "array",
+    "items": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "city": { "type": ["string", "null"] },
+        "openNow": { "type": "boolean" }
+      },
+      "required": ["id", "city", "openNow"],
+      "additionalProperties": false
+    }
+  },
+  "example": [{ "id": "s-1", "city": "Lyon", "openNow": true }]
+}
+```
+
+- When `output` is present, **every run** validates its result against it, after extraction and before returning. Failures throw `ScraperOutputValidationError` with `origin: "definition"`. Its `issues` are `{ instancePath, schemaPath, keyword, message, path }`: the same JSON Pointer locations as input issues, plus a Standard Schema `path` (`[1, "price"]`). `error.output` holds the rejected value.
+- The value validated is the final result, including `null` when the root extractor found nothing. Allow it with `"type": ["array", "null"]` when that is expected.
+- **Validation only:** nothing is coerced, and `default` is an annotation here. It is **not** applied, unlike in `inputs`. Use an extractor's `default` to fill in values.
+- **With `options.schema`:** the definition's `output` is checked first, then the [Standard Schema](./standards.md#standard-schema) passed to `run()`, which receives the same, untransformed value and may transform it. A failure of the runtime schema has `origin: "runtime"`. Use `output` for the definition's own, portable contract, and `options.schema` for your application's types and transforms.
+- `run(definition, { validateOutput: false })` skips the `output` check (for example, to inspect what a site now returns). `options.schema` still applies.
+- `validateDefinition()` checks that `output` is a well-formed draft 2020-12 schema: keyword types, `type` names, regular expressions, and `$ref`s, which must resolve inside the schema (remote schemas are never fetched). It does not check `example` against `output`; [`testScraper()`](./testing.md#output-schemas) does.
+- Supported keywords, `format` assertions, and limits are the same as for [`inputs`](./standards.md#json-schema-inputs-and-output).
 
 ## Sources
 

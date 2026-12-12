@@ -23,6 +23,7 @@ import { loadHtml } from "../html/load.ts";
 import { extractMetadata, type PageLink } from "../metadata/metadata.ts";
 import { extractMicroformats } from "../metadata/microformats.ts";
 import { extractRdfa } from "../metadata/rdfa.ts";
+import { DEFINITION_SCHEMA_URL } from "../definition/format.ts";
 import { run } from "../run.ts";
 import type {
   EmbeddedSelector,
@@ -572,6 +573,8 @@ async function verify(
     const count = (names.get(proposal.definition.name) ?? 0) + 1;
     names.set(proposal.definition.name, count);
     const definition: ScraperDefinition = {
+      // Self-describing: the format version travels with the definition.
+      $schema: DEFINITION_SCHEMA_URL,
       ...proposal.definition,
       name: count > 1 ? `${proposal.definition.name}-${count}` : proposal.definition.name,
       description: proposal.description,

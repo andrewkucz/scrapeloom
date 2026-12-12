@@ -1,8 +1,8 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "github-repository",
   "description": "A GitHub repository via the official REST API: description, stars, forks, issues, language, license, topics, dates, and latest release. Pass a token for private repositories or higher rate limits; it is sent as an Authorization header and never logged.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "metadata": {
     "category": "api",
     "tags": ["github", "git", "open-source", "api", "authentication"]
@@ -118,6 +118,116 @@
         "jsonata": "tag_name ? { 'tag': tag_name, 'name': name, 'publishedAt': published_at, 'url': html_url }"
       }
     }
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "fullName": {
+        "type": "string"
+      },
+      "description": {
+        "type": ["string", "null"]
+      },
+      "url": {
+        "type": "string"
+      },
+      "homepage": {
+        "type": ["string", "null"]
+      },
+      "stars": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "forks": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "openIssues": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "watchers": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "language": {
+        "type": ["string", "null"]
+      },
+      "license": {
+        "type": ["string", "null"]
+      },
+      "topics": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "defaultBranch": {
+        "type": "string"
+      },
+      "archived": {
+        "type": "boolean"
+      },
+      "private": {
+        "type": "boolean"
+      },
+      "createdAt": {
+        "type": "string"
+      },
+      "pushedAt": {
+        "type": "string"
+      },
+      "latestRelease": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "type": "string"
+              },
+              "name": {
+                "type": ["string", "null"]
+              },
+              "publishedAt": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": ["tag", "name", "publishedAt", "url"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "required": [
+      "name",
+      "fullName",
+      "description",
+      "url",
+      "homepage",
+      "stars",
+      "forks",
+      "openIssues",
+      "watchers",
+      "language",
+      "license",
+      "topics",
+      "defaultBranch",
+      "archived",
+      "private",
+      "createdAt",
+      "pushedAt",
+      "latestRelease"
+    ],
+    "additionalProperties": false
   },
   "example": {
     "name": "hello-world",

@@ -1,8 +1,8 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "npm-package",
   "description": "An npm package from the public registry: latest version, description, license, repository, homepage, keywords, maintainers, version count, publish dates, and weekly downloads (from the npm downloads API).",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "metadata": {
     "category": "api",
     "tags": ["npm", "javascript", "packages", "api", "named-sources"]
@@ -104,6 +104,74 @@
         "path": "/downloads"
       }
     }
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "version": {
+        "type": "string"
+      },
+      "description": {
+        "type": ["string", "null"]
+      },
+      "license": {
+        "type": ["string", "null"]
+      },
+      "homepage": {
+        "type": ["string", "null"]
+      },
+      "repository": {
+        "type": ["string", "null"]
+      },
+      "keywords": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "maintainers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "versions": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "deprecated": {
+        "type": "boolean"
+      },
+      "createdAt": {
+        "type": ["string", "null"]
+      },
+      "modifiedAt": {
+        "type": ["string", "null"]
+      },
+      "weeklyDownloads": {
+        "type": ["integer", "null"],
+        "minimum": 0
+      }
+    },
+    "required": [
+      "name",
+      "version",
+      "description",
+      "license",
+      "homepage",
+      "repository",
+      "keywords",
+      "maintainers",
+      "versions",
+      "deprecated",
+      "createdAt",
+      "modifiedAt",
+      "weeklyDownloads"
+    ],
+    "additionalProperties": false
   },
   "example": {
     "name": "left-pad",

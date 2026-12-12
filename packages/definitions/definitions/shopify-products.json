@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "shopify-products",
   "description": "Every product of a Shopify storefront via its public /products.json endpoint, 250 per page, following pages until an empty one: id, title, handle, URL, vendor, type, tags, price, availability, first image, and timestamps.",
   "version": "1.0.0",

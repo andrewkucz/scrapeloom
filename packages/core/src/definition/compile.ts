@@ -13,6 +13,8 @@ import { checkUrlPattern, inputsFromUrl } from "../inputs/url.ts";
 import { validateInputs } from "../inputs/validate.ts";
 import { loadHtmlFragment } from "../html/load.ts";
 import { parseUriTemplate } from "../templates/uri-template.ts";
+import { checkJsonSchema } from "../validation/json-schema.ts";
+import { checkFormatVersion } from "./format.ts";
 import type { Extractor, ScraperDefinition } from "../types/definition.ts";
 
 /** A validated definition plus derived runtime data. */
@@ -89,6 +91,7 @@ const ROOT_KEYS = new Set([
   "source",
   "sources",
   "extract",
+  "output",
   "fragments",
   "request",
   "limits",
@@ -231,7 +234,8 @@ const LIMIT_KEYS = new Set([
  * Returns every structural and semantic problem in a definition (an empty
  * array means valid). Checks keys, kinds, CSS selectors, JSONata expressions,
  * regular expressions, URI templates, JSON Pointers, `$ref`s, named sources,
- * pagination, and JSON-serializability.
+ * pagination, the `inputs` and `output` JSON Schemas, the format version
+ * declared by `$schema`, and JSON-serializability.
  */
 export function validateDefinition(definition: unknown): DefinitionIssue[] {
   const issues: DefinitionIssue[] = [];
@@ -251,6 +255,10 @@ export function validateDefinition(definition: unknown): DefinitionIssue[] {
     if (def[key] !== undefined && typeof def[key] !== "string")
       issue(`/${key}`, `"${key}" must be a string`);
   }
+  if (typeof def.$schema === "string") {
+    const unsupported = checkFormatVersion(def.$schema);
+    if (unsupported) issue("/$schema", unsupported);
+  }
   if (!("example" in def) || def.example === undefined) {
     issue("/example", '"example" is required: a JSON illustration of the expected output');
   }
@@ -268,6 +276,11 @@ export function validateDefinition(definition: unknown): DefinitionIssue[] {
         issue("/inputs", `Invalid JSON Schema: ${message(error)}`);
       }
     }
+  }
+
+  if (def.output !== undefined) {
+    if (!isObject(def.output)) issue("/output", '"output" must be a JSON Schema object');
+    else checkJsonSchema(def.output, "/output", issue);
   }
 
   const sourceNames = new Set(isObject(def.sources) ? Object.keys(def.sources as object) : []);

@@ -18,12 +18,12 @@
 
 ## Reference
 
-| Document                                 | Contents                                                                                              |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| [Definition reference](./definitions.md) | Every property: sources, requests, pagination, extractors, `from`, transforms, embedded kinds, limits |
-| [Standards](./standards.md)              | Each standard ScrapeLoom adopts (RFC 6570, JSON Schema, JSONata, XPath, CSV, feeds, ...) and how      |
-| [Architecture](./architecture.md)        | Packages, module map, pipeline, dependencies, error and security model, tradeoffs                     |
-| [Research](./research.md)                | What we learned from x-ray, scrape-it, Fitter, Scrapit, extruct, and scrape-ts                        |
+| Document                                 | Contents                                                                                                                              |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| [Definition reference](./definitions.md) | Every property: inputs, output, format version, sources, requests, pagination, extractors, `from`, transforms, embedded kinds, limits |
+| [Standards](./standards.md)              | Each standard ScrapeLoom adopts (RFC 6570, JSON Schema, JSONata, XPath, CSV, feeds, ...) and how                                      |
+| [Architecture](./architecture.md)        | Packages, module map, pipeline, dependencies, error and security model, tradeoffs                                                     |
+| [Research](./research.md)                | What we learned from x-ray, scrape-it, Fitter, Scrapit, extruct, and scrape-ts                                                        |
 
 ## Cheat sheet
 

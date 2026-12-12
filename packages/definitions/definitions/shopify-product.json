@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "shopify-product",
   "description": "A product from any Shopify storefront via its public product JSON endpoint (/products/<handle>.js): title, vendor, type, tags, price range, availability, options, variants, and images. Prices are in the store currency's major unit.",
   "version": "1.0.0",

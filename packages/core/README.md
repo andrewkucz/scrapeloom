@@ -13,7 +13,7 @@ Describe **where data lives** and **what you want**, as a JSON document; ScrapeL
 
 Plus tools for writing and maintaining scrapers: **`inspect()`** proposes definitions verified against a page, **`runWithReport()`** reports per-field coverage and traces, and **`@scrapeloom/core/testing`** tests definitions against their `example` with recorded fixtures.
 
-Built on standards: **RFC 6570** URI templates (Level 4, the full official test suite passes), **JSON Schema** 2020-12 inputs, **Standard Schema** output validation (Zod, Valibot, ArkType, ...), **JSONata**, **CSS selectors**, **RFC 6901** JSON Pointers, and the **Fetch API**.
+Built on standards: **RFC 6570** URI templates (Level 4, the full official test suite passes), **JSON Schema** 2020-12 inputs and outputs, **Standard Schema** output validation (Zod, Valibot, ArkType, ...), **JSONata**, **CSS selectors**, **RFC 6901** JSON Pointers, and the **Fetch API**.
 
 `@scrapeloom/core` is the engine of the ScrapeLoom project. It is fully self-contained and needs no hosted service.
 
@@ -56,14 +56,16 @@ const products = defineScraper({
 const data = await run(products, { inputs: { category: "tools" } });
 ```
 
-The same definition is plain JSON: store it in a database, generate it, or edit it with autocomplete through the published schema:
+The same definition is plain JSON: store it in a database, generate it, or edit it with autocomplete through the published schema. The versioned `$schema` URL also records the definition format version, and an optional `output` JSON Schema is checked against the result of every run, so a stored definition carries its own contract:
 
 ```json
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "…"
 }
 ```
+
+See [Output](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#output) and [Format version](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#format-version).
 
 ## `run(definition, options?)`
 
@@ -79,13 +81,14 @@ const d = await run(definition, {
 });
 ```
 
-| Option         | Description                                                                                                                                                                                                                                                                          |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `inputs`       | `Record<string, unknown>`. Validated against `definition.inputs` (JSON Schema 2020-12) before any request; schema `default`s are applied.                                                                                                                                            |
-| `schema`       | Any [Standard Schema](https://standardschema.dev) validator, sync or async. The validator's output, transforms included, is returned, and its type is inferred.                                                                                                                      |
-| `fetchOptions` | A `RequestInit` merged over the definition's request settings for every request. Headers merge per name, and `signal` is combined with timeouts.                                                                                                                                     |
-| `fetch`        | A custom `fetch` implementation.                                                                                                                                                                                                                                                     |
-| `url`          | A page URL instead of (or with) `inputs`: matched against the definition's `urlPattern`, passed as its `url` input, or matched against its source URL template. See [Running with a URL](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#running-with-a-url). |
+| Option           | Description                                                                                                                                                                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `inputs`         | `Record<string, unknown>`. Validated against `definition.inputs` (JSON Schema 2020-12) before any request; schema `default`s are applied.                                                                                                                                            |
+| `schema`         | Any [Standard Schema](https://standardschema.dev) validator, sync or async. The validator's output, transforms included, is returned, and its type is inferred. It runs after the definition's own `output` JSON Schema, if any.                                                     |
+| `fetchOptions`   | A `RequestInit` merged over the definition's request settings for every request. Headers merge per name, and `signal` is combined with timeouts.                                                                                                                                     |
+| `validateOutput` | `false` skips the definition's `output` JSON Schema check (default `true`). `schema` still applies.                                                                                                                                                                                  |
+| `fetch`          | A custom `fetch` implementation.                                                                                                                                                                                                                                                     |
+| `url`            | A page URL instead of (or with) `inputs`: matched against the definition's `urlPattern`, passed as its `url` input, or matched against its source URL template. See [Running with a URL](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#running-with-a-url). |
 
 ### `runWithReport(definition, options?)`
 

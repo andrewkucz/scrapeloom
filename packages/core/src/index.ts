@@ -8,6 +8,11 @@
 export { defineScraper, run, runWithReport } from "./run.ts";
 export type { UnvalidatedRunOptions, ValidatedRunOptions } from "./run.ts";
 export { validateDefinition } from "./definition/compile.ts";
+export {
+  DEFINITION_FORMAT_VERSION,
+  DEFINITION_SCHEMA_URL,
+  definitionFormatVersion,
+} from "./definition/format.ts";
 export { inputsFromUrl, matchDefinitionUrl } from "./inputs/url.ts";
 export type { UrlMatch, UrlMatchKind } from "./inputs/url.ts";
 export { inspect } from "./inspect/index.ts";
@@ -39,6 +44,8 @@ export {
 export type {
   DefinitionIssue,
   InputIssue,
+  OutputIssue,
+  OutputValidationOrigin,
   ScraperErrorCode,
   ScraperErrorOptions,
 } from "./errors/index.ts";

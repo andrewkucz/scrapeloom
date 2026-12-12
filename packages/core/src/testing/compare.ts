@@ -18,7 +18,16 @@ export type CompareMode = "shape" | "subset" | "exact";
 export interface Difference {
   /** JSON Pointer into the output, e.g. `/items/0/price`. Empty for the root. */
   path: string;
-  kind: "missing" | "extra" | "type" | "value" | "empty" | "length" | "coverage" | "error";
+  kind:
+    | "missing"
+    | "extra"
+    | "type"
+    | "value"
+    | "empty"
+    | "length"
+    | "coverage"
+    | "schema"
+    | "error";
   expected?: unknown;
   actual?: unknown;
   message: string;

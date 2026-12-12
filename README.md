@@ -61,10 +61,11 @@ const result = await run(
   - retries, timeouts, a concurrency limit, and request limits.
 - **Standards:**
   - RFC 6570 Level 4 URI templates (passes the full official suite);
-  - JSON Schema 2020-12 inputs;
+  - JSON Schema 2020-12 inputs, and an optional `output` JSON Schema that every run validates its result against;
   - Standard Schema output validation with type inference;
   - Fetch API request options;
-  - a published, generated JSON Schema for definitions.
+  - a published, generated JSON Schema for definitions, whose versioned `$schema` URL declares a definition's format version.
+- **Self-contained definitions:** a definition is plain JSON that carries its inputs schema, output schema, example, and format version, so it can be stored in a database and run later with the same guarantees.
 - **Requests:** headers, bodies, and every JSON-serializable `RequestInit` option, declared for the whole definition or per source, with values computed from inputs (API tokens, user agents); secrets are redacted everywhere.
 - **Developer experience:**
   - **`inspect(url)`**: reports everything extractable on a page and proposes definitions that were verified against it;

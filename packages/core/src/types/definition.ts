@@ -18,7 +18,16 @@ import type { JsonSchema, JsonValue } from "./json.ts";
  * ```
  */
 export interface ScraperDefinition {
-  /** Optional JSON Schema URI for editor support. Ignored at runtime. */
+  /**
+   * The definition format this document is written against, as the URL of the
+   * published definition schema (also used by editors for autocomplete). A
+   * versioned URL pins the format version, the major version of
+   * `@scrapeloom/core` (`…/@scrapeloom/core@1/…`): `validateDefinition()`
+   * rejects versions this release cannot read. Unversioned and other URLs are
+   * accepted and read as the current format.
+   *
+   * @example "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json"
+   */
   $schema?: string;
   /** Human-readable identifier. Included in errors and diagnostics. */
   name: string;
@@ -48,6 +57,13 @@ export interface ScraperDefinition {
   sources?: Record<string, SourceDefinition>;
   /** How to turn the source document into output data. */
   extract: Extractor;
+  /**
+   * JSON Schema (draft 2020-12) for the extracted result. When present, every
+   * run validates its result against it (unless `validateOutput: false`) and
+   * throws `ScraperOutputValidationError` on failure. It never changes the
+   * data: `default` is not applied and nothing is coerced.
+   */
+  output?: JsonSchema;
   /** Reusable extractors, referenced with `{ "$ref": "#/fragments/<name>" }`. */
   fragments?: Record<string, Extractor>;
   /**

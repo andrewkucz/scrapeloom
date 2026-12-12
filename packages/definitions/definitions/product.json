@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "product",
   "description": "A product page on any shop: name, brand, SKU/GTIN, price, currency, availability, rating, images, and URL — from schema.org Product JSON-LD, then microdata, then Open Graph product tags, then common HTML patterns.",
   "version": "1.0.0",

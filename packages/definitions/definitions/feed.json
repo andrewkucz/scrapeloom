@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "feed",
   "description": "Any RSS (0.9x, 1.0, 2.0), Atom, or JSON Feed, normalized: feed title, link, and items with title, link, dates, summary, authors, categories, and image.",
   "version": "1.0.0",

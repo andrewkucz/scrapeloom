@@ -18,6 +18,7 @@ import { isScraperError, type ScraperError } from "../errors/index.ts";
 import { runWithReport } from "../run.ts";
 import type { ScraperDefinition } from "../types/definition.ts";
 import type { RunOptions, RunReport } from "../types/options.ts";
+import { outputIssues } from "../validation/output.ts";
 import {
   type CompareMode,
   compareWithExample,
@@ -56,7 +57,9 @@ export interface ScraperTestResult {
 }
 
 /**
- * Runs a definition and compares its output with its `example`.
+ * Runs a definition and compares its output with its `example`. When the
+ * definition has an `output` schema, the `example` must also satisfy it
+ * (`schema` differences), and the run validates its result against it.
  * Never throws for scraping failures: they are reported as an `error` difference.
  */
 export async function testScraper(
@@ -64,6 +67,11 @@ export async function testScraper(
   options: TestScraperOptions = {},
 ): Promise<ScraperTestResult> {
   const { fixtures, mode, ignore, minCoverage, inputs, ...runOptions } = options;
+  // The example documents the output, so it must satisfy the definition's own output contract.
+  const schemaDifferences: Difference[] =
+    definition.output !== undefined && runOptions.validateOutput !== false
+      ? exampleSchemaDifferences(definition)
+      : [];
   const fetch = fixtures ? replayFetch(fixtures) : runOptions.fetch;
   // Without explicit inputs or url, run the definition's own example (exampleUrl and/or exampleInputs).
   const useExample = inputs === undefined && runOptions.url === undefined;
@@ -87,6 +95,7 @@ export async function testScraper(
       data: undefined,
       error,
       differences: [
+        ...schemaDifferences,
         {
           path: "",
           kind: "error",
@@ -96,10 +105,13 @@ export async function testScraper(
     };
   }
 
-  const differences = compareWithExample(definition.example, report.data, {
-    ...(mode ? { mode } : {}),
-    ...(ignore ? { ignore } : {}),
-  });
+  const differences = [
+    ...schemaDifferences,
+    ...compareWithExample(definition.example, report.data, {
+      ...(mode ? { mode } : {}),
+      ...(ignore ? { ignore } : {}),
+    }),
+  ];
   if (minCoverage !== undefined) {
     for (const field of report.fields) {
       if (field.coverage < minCoverage && field.omitted < field.total) {
@@ -134,4 +146,19 @@ export async function assertScraper(
     throw error;
   }
   return result;
+}
+
+function exampleSchemaDifferences(definition: ScraperDefinition): Difference[] {
+  let issues;
+  try {
+    issues = outputIssues(definition.output!, definition.example);
+  } catch {
+    // An invalid `output` schema: the run reports it as a definition error.
+    return [];
+  }
+  return issues.map((issue) => ({
+    path: issue.instancePath ?? "",
+    kind: "schema",
+    message: `The example does not match "output" at ${issue.instancePath || "/"}: ${issue.message}`,
+  }));
 }

@@ -69,10 +69,19 @@ Options:
 const result = await testScraper(definition, { fixtures, minCoverage: 0.95 });
 for (const difference of result.differences)
   console.log(difference.kind, difference.path, difference.message);
-// kinds: missing, extra, type, value, empty, length, coverage, error
+// kinds: missing, extra, type, value, empty, length, coverage, schema, error
 ```
 
 `compareWithExample(example, actual, { mode, ignore })` and `formatDifferences(differences)` are exported for custom assertions.
+
+## Output schemas
+
+When a definition has an [`output` schema](./definitions.md#output), `testScraper` and `assertScraper` check it twice:
+
+- **The run** validates its result against `output`, like every run. A result that fails is an `error` difference (`INVALID_OUTPUT`).
+- **The example** must satisfy `output` too, since it documents that output. Each failure is a `schema` difference at the example's JSON Pointer: `The example does not match "output" at /price: Instance type "string" is invalid. Expected "number".` When you trim a long example, keep it valid against the schema (`minItems`, `required`, ...).
+
+`validateDefinition()` does not compare `example` with `output`, so a stale example never stops a definition from running, and the update script below can always regenerate it. Pass `validateOutput: false` to skip both checks.
 
 ## Fixtures
 

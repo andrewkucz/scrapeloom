@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "wikipedia-summary",
   "description": "The summary of a Wikipedia article via the official REST API (any language edition): title, short description, lead-paragraph extract, thumbnail, page URL, and last-modified time. Wikimedia asks API clients to identify themselves; pass a userAgent with contact details.",
   "version": "1.0.0",

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "event",
   "description": "Events (concerts, conferences, meetups) from any page with schema.org Event JSON-LD: name, dates, status, attendance mode, venue and address, organizer, performers, and ticket offers. Returns every event on the page.",
   "version": "1.0.0",

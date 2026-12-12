@@ -16,8 +16,17 @@ export interface RunOptions<TSchema extends StandardSchemaV1 = StandardSchemaV1>
    * Explicit `inputs` win over values taken from the URL.
    */
   url?: string;
-  /** A Standard Schema (Zod, Valibot, ArkType, ...) validating, and possibly transforming, the output. */
+  /**
+   * A Standard Schema (Zod, Valibot, ArkType, ...) validating, and possibly
+   * transforming, the output. Applied after the definition's `output` JSON
+   * Schema, to the same (untransformed) value.
+   */
   schema?: TSchema;
+  /**
+   * Validate the result against the definition's `output` JSON Schema, when it
+   * has one. Default `true`. `false` skips only that check; `schema` still applies.
+   */
+  validateOutput?: boolean;
   /**
    * `RequestInit` applied to every request of the run, merged over the
    * definition's request settings (runtime values win; headers merge per name;

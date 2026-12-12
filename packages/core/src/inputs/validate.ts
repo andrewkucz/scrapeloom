@@ -8,23 +8,15 @@
  * and `items` — without following `$ref` or combinators (`allOf`, `anyOf`,
  * `oneOf`, `if`/`then`). Inputs are never coerced: `"1"` is not a number.
  */
-import { Validator } from "@cfworker/json-schema";
 import { type InputIssue, ScraperInputError } from "../errors/index.ts";
 import type { JsonSchema } from "../types/json.ts";
+import {
+  JSON_SCHEMA_DIALECT,
+  jsonSchemaIssues,
+  summarizeIssues,
+} from "../validation/json-schema.ts";
 
-export const INPUT_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema";
-
-const validators = new WeakMap<object, Validator>();
-
-function validatorFor(schema: JsonSchema | boolean): Validator {
-  if (typeof schema === "boolean") return new Validator(schema, "2020-12", false);
-  let validator = validators.get(schema);
-  if (!validator) {
-    validator = new Validator(schema as never, "2020-12", false);
-    validators.set(schema, validator);
-  }
-  return validator;
-}
+export const INPUT_SCHEMA_DIALECT = JSON_SCHEMA_DIALECT;
 
 /** Applies schema defaults (see module docs), then validates. Returns the inputs to use. */
 export function validateInputs(
@@ -48,38 +40,13 @@ export function validateInputs(
     typeof schema === "object"
       ? (applyDefaults(schema, structuredClone(cleaned)) as Record<string, unknown>)
       : cleaned;
-  const result = validatorFor(schema).validate(withDefaults);
-  if (result.valid) return withDefaults;
-
-  const issues: InputIssue[] = result.errors.map((error) => ({
-    instancePath: pointerFromLocation(error.instanceLocation),
-    schemaPath: pointerFromLocation(error.keywordLocation),
-    keyword: error.keyword,
-    message: error.error,
-  }));
-  // Prefer leaf issues: drop container issues ("properties", "items", ...) that only aggregate others.
-  const AGGREGATE = new Set([
-    "properties",
-    "items",
-    "prefixItems",
-    "allOf",
-    "$ref",
-    "additionalProperties",
-    "unevaluatedProperties",
-    "dependentSchemas",
-  ]);
-  const leaves = issues.filter((issue) => !AGGREGATE.has(issue.keyword));
-  const reported = leaves.length > 0 ? leaves : issues;
-  const summary = reported
-    .slice(0, 5)
-    .map((issue) => `${issue.instancePath || "/"}: ${issue.message}`)
-    .join("; ");
-
-  throw new ScraperInputError(`Invalid inputs for "${scraper}": ${summary}`, reported, { scraper });
-}
-
-function pointerFromLocation(location: string): string {
-  return location.startsWith("#") ? location.slice(1) : location;
+  const reported: InputIssue[] = jsonSchemaIssues(schema, withDefaults);
+  if (reported.length === 0) return withDefaults;
+  throw new ScraperInputError(
+    `Invalid inputs for "${scraper}": ${summarizeIssues(reported)}`,
+    reported,
+    { scraper },
+  );
 }
 
 function applyDefaults(schema: JsonSchema, value: unknown): unknown {
@@ -101,7 +68,7 @@ function applyDefaults(schema: JsonSchema, value: unknown): unknown {
 }
 
 /** Drops `undefined` object properties and turns `undefined` array items into `null`, recursively. */
-function withoutUndefined(value: unknown, depth = 0): unknown {
+export function withoutUndefined(value: unknown, depth = 0): unknown {
   if (depth > 100 || value === null || typeof value !== "object") return value;
   if (Array.isArray(value))
     return value.map((item) => (item === undefined ? null : withoutUndefined(item, depth + 1)));
