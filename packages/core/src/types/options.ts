@@ -58,7 +58,10 @@ export interface Diagnostic {
     | "GRAPHQL_ERRORS"
     | "SITEMAP_SKIPPED"
     | "LIMIT_REACHED"
-    | "CREDENTIALS_WITHHELD";
+    | "CREDENTIALS_WITHHELD"
+    | "STREAM_STOPPED"
+    | "STREAM_INCOMPLETE"
+    | "STREAM_UNTERMINATED";
   message: string;
   /** Extraction path, e.g. `$.items[3].price`. */
   path?: string;

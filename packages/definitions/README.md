@@ -2,7 +2,7 @@
 
 Curated, tested scraper definitions for [`@scrapeloom/core`](https://github.com/andrewkucz/scrapeloom/blob/main/packages/core/README.md).
 
-Each definition is a plain JSON file. It works on any site that uses the same standard (schema.org JSON-LD, Open Graph, RSS, sitemaps, oEmbed), the same platform (Shopify, WordPress), or the same public API. Every definition has:
+Each definition is a plain JSON file. It works on any site that uses the same standard (schema.org JSON-LD, Open Graph, RSS, sitemaps, iCalendar, oEmbed), the same platform (Shopify, WordPress), or the same public API. Every definition has:
 
 - an `inputs` JSON Schema and `exampleInputs`;
 - an `example` that is the definition's **exact** output on recorded fixture responses, checked in CI with `assertScraper(..., { mode: "exact" })`;
@@ -40,6 +40,7 @@ const data = await run<OutputOf<typeof product>>(product, {
 | `breadcrumbs`       | `url`                          | Ordered `{ position, name, url }` trail (JSON-LD → microdata → breadcrumb markup).                                                                                                 |
 | `feed`              | `url`                          | Any RSS, Atom, or JSON Feed, normalized.                                                                                                                                           |
 | `sitemap-urls`      | `url`                          | Every URL in a sitemap, sitemap index, `.xml.gz`, or robots.txt.                                                                                                                   |
+| `ical-events`       | `url`                          | Events from an iCalendar (`.ics`) file or `webcal://` feed: dates (ISO 8601), location, status, organizer, categories, raw recurrence rule.                                        |
 | `oembed`            | `url`                          | oEmbed data, found through the page's discovery `<link>`.                                                                                                                          |
 | `shopify-product`   | `store`, `handle`              | A Shopify product with variants, options, and images (public `/products/<handle>.js`).                                                                                             |
 | `shopify-products`  | `store`, `limit?`              | A Shopify store's whole catalog, paginated (public `/products.json`).                                                                                                              |

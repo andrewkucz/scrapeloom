@@ -66,27 +66,34 @@ export function recordFetch(fetch: FetchLike = globalThis.fetch): Recorder {
     const slot = recorded.length;
     recorded.push(undefined);
     const response = await fetch(url, init);
-    const bytes = new Uint8Array(await response.clone().arrayBuffer());
     const bodySha256 = await hashBody(init?.body);
     const finalUrl = response.url || url;
     const headers = redactHeaders(response.headers);
     // The recorded body is already decoded.
     delete headers["content-encoding"];
     delete headers["content-length"];
-    const text = decodeUtf8(bytes);
-    recorded[slot] = {
-      request: {
-        method: (init?.method ?? "GET").toUpperCase(),
-        url: redactUrl(url),
-        ...(bodySha256 ? { bodySha256 } : {}),
-      },
-      response: {
-        status: response.status,
-        ...(finalUrl !== url ? { url: redactUrl(finalUrl) } : {}),
-        headers,
-        ...(text === undefined ? { bodyBase64: toBase64(bytes) } : { body: text }),
-      },
+    const record = (bytes: Uint8Array) => {
+      const text = decodeUtf8(bytes);
+      recorded[slot] = {
+        request: {
+          method: (init?.method ?? "GET").toUpperCase(),
+          url: redactUrl(url),
+          ...(bodySha256 ? { bodySha256 } : {}),
+        },
+        response: {
+          status: response.status,
+          ...(finalUrl !== url ? { url: redactUrl(finalUrl) } : {}),
+          headers,
+          ...(text === undefined ? { bodyBase64: toBase64(bytes) } : { body: text }),
+        },
+      };
     };
+    // A stream that may never end (event streams) is recorded as it is read,
+    // up to the point where the reader stopped.
+    if (response.body && STREAMING_TYPES.test(response.headers.get("content-type") ?? "")) {
+      return recordStream(response, record);
+    }
+    record(new Uint8Array(await response.clone().arrayBuffer()));
     return response;
   };
   return {
@@ -190,6 +197,56 @@ async function hashBody(body: RequestInit["body"] | undefined): Promise<string |
 async function sha256(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+const STREAMING_TYPES =
+  /^\s*(?:text\/event-stream|application\/(?:x-)?(?:ndjson|jsonl|jsonlines|json-seq))\s*(?:;|$)/i;
+
+/** Passes a streamed body through, recording the bytes read when it ends or is cancelled. */
+function recordStream(response: Response, record: (bytes: Uint8Array) => void): Response {
+  const reader = response.body!.getReader();
+  const chunks: Uint8Array[] = [];
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    const total = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    record(bytes);
+  };
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          finish();
+          controller.close();
+        } else {
+          chunks.push(value);
+          controller.enqueue(value);
+        }
+      } catch (error) {
+        finish();
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      finish();
+      return reader.cancel(reason);
+    },
+  });
+  const copy = new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+  Object.defineProperty(copy, "url", { value: response.url });
+  return copy;
 }
 
 function decodeUtf8(bytes: Uint8Array): string | undefined {

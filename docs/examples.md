@@ -45,6 +45,8 @@ const data = await run(definition, { inputs: {/* ... */} });
 - [32. Using curated definitions](#32-using-curated-definitions)
 - [33. Running with a URL](#33-running-with-a-url)
 - [34. A definition in YAML](#34-a-definition-in-yaml)
+- [35. Streaming chat completion (server-sent events)](#35-streaming-chat-completion-server-sent-events)
+- [36. Calendar events (iCalendar)](#36-calendar-events-icalendar)
 
 ---
 
@@ -1244,3 +1246,86 @@ const jobs = await run(jobBoard, { inputs: { team: "platform" } });
 ```
 
 `parseDefinition()` validates the definition and reports problems with their line and column. See [Writing definitions in YAML](./definitions.md#writing-definitions-in-yaml).
+
+## 35. Streaming chat completion (server-sent events)
+
+Streaming APIs answer with `text/event-stream`. The `sse` source sends the request (here a `POST` with a JSON body), reads the stream as it arrives, and returns its events; JSON `data` is parsed.
+
+```json
+{
+  "name": "chat-completion-stream",
+  "description": "Streams a chat completion from an OpenAI-compatible API and joins the deltas.",
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "prompt": { "type": "string" },
+      "model": { "type": "string", "default": "small-model" },
+      "apiKey": { "type": "string" }
+    },
+    "required": ["prompt", "apiKey"]
+  },
+  "source": {
+    "type": "sse",
+    "url": "https://llm.example/v1/chat/completions",
+    "request": {
+      "headers": { "Authorization": { "jsonata": "'Bearer ' & apiKey" } },
+      "body": {
+        "type": "json",
+        "jsonata": "{ 'model': model, 'stream': true, 'messages': [{ 'role': 'user', 'content': prompt }] }"
+      },
+      "timeout": 60000
+    }
+  },
+  "extract": {
+    "fields": {
+      "text": { "jsonata": "$join(data.choices[0].delta.content)" },
+      "model": { "path": "/0/data/model" },
+      "chunks": { "jsonata": "$count($)" }
+    }
+  },
+  "example": { "text": "Hello! How can I help?", "model": "small-model", "chunks": 3 }
+}
+```
+
+The stream ends at the `data: [DONE]` sentinel, which is not returned. For APIs that name their events (`event: message_stop`), use `"until": "message_stop"`; `"maxEvents": 100` caps any stream. A stream that never ends (live updates) is cut off by the request `timeout`, and the events received until then are returned with a `STREAM_INCOMPLETE` warning instead of an error. NDJSON streams (`application/x-ndjson`, as some local model servers send) are read by the same source.
+
+## 36. Calendar events (iCalendar)
+
+```json
+{
+  "name": "meetup-calendar",
+  "source": { "type": "ical", "url": "webcal://meetups.example/calendar.ics" },
+  "extract": {
+    "jsonata": "events[status != 'CANCELLED']",
+    "all": true,
+    "fields": {
+      "title": { "path": "/summary" },
+      "start": { "path": "/start" },
+      "end": { "path": "/end" },
+      "allDay": { "path": "/allDay" },
+      "location": { "path": "/location" },
+      "recurring": { "jsonata": "rrule != null" }
+    }
+  },
+  "example": [
+    {
+      "title": "TypeScript Paris #42",
+      "start": "2024-06-12T16:30:00.000Z",
+      "end": "2024-06-12T19:00:00.000Z",
+      "allDay": false,
+      "location": "Station F, Paris",
+      "recurring": false
+    },
+    {
+      "title": "Summer break",
+      "start": "2024-08-01",
+      "end": "2024-09-01",
+      "allDay": true,
+      "location": null,
+      "recurring": false
+    }
+  ]
+}
+```
+
+`webcal://` links are fetched over HTTPS. Times with an IANA `TZID` (`Europe/Paris`) become UTC; all-day events are plain dates, and `end` is exclusive. Recurring events are not expanded: `rrule` holds the raw rule. To start from an events page instead, follow its "Subscribe" link: `{ "follow": { "type": "ical", "url": { "css": "a[href^='webcal:']", "attr": "href" } }, "extract": { "path": "/events" } }`.

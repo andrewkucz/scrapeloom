@@ -7,6 +7,8 @@ import {
 } from "../errors/index.ts";
 import { detectDelimiter, parseCsv } from "../formats/csv.ts";
 import { parseFeed } from "../formats/feed.ts";
+import { parseICalendar, unfoldBytes } from "../formats/ical.ts";
+import { createEventStreamWatcher, parseEventStream, resolveStreamFormat } from "../formats/sse.ts";
 import { parseSitemap, type SitemapEntry } from "../formats/sitemap.ts";
 import { isMissing, isTruthy, materialize } from "../extract/context.ts";
 import { evaluate } from "../extract/evaluate.ts";
@@ -24,6 +26,7 @@ import {
   performRequest,
   type PreparedRequest,
 } from "../http/fetch.ts";
+import { headerCharset } from "../http/charset.ts";
 import { isSensitiveHeader, redactHeaders, redactUrl } from "../http/redact.ts";
 import { looksLikeFlight } from "../rsc/flight.ts";
 import { expandUriTemplate } from "../templates/uri-template.ts";
@@ -184,6 +187,7 @@ export async function loadDocument(
   // Relative template expansions (inside `follow`) resolve against the referring document.
   if (resolvedUrl === undefined && source.relativeTo)
     url = resolveUrl(url, source.relativeTo) ?? url;
+  if (source.type === "ical") url = webcalToHttps(url);
   const doc = await fetchDocument(
     source,
     url,
@@ -226,6 +230,10 @@ async function fetchDocument(
           prepared.url,
           [...prepared.headers],
           requestPolicy(prepared.definition),
+          // An event stream is only read up to its stop conditions.
+          source.type === "sse"
+            ? [source.format, source.data, source.maxEvents, source.until, source.done]
+            : null,
         ])
       : undefined;
   let responsePromise = cacheKey ? state.responses.get(cacheKey) : undefined;
@@ -399,7 +407,15 @@ async function prepareRequest(
     ...(body === undefined ? {} : { body }),
     definition,
     acceptProfile: profile,
+    ...(source.type === "sse"
+      ? { stream: (mediaType: string) => createEventStreamWatcher(source, mediaType) }
+      : {}),
   };
+}
+
+/** `webcal:` / `webcals:` calendar subscription links are fetched over HTTPS. */
+export function webcalToHttps(url: string): string {
+  return url.replace(/^webcals?:\/\//i, "https://");
 }
 
 function baseDocument(source: SourceDefinition, response: FetchedResponse): SourceDocument {
@@ -537,6 +553,78 @@ async function parseDocument(
       } catch (cause) {
         throw sourceError(
           `Failed to parse CSV from ${doc.safeUrl}: ${errorMessage(cause)}`,
+          "PARSE_FAILED",
+          cause,
+        );
+      }
+      return doc;
+    }
+    case "sse": {
+      const auto = source.format === undefined || source.format === "auto";
+      if (auto && (isJsonMedia(response.mediaType) || response.mediaType.includes("html"))) {
+        throw new ScraperSourceError(
+          `Expected an event stream from ${doc.safeUrl}, got ${response.mediaType}${doc.text.trim() ? `: ${truncate(doc.text.trim().replace(/\s+/g, " "), 200)}` : ""} (set "format": "event-stream" to parse it anyway)`,
+          "UNSUPPORTED_CONTENT_TYPE",
+          { scraper: scope.state.scraper, url: doc.safeUrl, sourceType: source.type },
+        );
+      }
+      const format = resolveStreamFormat(source.format, response.mediaType);
+      // Event streams are always UTF-8 (a BOM is ignored).
+      doc.text = new TextDecoder("utf-8").decode(response.bytes);
+      let result: ReturnType<typeof parseEventStream>;
+      try {
+        result = parseEventStream(
+          doc.text,
+          { ...source, format },
+          response.incomplete === undefined,
+        );
+      } catch (cause) {
+        throw sourceError(
+          `Failed to parse event stream from ${doc.safeUrl}: ${errorMessage(cause)}`,
+          "PARSE_FAILED",
+          cause,
+        );
+      }
+      doc.root = result.events;
+      const count = `${result.events.length} event(s)`;
+      if (response.incomplete !== undefined) {
+        addDiagnostic(scope.state, {
+          level: "warning",
+          code: "STREAM_INCOMPLETE",
+          message: `Stopped reading the stream from ${doc.safeUrl} after ${count}: ${response.incomplete}`,
+          path: scope.path,
+          url: doc.safeUrl,
+        });
+      } else if (result.stopped !== undefined) {
+        addDiagnostic(scope.state, {
+          level: "info",
+          code: "STREAM_STOPPED",
+          message: `Stopped reading the stream from ${doc.safeUrl} after ${count}: ${result.stopped}`,
+          path: scope.path,
+          url: doc.safeUrl,
+        });
+      } else if (result.unterminated) {
+        addDiagnostic(scope.state, {
+          level: "info",
+          code: "STREAM_UNTERMINATED",
+          message: `The stream from ${doc.safeUrl} ended without a blank line after its last event; the event was kept`,
+          path: scope.path,
+          url: doc.safeUrl,
+        });
+      }
+      return doc;
+    }
+    case "ical": {
+      const charset = headerCharset(response.contentType);
+      // Folds are removed before decoding, so a fold inside a UTF-8 sequence is harmless.
+      if (charset === undefined || charset === "utf-8" || charset === "utf8") {
+        doc.text = new TextDecoder("utf-8").decode(unfoldBytes(response.bytes));
+      }
+      try {
+        doc.root = parseICalendar(doc.text);
+      } catch (cause) {
+        throw sourceError(
+          `Failed to parse iCalendar data from ${doc.safeUrl}: ${errorMessage(cause)}`,
           "PARSE_FAILED",
           cause,
         );

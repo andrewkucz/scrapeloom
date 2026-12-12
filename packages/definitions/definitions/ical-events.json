@@ -1,0 +1,194 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "name": "ical-events",
+  "description": "Events from any iCalendar (.ics) file or webcal:// subscription feed (Google Calendar, Outlook, Meetup, event plugins): calendar name and time zone, and every event with title, description, start/end (ISO 8601, UTC when the time zone is known), all-day flag, location, URL, status, organizer, categories, and its raw recurrence rule and excluded dates (recurrences are not expanded).",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "web",
+    "tags": ["icalendar", "ics", "calendar", "events", "webcal"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^(?:https?|webcals?)://",
+        "description": "The calendar URL (.ics file or webcal:// subscription link)."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "webcal://calendar.example/meetups.ics"
+  },
+  "source": {
+    "type": "ical",
+    "url": "{+url}"
+  },
+  "extract": {
+    "fields": {
+      "name": {
+        "path": "/calendar/name"
+      },
+      "description": {
+        "path": "/calendar/description"
+      },
+      "timezone": {
+        "path": "/calendar/timezone"
+      },
+      "events": {
+        "path": "/events",
+        "all": true,
+        "fields": {
+          "uid": {
+            "path": "/uid"
+          },
+          "title": {
+            "path": "/summary"
+          },
+          "description": {
+            "path": "/description"
+          },
+          "start": {
+            "path": "/start"
+          },
+          "end": {
+            "path": "/end"
+          },
+          "allDay": {
+            "path": "/allDay"
+          },
+          "timezone": {
+            "path": "/timezone"
+          },
+          "location": {
+            "path": "/location"
+          },
+          "url": {
+            "path": "/url"
+          },
+          "status": {
+            "path": "/status"
+          },
+          "organizer": {
+            "first": [
+              {
+                "path": "/organizer/name"
+              },
+              {
+                "path": "/organizer/email"
+              }
+            ]
+          },
+          "categories": {
+            "path": "/categories",
+            "default": []
+          },
+          "recurrence": {
+            "path": "/rrule"
+          },
+          "excludedDates": {
+            "path": "/exdates",
+            "default": []
+          },
+          "recurrenceId": {
+            "path": "/recurrenceId"
+          }
+        }
+      }
+    }
+  },
+  "example": {
+    "name": "Paris TypeScript Meetups",
+    "description": "Monthly talks and workshops, hosted by volunteers.",
+    "timezone": "Europe/Paris",
+    "events": [
+      {
+        "uid": "ts-paris-42@meetups.example",
+        "title": "TypeScript Paris #42 – Streams & édge runtimes",
+        "description": "Two talks: \"Typing JSON at the edges\" and \"Streams in practice\".\nDoors open at 18:15; pizza afterwards.",
+        "start": "2024-06-12T16:30:00.000Z",
+        "end": "2024-06-12T19:00:00.000Z",
+        "allDay": false,
+        "timezone": "Europe/Paris",
+        "location": "Station F, 5 Parvis Alan Turing, 75013 Paris",
+        "url": "https://meetups.example/ts-paris/42",
+        "status": "CONFIRMED",
+        "organizer": "Ann Lee",
+        "categories": ["Meetup", "Talks"],
+        "recurrence": null,
+        "excludedDates": [],
+        "recurrenceId": null
+      },
+      {
+        "uid": "ts-paris-study-group@meetups.example",
+        "title": "Study group: Effective TypeScript",
+        "description": null,
+        "start": "2024-07-03T17:00:00.000Z",
+        "end": "2024-07-03T18:30:00.000Z",
+        "allDay": false,
+        "timezone": "Europe/Paris",
+        "location": "Online",
+        "url": "https://meetups.example/ts-paris/study-group",
+        "status": "CONFIRMED",
+        "organizer": null,
+        "categories": ["Workshop"],
+        "recurrence": "FREQ=MONTHLY;BYDAY=1WE;UNTIL=20241231T225959Z",
+        "excludedDates": ["2024-08-07T17:00:00.000Z"],
+        "recurrenceId": null
+      },
+      {
+        "uid": "ts-paris-study-group@meetups.example",
+        "title": "Study group: Effective TypeScript (late start)",
+        "description": null,
+        "start": "2024-09-04T17:30:00.000Z",
+        "end": "2024-09-04T19:00:00.000Z",
+        "allDay": false,
+        "timezone": "Europe/Paris",
+        "location": "Online",
+        "url": null,
+        "status": "CONFIRMED",
+        "organizer": null,
+        "categories": [],
+        "recurrence": null,
+        "excludedDates": [],
+        "recurrenceId": "2024-09-04T17:00:00.000Z"
+      },
+      {
+        "uid": "summer-break-2024@meetups.example",
+        "title": "Summer break (no meetups)",
+        "description": null,
+        "start": "2024-08-01",
+        "end": "2024-09-01",
+        "allDay": true,
+        "timezone": null,
+        "location": null,
+        "url": null,
+        "status": null,
+        "organizer": null,
+        "categories": [],
+        "recurrence": null,
+        "excludedDates": [],
+        "recurrenceId": null
+      },
+      {
+        "uid": "ts-paris-43@meetups.example",
+        "title": "TypeScript Paris #43",
+        "description": null,
+        "start": "2024-09-25T16:30:00.000Z",
+        "end": "2024-09-25T18:30:00.000Z",
+        "allDay": false,
+        "timezone": null,
+        "location": null,
+        "url": null,
+        "status": "CANCELLED",
+        "organizer": null,
+        "categories": [],
+        "recurrence": null,
+        "excludedDates": [],
+        "recurrenceId": null
+      }
+    ]
+  }
+}

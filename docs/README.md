@@ -42,7 +42,7 @@ matchDefinitionUrl(definition, url)                                     → { in
 @scrapeloom/core/yaml (optional peer dependency: yaml):
   parseDefinition(text, { format?: "json" | "yaml" })                  → ScraperDefinition (validated)
 
-sources:     json · graphql · html · embedded-json · rsc · xml · feed · sitemap · csv · text
+sources:     json · graphql · html · embedded-json · rsc · xml · feed · sitemap · csv · sse · ical · text
 extractors:  css · xpath · jsonata · path · const · first · merge · if/then/else · pipe · follow · $ref
 modifiers:   from · let · all · fields · extract · filter · transform · default · missing
 from:        document · response · inputs · jsonLd · jsonScripts · embedded · nextData · rsc · metadata

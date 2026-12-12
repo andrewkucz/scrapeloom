@@ -9,7 +9,12 @@ import {
   rscPayload,
   type SourceDocument,
 } from "../engine/document.ts";
-import { loadDocument, sourceVariables, withSourcePages } from "../engine/sources.ts";
+import {
+  loadDocument,
+  sourceVariables,
+  webcalToHttps,
+  withSourcePages,
+} from "../engine/sources.ts";
 import { addDiagnostic } from "../engine/state.ts";
 import { setOwn } from "../formats/safe.ts";
 import { discoverEmbedded } from "../embedded/discover.ts";
@@ -326,7 +331,9 @@ async function evaluateFollow(
     multiple = Array.isArray(value);
     urls = [];
     for (const item of Array.isArray(value) ? value : [value]) {
-      const url = typeof item === "string" ? resolveUrl(item, scope.doc.baseUrl) : undefined;
+      let url = typeof item === "string" ? resolveUrl(item, scope.doc.baseUrl) : undefined;
+      // Calendar subscription links (`webcal://`) are fetched over HTTPS.
+      if (url && rest.type === "ical") url = webcalToHttps(url);
       if (url && isHttpUrl(url)) urls.push(url);
       else {
         addDiagnostic(state, {

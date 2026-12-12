@@ -74,6 +74,17 @@ export type { OpenGraphObjects } from "./metadata/open-graph.ts";
 export type { RdfaItem } from "./metadata/rdfa.ts";
 export type { Feed, FeedEnclosure, FeedItem, FeedPerson } from "./formats/feed.ts";
 export type { SitemapEntry } from "./formats/sitemap.ts";
+export type { ServerSentEvent } from "./formats/sse.ts";
+export type {
+  ICalAttendee,
+  ICalCalendar,
+  ICalendar,
+  ICalEvent,
+  ICalItem,
+  ICalJournal,
+  ICalPerson,
+  ICalTodo,
+} from "./formats/ical.ts";
 export type { FlightElement, FlightPayload } from "./rsc/flight.ts";
 
 // Definition and option types

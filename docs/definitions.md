@@ -187,7 +187,7 @@ Every source has a `type` and an RFC 6570 `url` template:
 
 | Property     | Description                                                                                                                                                                                                                |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`       | `json`, `html`, `embedded-json`, `rsc`, `xml`, `text`, `graphql`, `sitemap`, `feed`, or `csv`.                                                                                                                             |
+| `type`       | `json`, `html`, `embedded-json`, `rsc`, `xml`, `text`, `graphql`, `sitemap`, `feed`, `csv`, `sse`, or `ical`.                                                                                                              |
 | `url`        | An [RFC 6570](./standards.md#rfc-6570-uri-template) Level 4 URI template, e.g. `https://api.example/items/{id}{?page,tags*}`. Variables come from inputs, `variables`, and the pagination variable.                        |
 | `variables`  | Extra template variables: `{ "name": <extractor> }`, evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs of the same name, and missing values are left undefined. |
 | `request`    | [Request settings](#requests).                                                                                                                                                                                             |
@@ -342,6 +342,96 @@ RFC 4180 CSV (quoted fields, `""` escapes, embedded newlines, CRLF/LF, BOM). The
 
 Duplicate or empty column names get suffixes (`name_2`, `column3`). Values are strings; use transforms (`number`, `date`, ...) to convert them.
 
+### `sse`
+
+Server-sent events (`text/event-stream`), parsed with the [WHATWG event stream rules](./standards.md#whatwg-server-sent-events), or an NDJSON stream. The root context is an array of events:
+
+```json
+[
+  { "id": "41", "event": "message", "data": { "choices": [{ "delta": { "content": "Hel" } }] } },
+  { "id": "42", "event": "update", "data": "plain text\non two lines", "retry": 3000 }
+]
+```
+
+- `event` is the event type (`message` when the stream gave none). `data` joins the event's `data:` lines with `\n`. `id` is the last event ID (it carries over to later events, like `MessageEvent.lastEventId`) and is omitted while empty. `retry` appears on the event whose block set it.
+- Comments (`: keep-alive`), unknown fields, and blocks without `data` produce no events. CRLF, LF, and CR line endings and a leading BOM are handled; bodies are always decoded as UTF-8.
+- A complete body whose last event lacks the closing blank line keeps that event (with a `STREAM_UNTERMINATED` info diagnostic). Browsers drop it.
+
+| Property    | Default    | Description                                                                                                                                                                                               |
+| ----------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`    | `auto`     | `event-stream`, `ndjson` (one event per non-blank line, RFC 7464 separators stripped), or `auto`: NDJSON media types (`application/x-ndjson`, `jsonl`, `json-seq`) are `ndjson`, the rest `event-stream`. |
+| `data`      | `auto`     | `auto` parses data that is a JSON object or array (any JSON value in NDJSON) and keeps the rest as text. `json` parses every event and fails with `PARSE_FAILED` otherwise. `text` never parses.          |
+| `maxEvents` |            | Stop after this many events.                                                                                                                                                                              |
+| `until`     |            | An event type (or an array of them): stop after the first such event, which is included. For example `"message_stop"`.                                                                                    |
+| `done`      | `"[DONE]"` | A `data` value that ends the stream and is not returned (the OpenAI-style sentinel). `false` disables it.                                                                                                 |
+
+**Bounded reading.** The body is read incrementally and the connection is closed as soon as `maxEvents`, `until`, or `done` is reached (an `info` `STREAM_STOPPED` diagnostic says which). A stream that never ends is cut off by the request [`timeout`](#requests) (default 30 seconds), and a connection error after the response arrived, or more than 50 MB of body, also ends it. In those cases the events received so far are returned, a partial last event is dropped, and a `STREAM_INCOMPLETE` warning is added: the run does not fail. Cancelling the run (`fetchOptions.signal`) still aborts it. With `"timeout": 0`, only the stop conditions, the 50 MB cap, or the server end the stream.
+
+Requests use the usual [`request`](#requests) settings, so streaming APIs that expect `POST` with a JSON body work as is (see the [chat completion example](./examples.md#35-streaming-chat-completion-server-sent-events)). `Accept` defaults to `text/event-stream`. In `auto` mode, a JSON or HTML response (an API error reported with status 200, a login page) fails with `UNSUPPORTED_CONTENT_TYPE` and a snippet of the body; set `"format": "event-stream"` to parse such a response anyway. Non-2xx statuses fail with `HTTP_ERROR` as for other sources.
+
+### `ical`
+
+An iCalendar ([RFC 5545](./standards.md#rfc-5545-icalendar)) document, usually `text/calendar` (`.ics` files, calendar subscription feeds), normalized to:
+
+```json
+{
+  "calendar": {
+    "prodId": "-//Example//Calendar//EN",
+    "version": "2.0",
+    "method": "PUBLISH",
+    "name": "Meetups",
+    "description": null,
+    "timezone": "Europe/Paris",
+    "url": null
+  },
+  "events": [
+    {
+      "uid": "m-42@meetups.example",
+      "summary": "TypeScript Paris #42",
+      "description": "Talks, then drinks.",
+      "location": "Station F, Paris",
+      "url": "https://meetups.example/42",
+      "start": "2024-06-12T16:30:00.000Z",
+      "end": "2024-06-12T19:00:00.000Z",
+      "duration": null,
+      "allDay": false,
+      "timezone": "Europe/Paris",
+      "status": "CONFIRMED",
+      "organizer": { "name": "Ann Lee", "email": "ann@meetups.example" },
+      "attendees": [
+        {
+          "name": "Bo",
+          "email": "bo@example.com",
+          "role": "REQ-PARTICIPANT",
+          "status": "ACCEPTED",
+          "rsvp": true
+        }
+      ],
+      "categories": ["Meetup", "TypeScript"],
+      "rrule": "FREQ=MONTHLY;BYDAY=2WE",
+      "rdates": [],
+      "exdates": ["2024-08-14T16:30:00.000Z"],
+      "recurrenceId": null,
+      "geo": { "latitude": 48.834, "longitude": 2.37 },
+      "class": null,
+      "created": null,
+      "lastModified": "2024-05-02T08:00:00.000Z",
+      "sequence": 1,
+      "transparency": null
+    }
+  ],
+  "todos": [],
+  "journals": []
+}
+```
+
+- **Dates.** `DATE` values become `YYYY-MM-DD` with `allDay: true`. UTC date-times, and date-times whose `TZID` is an IANA time zone name (`Europe/Paris`, also inside Mozilla-style `/mozilla.org/.../Europe/Paris` ids), become ISO 8601 UTC strings, resolved with the runtime's `Intl` time-zone data (DST-aware; a time in a spring-forward gap uses the offset before the gap, and a repeated hour its first occurrence, as RFC 5545 specifies). Floating times and other `TZID`s (Windows names such as `Eastern Standard Time`, custom ids) stay local, without an offset (`2024-06-12T18:30:00`). `timezone` is the `TZID` of `DTSTART`, as given.
+- **`end`** is `DTEND` (exclusive, so an all-day event on May 1 ends `2024-05-02`), else `DTSTART` plus `DURATION` (days and weeks are calendar days, hours to seconds exact), else what RFC 5545 implies: one day for all-day events, `start` otherwise. To-dos have `due`, `completed`, `percentComplete`, and `priority` instead of `end`, `duration`, and `transparency`; journal entries have neither.
+- **Text** is unescaped (`\,` `\;` `\\` `\n`), lines are unfolded (also folds that split a UTF-8 character), parameter values may be quoted and use RFC 6868 `^` escapes, and `CATEGORIES` is split on unescaped commas (repeated properties are concatenated). `email` is the address of a `mailto:` value. Status-like values (`STATUS`, `CLASS`, `TRANSP`, `ROLE`, `PARTSTAT`) are upper-cased. Missing values are `null` (or `[]`), and unparsable dates or numbers become `null`.
+- **Not supported:** recurrence expansion (`rrule` is the raw `RRULE` string, and `rdates`, `exdates`, and `recurrenceId` are listed as they are, so a recurring event is one entry plus one entry per overridden instance), `VTIMEZONE` rule evaluation (the `TZID` is resolved by name only), `VALARM`, `VFREEBUSY`, `VAVAILABILITY`, `ATTACH`, and other properties not listed above. Use a `text` source with transforms for anything else.
+- Several `VCALENDAR`s in one body are merged (the first one's properties win), and bare `VEVENT`s without a `VCALENDAR` are accepted. A body without calendar components fails with `PARSE_FAILED`.
+- `webcal://` (and `webcals://`) URLs, common in "Subscribe" links, are fetched over HTTPS, in `source`, `sources`, and `follow` alike, so `{ "follow": { "type": "ical", "url": { "css": "a[href^='webcal:']", "attr": "href" } } }` works on an events page.
+
 ### Bodies and charsets
 
 Bodies are decoded using, in order: a byte-order mark, the `Content-Type` charset, or (for HTML/XML) a `<meta charset>` / XML declaration in the first 1024 bytes. The default is UTF-8.
@@ -373,7 +463,7 @@ Request settings can be given **for the whole definition** (top-level `request`)
 | `method`                                                                                                       | `GET` (`POST` with a body) | HTTP method.                                                                                                                                                                                                                                                                     |
 | `headers`                                                                                                      |                            | Values are strings or `{ "jsonata": "..." }` evaluated against the template variables.                                                                                                                                                                                           |
 | `body`                                                                                                         |                            | `{ "type": "json" \| "form" \| "text", "value": ... }` or `{ "type": ..., "jsonata": "..." }`. `json` sets `Content-Type: application/json`; `form` encodes `application/x-www-form-urlencoded` (array values repeat the key); `text` uses `contentType` (default `text/plain`). |
-| `timeout`                                                                                                      | `30000`                    | Per-attempt timeout in milliseconds. `0` disables it.                                                                                                                                                                                                                            |
+| `timeout`                                                                                                      | `30000`                    | Per-attempt timeout in milliseconds. `0` disables it. For [`sse`](#sse) sources, a timeout after the response arrived ends the stream and keeps its events instead of failing.                                                                                                   |
 | `retry`                                                                                                        | no retries                 | A number (retries), or a policy: `retries` (2), `backoff` ms (500), `factor` (2), `maxDelay` ms (10000), `statuses` (`[408, 425, 429, 500, 502, 503, 504]`), `respectRetryAfter` (true). Network errors and timeouts are retried too.                                            |
 | `acceptStatus`                                                                                                 |                            | Non-2xx statuses to treat as success.                                                                                                                                                                                                                                            |
 | `detectBotProtection`                                                                                          | `true`                     | Detect Cloudflare, Akamai, DataDome, HUMAN, Imperva, AWS WAF, Kasada, Sucuri, F5, Vercel, Anubis, Wordfence, and generic captcha pages, and fail with `BOT_PROTECTION`.                                                                                                          |
@@ -395,7 +485,7 @@ The options are applied in this order, later ones winning:
    - `headers` merge **per header name**, with the runtime winning;
    - `signal` is combined with the per-attempt timeout (whichever fires first aborts the request).
 
-Responses to identical `GET` requests (same URL and headers) are shared within a run. For example, an `html` source and an `embedded-json` named source on the same URL make one request.
+Responses to identical `GET` requests (same URL and headers) are shared within a run. For example, an `html` source and an `embedded-json` named source on the same URL make one request. `sse` sources share a response only with `sse` sources that have the same stop options.
 
 ## Pagination
 

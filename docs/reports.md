@@ -125,6 +125,9 @@ The trace keeps at most 5000 entries; beyond that, `traceTruncated` is `true`. U
 | `SITEMAP_SKIPPED`      | warning | A child sitemap failed and was skipped.                                                                           |
 | `LIMIT_REACHED`        | warning | A soft limit (such as `maxSitemaps`) stopped work early.                                                          |
 | `CREDENTIALS_WITHHELD` | info    | Sensitive headers were not sent to a URL taken from page content on another origin.                               |
+| `STREAM_STOPPED`       | info    | An `sse` source stopped reading at `maxEvents`, an `until` event, or the `done` sentinel.                         |
+| `STREAM_INCOMPLETE`    | warning | An `sse` source was cut short by the request timeout, the 50 MB cap, or a connection error; earlier events kept.  |
+| `STREAM_UNTERMINATED`  | info    | An event stream ended without a blank line after its last event; the event was kept.                              |
 
 At most 1000 diagnostics are kept per run.
 

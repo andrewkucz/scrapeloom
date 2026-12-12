@@ -161,6 +161,41 @@ export interface FeedOutput {
   }[];
 }
 
+export interface ICalEventsOutput {
+  /** `X-WR-CALNAME` or `NAME`. */
+  name: string | null;
+  description: string | null;
+  /** The calendar's default time zone (`X-WR-TIMEZONE` or its only `VTIMEZONE`). */
+  timezone: string | null;
+  events: {
+    uid: string | null;
+    title: string | null;
+    description: string | null;
+    /**
+     * ISO 8601: a UTC date-time when the time zone is UTC or an IANA name,
+     * a local date-time without an offset otherwise, or a date (`allDay`).
+     */
+    start: string | null;
+    /** Exclusive end, in the same form as `start`. */
+    end: string | null;
+    allDay: boolean;
+    /** The event's `TZID`, as given. */
+    timezone: string | null;
+    location: string | null;
+    url: string | null;
+    /** `CONFIRMED`, `TENTATIVE`, or `CANCELLED`. */
+    status: string | null;
+    /** The organizer's name, else their email address. */
+    organizer: string | null;
+    categories: string[];
+    /** The raw `RRULE` (recurrences are not expanded). */
+    recurrence: string | null;
+    excludedDates: string[];
+    /** Set on an overridden instance of a recurring event (same `uid`). */
+    recurrenceId: string | null;
+  }[];
+}
+
 export interface SitemapUrlOutput {
   url: string;
   lastModified: string | null;

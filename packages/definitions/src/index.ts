@@ -21,6 +21,7 @@ import eventJson from "../definitions/event.json" with { type: "json" };
 import feedJson from "../definitions/feed.json" with { type: "json" };
 import githubRepositoryJson from "../definitions/github-repository.json" with { type: "json" };
 import hackerNewsTopJson from "../definitions/hacker-news-top.json" with { type: "json" };
+import icalEventsJson from "../definitions/ical-events.json" with { type: "json" };
 import jobPostingJson from "../definitions/job-posting.json" with { type: "json" };
 import npmPackageJson from "../definitions/npm-package.json" with { type: "json" };
 import oembedJson from "../definitions/oembed.json" with { type: "json" };
@@ -40,6 +41,7 @@ import type {
   FeedOutput,
   GithubRepositoryOutput,
   HackerNewsStoryOutput,
+  ICalEventsOutput,
   JobPostingOutput,
   NpmPackageOutput,
   OembedOutput,
@@ -103,6 +105,11 @@ export const hackerNewsTop = hackerNewsTopJson as unknown as CuratedDefinition<
   HackerNewsStoryOutput[],
   { limit?: number }
 >;
+/** Events from any iCalendar (.ics) file or webcal:// subscription feed (Google Calendar, Outlook, Meetup, event plugins): calendar name and time zone, and every event with title, description, start/end (ISO 8601, UTC when the time zone is known), all-day flag, location, URL, status, organizer, categories, and its raw recurrence rule and excluded dates (recurrences are not expanded). */
+export const icalEvents = icalEventsJson as unknown as CuratedDefinition<
+  ICalEventsOutput,
+  UrlInputs
+>;
 /** A job posting from any careers page or job board with schema.org JobPosting JSON-LD (required for Google Jobs): title, company, locations, remote flag, employment type, salary range, dates, and description text. */
 export const jobPosting = jobPostingJson as unknown as CuratedDefinition<
   JobPostingOutput,
@@ -159,6 +166,7 @@ export const definitions = {
   feed: feed,
   "github-repository": githubRepository,
   "hacker-news-top": hackerNewsTop,
+  "ical-events": icalEvents,
   "job-posting": jobPosting,
   "npm-package": npmPackage,
   oembed: oembed,

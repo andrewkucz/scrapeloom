@@ -7,6 +7,7 @@ Describe **where data lives** and **what you want**, as a JSON document; ScrapeL
 - **JSON and GraphQL APIs**, queried and reshaped with [JSONata](https://jsonata.org).
 - **HTML and XML**, using CSS selectors or XPath 1.0, with nested objects, lists, tables (`rowspan`/`colspan`), fallbacks, and URL resolution.
 - **Feeds, sitemaps, and CSV**: RSS/Atom/JSON Feed normalized into one shape; sitemap indexes, `.gz` files, and robots.txt; RFC 4180 CSV/TSV.
+- **Streams and calendars**: server-sent events (`text/event-stream`, such as streaming AI APIs) and NDJSON streams, read incrementally with clean stop conditions; RFC 5545 iCalendar (`.ics`, `webcal://`) normalized to JSON events.
 - **Embedded data**: JSON-LD, JSON scripts, Next.js `__NEXT_DATA__`, Nuxt, Remix, React Router, Apollo, Inertia, Astro, SvelteKit, Qwik, Angular, Gatsby, Shopify, and `window.__STATE__` assignments. Scripts are parsed safely and never executed.
 - **React Server Components**: Next.js App Router Flight payloads, decoded into queryable data.
 - **Page metadata**: Open Graph (flat or grouped), Twitter Cards, microdata, RDFa Lite, microformats2, Dublin Core, links, and readable article text.
@@ -178,7 +179,7 @@ const definition = parseDefinition(await readFile("product.yaml", "utf8"));
 }
 ```
 
-- **Sources:** `json` (with JSON, NDJSON, JSONP, turbo-stream, and Remix deferred formats), `graphql`, `html`, `embedded-json`, `rsc`, `xml`, `feed`, `sitemap`, `csv`, `text`. Plus named `sources`, fetched lazily and once.
+- **Sources:** `json` (with JSON, NDJSON, JSONP, turbo-stream, and Remix deferred formats), `graphql`, `html`, `embedded-json`, `rsc`, `xml`, `feed`, `sitemap`, `csv`, `sse` (server-sent events, NDJSON streams), `ical` (iCalendar), `text`. Plus named `sources`, fetched lazily and once.
 - **Extractor kinds:** `css`, `xpath`, `jsonata`, `path` (JSON Pointer), `const`, `first` (fallbacks), `merge`, `if`/`then`/`else`, `pipe` (multi-stage), `follow` (dependent requests), and `$ref` (reusable, recursive fragments).
 - **Modifiers:** `from`, `let`, `all`, `fields`, `extract`, `filter`, `transform`, `default`, `missing` (`null` | `omit` | `error`).
 - **Transforms:** `trim`, `number`, `date`, `boolean`, `url`, `regex`, `replace`, `split`, `join`, `unique`, `map`, `jsonata`, and more.

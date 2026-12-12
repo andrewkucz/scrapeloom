@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://calendar.example/meetups.ics"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/calendar; charset=UTF-8"
+        },
+        "body": "BEGIN:VCALENDAR\r\nPRODID:-//Google Inc//Google Calendar 70.9054//EN\r\nVERSION:2.0\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Paris TypeScript Meetups\r\nX-WR-TIMEZONE:Europe/Paris\r\nX-WR-CALDESC:Monthly talks and workshops\\, hosted by volunteers.\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Paris\r\nX-LIC-LOCATION:Europe/Paris\r\nBEGIN:DAYLIGHT\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\nTZNAME:CEST\r\nDTSTART:19700329T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\r\nEND:DAYLIGHT\r\nBEGIN:STANDARD\r\nTZOFFSETFROM:+0200\r\nTZOFFSETTO:+0100\r\nTZNAME:CET\r\nDTSTART:19701025T030000\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nDTSTART;TZID=Europe/Paris:20240612T183000\r\nDTEND;TZID=Europe/Paris:20240612T210000\r\nDTSTAMP:20240601T090000Z\r\nORGANIZER;CN=Ann Lee:mailto:ann@meetups.example\r\nUID:ts-paris-42@meetups.example\r\nCREATED:20240501T080000Z\r\nDESCRIPTION:Two talks: \"Typing JSON at the edges\" and \"Streams in practice\"\r\n .\\nDoors open at 18:15\\; pizza afterwards.\r\nLAST-MODIFIED:20240602T101500Z\r\nLOCATION:Station F\\, 5 Parvis Alan Turing\\, 75013 Paris\r\nSEQUENCE:2\r\nSTATUS:CONFIRMED\r\nSUMMARY:TypeScript Paris #42 – Streams & édge runtimes\r\nURL:https://meetups.example/ts-paris/42\r\nCATEGORIES:Meetup,Talks\r\nTRANSP:OPAQUE\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Reminder\r\nTRIGGER:-P0DT1H0M0S\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;TZID=Europe/Paris:20240703T190000\r\nDTEND;TZID=Europe/Paris:20240703T203000\r\nRRULE:FREQ=MONTHLY;BYDAY=1WE;UNTIL=20241231T225959Z\r\nEXDATE;TZID=Europe/Paris:20240807T190000\r\nDTSTAMP:20240601T090000Z\r\nUID:ts-paris-study-group@meetups.example\r\nSUMMARY:Study group: Effective TypeScript\r\nLOCATION:Online\r\nURL:https://meetups.example/ts-paris/study-group\r\nCATEGORIES:Workshop\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;TZID=Europe/Paris:20240904T193000\r\nDTEND;TZID=Europe/Paris:20240904T210000\r\nRECURRENCE-ID;TZID=Europe/Paris:20240904T190000\r\nDTSTAMP:20240601T090000Z\r\nUID:ts-paris-study-group@meetups.example\r\nSUMMARY:Study group: Effective TypeScript (late start)\r\nLOCATION:Online\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20240801\r\nDTEND;VALUE=DATE:20240901\r\nDTSTAMP:20240601T090000Z\r\nUID:summer-break-2024@meetups.example\r\nSUMMARY:Summer break (no meetups)\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240925T163000Z\r\nDURATION:PT2H\r\nDTSTAMP:20240601T090000Z\r\nUID:ts-paris-43@meetups.example\r\nSUMMARY:TypeScript Paris #43\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+      }
+    }
+  ]
+}

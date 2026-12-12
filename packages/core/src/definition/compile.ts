@@ -112,6 +112,8 @@ const SOURCE_TYPES = new Set([
   "sitemap",
   "feed",
   "csv",
+  "sse",
+  "ical",
 ]);
 const SOURCE_BASE_KEYS = ["type", "url", "variables", "request", "pagination"];
 const SOURCE_KEYS: Record<string, string[]> = {
@@ -125,6 +127,8 @@ const SOURCE_KEYS: Record<string, string[]> = {
   sitemap: ["recurse", "maxSitemaps"],
   feed: [],
   csv: ["delimiter", "header", "columns"],
+  sse: ["format", "data", "maxEvents", "until", "done"],
+  ical: [],
 };
 const REQUEST_KEYS = new Set([
   "method",
@@ -405,6 +409,35 @@ export function validateDefinition(definition: unknown): DefinitionIssue[] {
   return issues;
 }
 
+function checkSse(
+  source: Record<string, unknown>,
+  pointer: string,
+  issue: (pointer: string, message: string) => void,
+): void {
+  if (source.format !== undefined)
+    checkEnum(source.format, ["auto", "event-stream", "ndjson"], `${pointer}/format`, issue);
+  if (source.data !== undefined)
+    checkEnum(source.data, ["auto", "json", "text"], `${pointer}/data`, issue);
+  if (
+    source.maxEvents !== undefined &&
+    (!Number.isInteger(source.maxEvents) || (source.maxEvents as number) < 1)
+  )
+    issue(`${pointer}/maxEvents`, '"maxEvents" must be a positive integer');
+  const until = source.until;
+  if (
+    until !== undefined &&
+    !(typeof until === "string" && until !== "") &&
+    !(
+      Array.isArray(until) &&
+      until.length > 0 &&
+      until.every((name) => typeof name === "string" && name !== "")
+    )
+  )
+    issue(`${pointer}/until`, '"until" must be an event type or a non-empty array of event types');
+  if (source.done !== undefined && source.done !== false && typeof source.done !== "string")
+    issue(`${pointer}/done`, '"done" must be a string or false');
+}
+
 interface CheckContext {
   root: Record<string, unknown>;
   sourceNames: ReadonlySet<string>;
@@ -485,6 +518,7 @@ function checkSource(
     )
       issue(`${pointer}/columns`, '"columns" must be an array of strings');
   }
+  if (type === "sse") checkSse(source, pointer, issue);
   if (type === "rsc") {
     if (source.mode !== undefined)
       checkEnum(source.mode, ["inline", "standalone"], `${pointer}/mode`, issue);

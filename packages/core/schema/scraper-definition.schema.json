@@ -359,6 +359,12 @@
         },
         {
           "$ref": "#/definitions/CsvSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/SseSourceDefinition"
+        },
+        {
+          "$ref": "#/definitions/ICalSourceDefinition"
         }
       ],
       "description": "Every supported source type."
@@ -1836,6 +1842,12 @@
         },
         {
           "$ref": "#/definitions/CsvFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/SseFollowDefinition"
+        },
+        {
+          "$ref": "#/definitions/ICalFollowDefinition"
         }
       ],
       "description": "A source to fetch from within extraction (a link, a dependent API call)."
@@ -2843,6 +2855,140 @@
         "^x-": {}
       }
     },
+    "SseFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "type": {
+          "type": "string",
+          "const": "sse"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "event-stream",
+            "ndjson"
+          ],
+          "description": "Wire format. `auto` (default) reads NDJSON media types (`application/x-ndjson`, `application/jsonl`, ...) as `ndjson` and everything else as `event-stream` (`text/event-stream`). In `auto` mode a JSON or HTML response fails with `UNSUPPORTED_CONTENT_TYPE`."
+        },
+        "data": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "json",
+            "text"
+          ],
+          "description": "How each event's `data` is returned. `auto` (default) parses data that is a JSON object or array (any JSON value in NDJSON) and keeps the rest as text; `json` parses every event (failing with `PARSE_FAILED`); `text` never parses."
+        },
+        "maxEvents": {
+          "type": "number",
+          "description": "Stop reading after this many events."
+        },
+        "until": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "Stop reading after the first event of this type (or of any of these types). It is included."
+        },
+        "done": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean",
+              "const": false
+            }
+          ],
+          "description": "A `data` value that marks the end of the stream; it is not returned. Default `\"[DONE]\"` (OpenAI-style streams). `false` disables it."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "ICalFollowDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Extractor"
+            }
+          ],
+          "description": "An RFC 6570 URI template (expanded with inputs, `variables`, and `let` bindings; relative results resolve against the current document), or an extractor producing a URL — or an array of URLs, fetched concurrently."
+        },
+        "type": {
+          "type": "string",
+          "const": "ical"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
     "RefExtractor": {
       "type": "object",
       "properties": {
@@ -3492,6 +3638,134 @@
         "url"
       ],
       "description": "CSV / TSV (RFC 4180). The root context is an array of rows.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "SseSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "sse"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "event-stream",
+            "ndjson"
+          ],
+          "description": "Wire format. `auto` (default) reads NDJSON media types (`application/x-ndjson`, `application/jsonl`, ...) as `ndjson` and everything else as `event-stream` (`text/event-stream`). In `auto` mode a JSON or HTML response fails with `UNSUPPORTED_CONTENT_TYPE`."
+        },
+        "data": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "json",
+            "text"
+          ],
+          "description": "How each event's `data` is returned. `auto` (default) parses data that is a JSON object or array (any JSON value in NDJSON) and keeps the rest as text; `json` parses every event (failing with `PARSE_FAILED`); `text` never parses."
+        },
+        "maxEvents": {
+          "type": "number",
+          "description": "Stop reading after this many events."
+        },
+        "until": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "Stop reading after the first event of this type (or of any of these types). It is included."
+        },
+        "done": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean",
+              "const": false
+            }
+          ],
+          "description": "A `data` value that marks the end of the stream; it is not returned. Default `\"[DONE]\"` (OpenAI-style streams). `false` disables it."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "Server-sent events (`text/event-stream`, WHATWG HTML) or an NDJSON stream. The root context is an array of `{ id?, event, data, retry? }` events. The body is read incrementally: reading stops at `maxEvents`, `until`, the `done` sentinel, or the request `timeout` (keeping the events received so far), whichever comes first.",
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    "ICalSourceDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "ical"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Extractor"
+          },
+          "description": "Extra template variables computed by extractors evaluated against the inputs object (or, inside `follow`, against the current context). They override inputs with the same name."
+        },
+        "request": {
+          "$ref": "#/definitions/RequestDefinition",
+          "description": "HTTP request settings. Merged with the runtime `fetchOptions`."
+        },
+        "pagination": {
+          "$ref": "#/definitions/PaginationDefinition",
+          "description": "Fetch and combine multiple pages."
+        },
+        "url": {
+          "type": "string",
+          "description": "RFC 6570 (Level 4) URI Template, expanded with the inputs, any `variables`, and the pagination variable.",
+          "examples": [
+            "https://api.example.com/products/{id}{?page,tags*}"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "description": "An iCalendar (RFC 5545, `text/calendar`) document, normalized to `{ calendar, events, todos, journals }`. `webcal:` URLs are fetched over HTTPS.",
       "patternProperties": {
         "^x-": {}
       }

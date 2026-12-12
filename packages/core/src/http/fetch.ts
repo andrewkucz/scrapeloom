@@ -21,7 +21,21 @@ const ACCEPT: Record<string, string> = {
   sitemap: "application/xml, text/xml;q=0.9, text/plain;q=0.8, */*;q=0.5",
   feed: "application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, application/json;q=0.8, */*;q=0.5",
   csv: "text/csv, text/tab-separated-values;q=0.9, text/plain;q=0.8, */*;q=0.5",
+  sse: "text/event-stream, application/x-ndjson;q=0.9, */*;q=0.8",
+  ical: "text/calendar, text/plain;q=0.8, */*;q=0.5",
 };
+
+/** Largest streamed body read before stopping (event streams that never end). */
+export const MAX_STREAM_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Reads a streamed body chunk by chunk and decides when enough has been read,
+ * so a stream that never ends can stop cleanly (event streams).
+ */
+export interface BodyWatcher {
+  /** Called with each chunk; returns `true` to stop reading. */
+  push(chunk: Uint8Array): boolean;
+}
 
 /** A fully resolved request, before runtime `fetchOptions` are merged in. */
 export interface PreparedRequest {
@@ -32,6 +46,13 @@ export interface PreparedRequest {
   definition: RequestDefinition;
   /** Source type used for the default `Accept` header (`rsc-standalone` for Flight streams). */
   acceptProfile: SourceType | "rsc-standalone";
+  /**
+   * Read an accepted response's body incrementally, with a watcher created
+   * for its media type. Reading then ends when the watcher says so, and a
+   * timeout or connection error after the response arrived keeps what was
+   * read (`FetchedResponse.incomplete`) instead of failing.
+   */
+  stream?: (mediaType: string) => BodyWatcher;
 }
 
 /** A completed response with its body already read. */
@@ -47,6 +68,8 @@ export interface FetchedResponse {
   mediaType: string;
   /** Decoded body (charset-aware). */
   text(): string;
+  /** Why a streamed body was cut short (timeout, size cap, connection error), if it was. */
+  incomplete?: string;
 }
 
 export function defaultHeaders(profile: PreparedRequest["acceptProfile"]): Headers {
@@ -159,13 +182,32 @@ export async function performRequest(
 
     let response: Response;
     let bytes: Uint8Array;
+    let incomplete: string | undefined;
     try {
       signal?.throwIfAborted();
       response = await state.fetch(
         prepared.url,
         buildRequestInit(prepared, state.fetchOptions, signal),
       );
-      bytes = new Uint8Array(await response.arrayBuffer());
+      const streamed =
+        prepared.stream !== undefined &&
+        response.body !== null &&
+        (response.ok || (prepared.definition.acceptStatus?.includes(response.status) ?? false));
+      if (streamed) {
+        ({ bytes, incomplete } = await readStream(
+          response.body!,
+          prepared.stream!(mediaType(response.headers.get("content-type"))),
+          signal,
+          () =>
+            runtimeSignal?.aborted
+              ? undefined
+              : timeoutSignal?.aborted
+                ? `the request timeout (${timeout}ms) elapsed`
+                : "",
+        ));
+      } else {
+        bytes = new Uint8Array(await response.arrayBuffer());
+      }
     } catch (cause) {
       record.durationMs = Date.now() - started;
       if (runtimeSignal?.aborted) {
@@ -236,6 +278,7 @@ export async function performRequest(
       contentType,
       mediaType: mediaType(contentType),
       text: () => (decoded ??= decodeBody(bytes, contentType, isMarkup(contentType))),
+      ...(incomplete === undefined ? {} : { incomplete }),
     };
 
     record.status = response.status;
@@ -286,6 +329,62 @@ export async function performRequest(
 
     return fetched;
   }
+}
+
+/**
+ * Reads a body incrementally until it ends or `watcher` says to stop. A
+ * timeout or read error after some of the body arrived ends reading with an
+ * `incomplete` reason; `reason()` returns `undefined` when the run itself was
+ * aborted (the error is rethrown), or a description of the timeout.
+ */
+async function readStream(
+  body: ReadableStream<Uint8Array>,
+  watcher: BodyWatcher,
+  signal: AbortSignal | undefined,
+  reason: () => string | undefined,
+): Promise<{ bytes: Uint8Array; incomplete?: string }> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let incomplete: string | undefined;
+  // Some fetch implementations do not abort a body that is being read: race each read.
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(signal?.reason ?? new Error("aborted"));
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
+  });
+  aborted.catch(() => {});
+  try {
+    for (;;) {
+      const read = reader.read();
+      read.catch(() => {});
+      const { done, value } = await Promise.race([read, aborted]);
+      if (done) break;
+      chunks.push(value);
+      total += value.byteLength;
+      if (watcher.push(value)) break;
+      if (total > MAX_STREAM_BYTES) {
+        incomplete = `the body exceeded ${MAX_STREAM_BYTES / 1024 / 1024} MB`;
+        break;
+      }
+    }
+  } catch (error) {
+    const why = reason();
+    if (why === undefined) throw error;
+    incomplete = why || `the connection failed (${errorMessage(error)})`;
+  } finally {
+    if (onAbort) signal?.removeEventListener("abort", onAbort);
+    // Closes the connection of a stream that has not ended.
+    reader.cancel().catch(() => {});
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return incomplete === undefined ? { bytes } : { bytes, incomplete };
 }
 
 function isGzip(bytes: Uint8Array): boolean {

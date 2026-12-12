@@ -127,7 +127,9 @@ export type SourceDefinition =
   | GraphqlSourceDefinition
   | SitemapSourceDefinition
   | FeedSourceDefinition
-  | CsvSourceDefinition;
+  | CsvSourceDefinition
+  | SseSourceDefinition
+  | ICalSourceDefinition;
 
 /** Settings shared by every source, apart from its URL. */
 export interface SourceOptions {
@@ -251,6 +253,39 @@ export interface CsvSourceOptions {
   columns?: string[];
 }
 
+/** Options specific to `sse` sources. */
+export interface SseSourceOptions {
+  type: "sse";
+  /**
+   * Wire format. `auto` (default) reads NDJSON media types
+   * (`application/x-ndjson`, `application/jsonl`, ...) as `ndjson` and
+   * everything else as `event-stream` (`text/event-stream`). In `auto` mode a
+   * JSON or HTML response fails with `UNSUPPORTED_CONTENT_TYPE`.
+   */
+  format?: "auto" | "event-stream" | "ndjson";
+  /**
+   * How each event's `data` is returned. `auto` (default) parses data that is
+   * a JSON object or array (any JSON value in NDJSON) and keeps the rest as
+   * text; `json` parses every event (failing with `PARSE_FAILED`); `text`
+   * never parses.
+   */
+  data?: "auto" | "json" | "text";
+  /** Stop reading after this many events. */
+  maxEvents?: number;
+  /** Stop reading after the first event of this type (or of any of these types). It is included. */
+  until?: string | string[];
+  /**
+   * A `data` value that marks the end of the stream; it is not returned.
+   * Default `"[DONE]"` (OpenAI-style streams). `false` disables it.
+   */
+  done?: string | false;
+}
+
+/** Options specific to `ical` sources. */
+export interface ICalSourceOptions {
+  type: "ical";
+}
+
 /**
  * A JSON API response. The parsed body is the root context.
  * `format` also decodes common JSON-based framework wire formats.
@@ -303,6 +338,21 @@ export interface FeedSourceDefinition extends SourceBase, FeedSourceOptions {}
 
 /** CSV / TSV (RFC 4180). The root context is an array of rows. */
 export interface CsvSourceDefinition extends SourceBase, CsvSourceOptions {}
+
+/**
+ * Server-sent events (`text/event-stream`, WHATWG HTML) or an NDJSON stream.
+ * The root context is an array of `{ id?, event, data, retry? }` events. The
+ * body is read incrementally: reading stops at `maxEvents`, `until`, the
+ * `done` sentinel, or the request `timeout` (keeping the events received so
+ * far), whichever comes first.
+ */
+export interface SseSourceDefinition extends SourceBase, SseSourceOptions {}
+
+/**
+ * An iCalendar (RFC 5545, `text/calendar`) document, normalized to
+ * `{ calendar, events, todos, journals }`. `webcal:` URLs are fetched over HTTPS.
+ */
+export interface ICalSourceDefinition extends SourceBase, ICalSourceOptions {}
 
 /** Which embedded payload kinds to discover. */
 export type EmbeddedKind =
@@ -743,6 +793,8 @@ export interface GraphqlFollowDefinition extends SourceOptions, GraphqlSourceOpt
 export interface SitemapFollowDefinition extends SourceOptions, SitemapSourceOptions, FollowUrl {}
 export interface FeedFollowDefinition extends SourceOptions, FeedSourceOptions, FollowUrl {}
 export interface CsvFollowDefinition extends SourceOptions, CsvSourceOptions, FollowUrl {}
+export interface SseFollowDefinition extends SourceOptions, SseSourceOptions, FollowUrl {}
+export interface ICalFollowDefinition extends SourceOptions, ICalSourceOptions, FollowUrl {}
 
 /** A source to fetch from within extraction (a link, a dependent API call). */
 export type FollowDefinition =
@@ -755,7 +807,9 @@ export type FollowDefinition =
   | GraphqlFollowDefinition
   | SitemapFollowDefinition
   | FeedFollowDefinition
-  | CsvFollowDefinition;
+  | CsvFollowDefinition
+  | SseFollowDefinition
+  | ICalFollowDefinition;
 
 // ---------------------------------------------------------------------------
 // Transforms

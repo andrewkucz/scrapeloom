@@ -7,7 +7,9 @@ import {
   event,
   feed,
   hackerNewsTop,
+  icalEvents,
   jobPosting,
+  type OutputOf,
   product,
 } from "../src/index.ts";
 
@@ -22,6 +24,35 @@ const ld = (value: unknown) =>
 const url = "https://site.example/page";
 
 describe("definition variants", () => {
+  test("ical-events: an Outlook export (Windows TZID, LF line endings, email-only organizer)", async () => {
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "PRODID:-//Microsoft Corporation//Outlook 16.0 MIMEDIR//EN",
+      "VERSION:2.0",
+      "BEGIN:VEVENT",
+      'DTSTART;TZID="W. Europe Standard Time":20240506T090000',
+      'DTEND;TZID="W. Europe Standard Time":20240506T093000',
+      "ORGANIZER:mailto:team@corp.example",
+      "SUMMARY;LANGUAGE=en-us:Stand-up",
+      "UID:040000008200E00074C5B7101A82E008",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\n");
+    const data = await run<OutputOf<typeof icalEvents>>(icalEvents, {
+      inputs: { url: "https://corp.example/calendar.ics" },
+      fetch: page(ics, "text/calendar"),
+    });
+    expect(data.name).toBeNull();
+    expect(data.events[0]).toMatchObject({
+      title: "Stand-up",
+      start: "2024-05-06T09:00:00",
+      end: "2024-05-06T09:30:00",
+      timezone: "W. Europe Standard Time",
+      organizer: "team@corp.example",
+      categories: [],
+    });
+  });
+
   test("feed: an Atom enclosure without a type", async () => {
     const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><title>F</title><entry><id>1</id><title>E</title><link rel="enclosure" href="https://x.example/a.mp3"/></entry></feed>`;
     const data = (await run(feed, {

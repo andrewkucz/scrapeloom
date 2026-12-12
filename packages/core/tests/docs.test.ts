@@ -237,6 +237,59 @@ describe("documentation examples", () => {
     expect(await run(byName("price-list"), { fetch })).toEqual(byName("price-list").example);
   });
 
+  test("chat-completion-stream posts a JSON body and joins streamed deltas", async () => {
+    const chunk = (content: string) =>
+      `data: ${JSON.stringify({ model: "small-model", choices: [{ delta: { content } }] })}\n\n`;
+    const { fetch, calls } = fixtureFetch({
+      "https://llm.example/v1/chat/completions": text(
+        `${chunk("Hello!")}${chunk(" How can")}${chunk(" I help?")}data: [DONE]\n\n`,
+        "text/event-stream",
+      ),
+    });
+    const definition = byName("chat-completion-stream");
+    expect(await run(definition, { fetch, inputs: { prompt: "Hi", apiKey: "k" } })).toEqual(
+      definition.example,
+    );
+    expect(calls[0]!.init?.method).toBe("POST");
+    expect(calls[0]!.headers.get("authorization")).toBe("Bearer k");
+    expect(JSON.parse(calls[0]!.body!)).toMatchObject({ model: "small-model", stream: true });
+  });
+
+  test("meetup-calendar reads a webcal feed", async () => {
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Meetups//EN",
+      "BEGIN:VEVENT",
+      "UID:m-42",
+      "DTSTART;TZID=Europe/Paris:20240612T183000",
+      "DTEND;TZID=Europe/Paris:20240612T210000",
+      "SUMMARY:TypeScript Paris #42",
+      "LOCATION:Station F\\, Paris",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      "UID:m-43",
+      "DTSTART;TZID=Europe/Paris:20240710T183000",
+      "SUMMARY:Cancelled meetup",
+      "STATUS:CANCELLED",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      "UID:break",
+      "DTSTART;VALUE=DATE:20240801",
+      "DTEND;VALUE=DATE:20240901",
+      "SUMMARY:Summer break",
+      "END:VEVENT",
+      "END:VCALENDAR",
+      "",
+    ].join("\r\n");
+    const { fetch } = fixtureFetch({
+      "https://meetups.example/calendar.ics": text(ics, "text/calendar"),
+    });
+    expect(await run(byName("meetup-calendar"), { fetch })).toEqual(
+      byName("meetup-calendar").example,
+    );
+  });
+
   test("structured-markup reads microformats, RDFa and Open Graph objects", async () => {
     const { fetch } = fixtureFetch({
       "https://blog.example/about": html(`<html><head>

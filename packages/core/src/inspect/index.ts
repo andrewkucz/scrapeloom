@@ -65,7 +65,17 @@ export interface InspectContent {
   contentType?: string;
 }
 
-export type InspectFormat = "html" | "json" | "xml" | "feed" | "sitemap" | "rsc" | "csv" | "text";
+export type InspectFormat =
+  | "html"
+  | "json"
+  | "xml"
+  | "feed"
+  | "sitemap"
+  | "rsc"
+  | "csv"
+  | "sse"
+  | "ical"
+  | "text";
 
 /** A proposed definition, verified against the inspected content. */
 export interface InspectSuggestion {
@@ -225,6 +235,20 @@ export async function inspect(
         definition: draft(`${name}-csv`, { type: "csv", url }, {}),
       });
       break;
+    case "sse":
+      proposals.push({
+        title: "Stream events",
+        description: "Server-sent events as { id?, event, data, retry? }, with JSON data parsed.",
+        definition: draft(`${name}-events`, { type: "sse", url }, {}),
+      });
+      break;
+    case "ical":
+      proposals.push({
+        title: "Calendar events",
+        description: "iCalendar VEVENTs, normalized (ISO 8601 dates, organizer, attendees).",
+        definition: draft(`${name}-calendar`, { type: "ical", url }, { path: "/events" }),
+      });
+      break;
     case "xml":
       proposals.push({
         title: "XML document root",
@@ -329,6 +353,8 @@ function detectFormat(body: string, mediaType: string): InspectFormat {
   if (mediaType === "text/x-component" || (!mediaType.includes("html") && looksLikeFlight(text)))
     return "rsc";
   if (mediaType === "text/csv" || mediaType === "text/tab-separated-values") return "csv";
+  if (mediaType === "text/event-stream") return "sse";
+  if (mediaType === "text/calendar" || /^BEGIN:VCALENDAR\r?\n/i.test(text)) return "ical";
   if (/^<\?xml/i.test(text) || mediaType.includes("xml")) {
     const root = /<(?!\?|!)([\w:.-]+)/.exec(text)?.[1] ?? "";
     if (/^(?:rss|feed|rdf:RDF)$/i.test(root)) return "feed";

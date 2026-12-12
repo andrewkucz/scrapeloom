@@ -29,6 +29,8 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 | GraphQL                     | GraphQL over HTTP (draft), Apollo APQ                                               | Adopted (`graphql` source)                               |
 | Compression                 | gzip (RFC 1952) via Compression Streams                                             | Adopted (raw `.gz` bodies)                               |
 | Line-delimited JSON         | NDJSON / JSON Lines, RFC 7464                                                       | Adopted                                                  |
+| Event streams               | WHATWG HTML server-sent events (`text/event-stream`)                                | Adopted (`sse` source)                                   |
+| Calendars                   | RFC 5545 iCalendar (+ RFC 6868, RFC 7986 `NAME`/`URL`)                              | Adopted (`ical` source; no recurrence expansion)         |
 | HTTP semantics              | RFC 9110 (status codes, `Retry-After`)                                              | Adopted                                                  |
 | Dates                       | ISO 8601 / RFC 3339 output; XPath F&O picture strings                               | Adopted                                                  |
 | JavaScript literals         | ECMAScript grammar (ESTree AST)                                                     | Adopted for safe literal parsing                         |
@@ -344,6 +346,29 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 - **Specifications:** https://github.com/ndjson/ndjson-spec; https://jsonlines.org; https://www.rfc-editor.org/rfc/rfc7464
 - **Purpose:** `json` sources with `format: "ndjson"`, which is auto-detected from `application/x-ndjson`, `application/jsonl`, and `application/json-seq`. The result is an array of values; blank lines are skipped and RS separators are stripped.
 
+## WHATWG server-sent events
+
+- **Specification:** https://html.spec.whatwg.org/multipage/server-sent-events.html (event stream format and interpretation)
+- **Purpose:** the `sse` source (`src/formats/sse.ts`), for streaming APIs (AI completions, progress and live-update endpoints) that answer with `text/event-stream`.
+- **Implementation:** the interpretation algorithm as specified: UTF-8 decoding with one leading BOM ignored; CRLF, LF, and CR line endings (also when a CRLF pair is split across network chunks); `:` comment lines; one space after the colon stripped; `event`, `data` (joined with LF, trailing LF removed), `id` (ignored when it contains NUL, persisting as the last event ID), and `retry` (ASCII digits only); dispatch on a blank line only when the data buffer is not empty. The body is read incrementally through the Streams API, so reading stops (and the connection is cancelled) at `maxEvents`, `until`, or the `done` sentinel, and a timeout keeps the events received so far.
+- **Deviations:**
+  - Not a live `EventSource`: there is no reconnection, so `retry` is reported on its event, and `Last-Event-ID` must be sent explicitly (`request.headers`) if a resumption point is wanted.
+  - When a **complete** body ends without the final blank line, the pending event is dispatched (the specification discards it), with a `STREAM_UNTERMINATED` diagnostic. A body cut short by a timeout or connection error drops it, as the specification does.
+  - `data` can be JSON-parsed (`data` option), and the `[DONE]` sentinel used by OpenAI-compatible APIs ends the stream by default. Neither is part of the format.
+  - NDJSON streams (`application/x-ndjson`, ...) are accepted by the same source, one `message` event per line.
+
+## RFC 5545 iCalendar
+
+- **Specifications:** https://www.rfc-editor.org/rfc/rfc5545; https://www.rfc-editor.org/rfc/rfc6868 (parameter value encoding); https://www.rfc-editor.org/rfc/rfc7986 (`NAME`, `DESCRIPTION`, `URL`, `SOURCE` on the calendar)
+- **Purpose:** the `ical` source (`src/formats/ical.ts`), for `.ics` downloads and calendar subscription feeds.
+- **Implementation:** an in-house lexer of about 150 lines: line unfolding (CRLF, LF, or CR followed by a space or tab, done on bytes before decoding so a fold inside a UTF-8 sequence is harmless), content lines with case-insensitive names, quoted and multi-valued parameters, RFC 6868 `^` escapes, TEXT unescaping, comma-separated multi-values, and tolerant component nesting. `VEVENT`, `VTODO`, and `VJOURNAL` are normalized to JSON. `DATE` values become `YYYY-MM-DD`; UTC date-times and date-times whose `TZID` is an IANA name become RFC 3339 UTC strings, converted with `Intl.DateTimeFormat` (available in every supported runtime, including edge workers), following §3.3.5 for nonexistent and ambiguous local times. `DURATION` adds calendar days and exact hours/minutes/seconds (§3.3.6).
+- **Deviations and limitations:**
+  - **No recurrence expansion:** `RRULE` is returned as a raw string, `RDATE`/`EXDATE` as lists, and overridden instances (`RECURRENCE-ID`) as separate entries.
+  - **No `VTIMEZONE` evaluation:** a `TZID` is resolved by name only. Windows zone names (`Eastern Standard Time`) and custom ids stay local times without an offset, with `timezone` set so callers can resolve them.
+  - `X-WR-CALNAME`, `X-WR-CALDESC`, and `X-WR-TIMEZONE` (Apple and Google extensions) are read; `X-WR-TIMEZONE` is reported but not applied to floating times.
+  - `VALARM`, `VFREEBUSY`, `VAVAILABILITY`, `ATTACH`, `X-` properties, and binary values are not returned. It is not a validating parser: malformed lines are skipped and unbalanced `END` lines are tolerated.
+- **Alternatives considered:** `ical.js` (Mozilla; complete, including recurrence and `VTIMEZONE`, but about 230 KB unpacked and more than this source needs) and `node-ical` (Node-only, depends on `moment-timezone` and `rrule`). Recurrence expansion is better done by the caller, with `rrule` or `ical.js`, on the raw strings returned here.
+
 ## JSONP
 
 - **Specification:** none (a de facto convention).
@@ -363,7 +388,7 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 
 - **Specifications:** https://www.rfc-editor.org/rfc/rfc3339; https://www.w3.org/TR/xpath-functions-31/#rules-for-datetime-formatting
 - **Purpose:** the `date` transform always **outputs** RFC 3339 / ISO 8601 UTC strings. Input is parsed with `Date.parse` (ISO 8601 and RFC 2822 forms), from epoch numbers, or with an explicit picture string (`[D01]/[M01]/[Y0001]`) through JSONata `$toMillis`, which implements XPath F&O 3.1 picture strings.
-- **Limitations:** there is no time-zone database or locale month names beyond what JSONata pictures support. Timestamps without a zone or offset are interpreted as UTC (a deliberate choice for host-independent results; ECMAScript treats offset-less ISO date-times as local time). `new Date(y, m, ...)` in page scripts is likewise evaluated in UTC.
+- **Limitations:** there is no time-zone database or locale month names beyond what JSONata pictures support (the `ical` source is the exception: it resolves IANA `TZID`s with the runtime's `Intl` data). Timestamps without a zone or offset are interpreted as UTC (a deliberate choice for host-independent results; ECMAScript treats offset-less ISO date-times as local time). `new Date(y, m, ...)` in page scripts is likewise evaluated in UTC.
 
 ## ECMAScript grammar (ESTree)
 
