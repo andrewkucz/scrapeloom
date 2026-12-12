@@ -1,0 +1,128 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "name": "jsonapi-collection",
+  "description": "Every resource from any JSON:API (jsonapi.org) endpoint, following links.next pages (string or link-object links): each resource as { id, type, ...attributes }, with relationships replaced by the included resources (or { id, type } identifiers when not included). Put include, fields, filter, sort, and page parameters in the URL.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "api",
+    "tags": ["json-api", "jsonapi", "api", "hypermedia", "pagination"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "A JSON:API collection (or resource) URL, e.g. https://api.example/articles?include=author&page[size]=50."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://cms.example/jsonapi/articles?include=author,tags&sort=-created"
+  },
+  "request": {
+    "headers": {
+      "Accept": "application/vnd.api+json"
+    }
+  },
+  "source": {
+    "type": "json",
+    "url": "{+url}",
+    "pagination": {
+      "type": "next",
+      "next": {
+        "path": "/links/next"
+      },
+      "maxPages": 10
+    }
+  },
+  "extract": {
+    "transform": "jsonApi"
+  },
+  "output": {
+    "type": "array",
+    "items": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "type"]
+    }
+  },
+  "example": [
+    {
+      "id": "3",
+      "type": "articles",
+      "title": "Edge runtimes in practice",
+      "created": "2024-05-12T09:00:00Z",
+      "wordCount": 1840,
+      "author": {
+        "id": "7",
+        "type": "people",
+        "name": "Lena Park",
+        "twitter": "lenapark"
+      },
+      "tags": [
+        {
+          "id": "edge",
+          "type": "tags",
+          "label": "Edge"
+        },
+        {
+          "id": "ops",
+          "type": "tags",
+          "label": "Operations"
+        }
+      ],
+      "links": {
+        "self": "https://cms.example/jsonapi/articles/3"
+      }
+    },
+    {
+      "id": "2",
+      "type": "articles",
+      "title": "Declarative scrapers",
+      "created": "2024-05-02T09:00:00Z",
+      "wordCount": 960,
+      "author": {
+        "id": "9",
+        "type": "people",
+        "name": "Omar Haddad",
+        "twitter": null
+      },
+      "tags": [],
+      "links": {
+        "self": "https://cms.example/jsonapi/articles/2"
+      }
+    },
+    {
+      "id": "1",
+      "type": "articles",
+      "title": "Hello, JSON:API",
+      "created": "2024-04-20T09:00:00Z",
+      "wordCount": 410,
+      "author": {
+        "id": "7",
+        "type": "people",
+        "name": "Lena Park",
+        "twitter": "lenapark"
+      },
+      "tags": [
+        {
+          "id": "api",
+          "type": "tags"
+        }
+      ],
+      "links": {
+        "self": "https://cms.example/jsonapi/articles/1"
+      }
+    }
+  ]
+}

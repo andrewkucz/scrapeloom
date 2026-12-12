@@ -36,7 +36,7 @@ import { childPath, type FieldProbe, MAX_REF_DEPTH, type Scope } from "./scope.t
 import { selectCandidates, selectRsc } from "./select.ts";
 import { applyTransforms } from "./transforms.ts";
 import { selectXPath } from "./xpath.ts";
-import { isHttpUrl, resolveUrl } from "./urls.ts";
+import { isHttpUrl, linkTarget, resolveUrl } from "./urls.ts";
 
 /** Loose view of an extractor for kind dispatch. */
 type AnyExtractor = Extractor & Record<string, unknown>;
@@ -331,7 +331,8 @@ async function evaluateFollow(
     multiple = Array.isArray(value);
     urls = [];
     for (const item of Array.isArray(value) ? value : [value]) {
-      let url = typeof item === "string" ? resolveUrl(item, scope.doc.baseUrl) : undefined;
+      const link = linkTarget(item);
+      let url = link === undefined ? undefined : resolveUrl(link, scope.doc.baseUrl);
       // Calendar subscription links (`webcal://`) are fetched over HTTPS.
       if (url && rest.type === "ical") url = webcalToHttps(url);
       if (url && isHttpUrl(url)) urls.push(url);

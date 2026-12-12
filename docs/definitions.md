@@ -17,13 +17,14 @@ Contents:
 6. [Pagination](#pagination)
 7. [Extractors](#extractors): `css`, `xpath`, `jsonata`, `path`, `const`, `first`, `merge`, `if`, `pipe`, `follow`, `$ref`
 8. [Data references (`from`)](#data-references-from)
-9. [Transforms](#transforms)
+9. [Transforms](#transforms): [JSON:API documents](#jsonapi-documents), [llms.txt files](#llmstxt-files)
 10. [Missing values](#missing-values)
 11. [Embedded data](#embedded-data)
 12. [React Server Components](#react-server-components)
-13. [Limits](#limits)
-14. [Execution order and semantics](#execution-order-and-semantics)
-15. [Writing definitions in YAML](#writing-definitions-in-yaml)
+13. [Hypermedia APIs and discovery documents](#hypermedia-apis-and-discovery-documents)
+14. [Limits](#limits)
+15. [Execution order and semantics](#execution-order-and-semantics)
+16. [Writing definitions in YAML](#writing-definitions-in-yaml)
 
 ---
 
@@ -493,11 +494,11 @@ Responses to identical `GET` requests (same URL and headers) are shared within a
 { "type": "next", "next": { "css": "a[rel=next]", "attr": "href" }, "maxPages": 20 }
 ```
 
-| Type        | Fields                              | Behaviour                                                                                                                                                             |
-| ----------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `next`      | `next`: extractor                   | Extracts the next page URL from each page. Relative URLs are resolved against the page. Stops when the URL is missing or not http(s) (`javascript:`, `mailto:`, ...). |
-| `increment` | `variable`, `start` (1), `step` (1) | Sets a numeric template variable (page number or offset). The variable must appear in the URL template.                                                               |
-| `cursor`    | `variable`, `cursor`: extractor     | Extracts a cursor from each page and sets it as a template variable for the next request. It is unset on the first request. Stops when the cursor is missing.         |
+| Type        | Fields                              | Behaviour                                                                                                                                                                                                 |
+| ----------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `next`      | `next`: extractor                   | Extracts the next page URL (or a [link object](#link-objects)) from each page. Relative URLs are resolved against the page. Stops when the URL is missing or not http(s) (`javascript:`, `mailto:`, ...). |
+| `increment` | `variable`, `start` (1), `step` (1) | Sets a numeric template variable (page number or offset). The variable must appear in the URL template.                                                                                                   |
+| `cursor`    | `variable`, `cursor`: extractor     | Extracts a cursor from each page and sets it as a template variable for the next request. It is unset on the first request. Stops when the cursor is missing.                                             |
 
 Shared options:
 
@@ -511,6 +512,19 @@ Shared options:
 Every pagination type stops when a page repeats, which prevents loops: for `next`, when its final URL repeats; for `increment` and `cursor`, when the final URL **and** the response body repeat. GraphQL and POST pages may share a URL, and this also catches redirects back to page 1 and page variables the request ignores. The reason pagination stopped is reported as a `PAGINATION_STOPPED` diagnostic. The page number is available to JSONata as `$page`.
 
 Pagination works on the root source, on named sources, and inside `follow`. `increment` and `cursor` need a URI template, not an extracted URL.
+
+### Link objects
+
+Hypermedia APIs often write links as objects rather than strings. Wherever an extractor produces a URL to fetch (`next` pagination and `follow` URLs), these values are accepted:
+
+| Value                                         | Written by                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `"https://..."` or a relative URL             | Everyone                                                                       |
+| `{ "href": "..." }`                           | JSON:API 1.1 link objects, HAL `_links`, ActivityStreams `Link` objects        |
+| `{ "@id": "..." }`                            | JSON-LD node references (Hydra)                                                |
+| `{ "id": "https://..." }`, absolute URLs only | Embedded ActivityStreams objects, such as a collection's embedded `first` page |
+
+A bare `id` must be an absolute http(s) URL: values such as `"42"` are database keys, not relative URLs, and are skipped like any other non-URL value. So `{ "path": "/links/next" }` follows a JSON:API `next` link whether it is a string, a link object, or `null` (which ends pagination). See [Hypermedia APIs and discovery documents](#hypermedia-apis-and-discovery-documents).
 
 ## Extractors
 
@@ -633,7 +647,7 @@ JSONata returns a single value when a path matches exactly one item. Use `all: t
 `follow` takes any source definition, with `url` replaced by either of these:
 
 - **an RFC 6570 template**, expanded with inputs, `let` bindings, and `follow.variables` (evaluated against the current context). Relative results resolve against the current document.
-- **an extractor** producing a URL, or an **array of URLs**. Each is resolved against the current document and fetched with bounded concurrency (`limits.concurrency`). Values that are not http(s) URLs (including `javascript:` and `mailto:` links) are skipped with a diagnostic.
+- **an extractor** producing a URL, or an **array of URLs**. Each is resolved against the current document and fetched with bounded concurrency (`limits.concurrency`). [Link objects](#link-objects) (`{ "href" }`, `{ "@id" }`, an embedded object's absolute `{ "id" }`) are accepted too. Values that are not http(s) URLs (including `javascript:` and `mailto:` links) are skipped with a diagnostic.
 
 `fields`/`extract` then apply to each followed document's root context. A single URL gives a single result; an array of URLs (or `all: true`) gives an array. Followed sources may paginate. Nesting depth is capped by `limits.maxDepth`.
 
@@ -710,8 +724,65 @@ JSONata returns a single value when a path matches exactly one item. Use `all: t
 | `"unique"`, `"compact"`, `"flatten"`, `"reverse"`, `"length"`                               | Array utilities. `length` also counts string code points.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `{ "map": { "InStock": true }, "default": false }`                                          | Lookup table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `{ "jsonata": "$ * 100" }`                                                                  | Arbitrary JSONata over the value.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `"jsonApi"`                                                                                 | Denormalizes a [JSON:API document](#jsonapi-documents): its primary data as `{ id, type, ...attributes }` with relationships resolved from `included`.                                                                                                                                                                                                                                                                                                                                       |
+| `"llmsTxt"`                                                                                 | Parses an [llms.txt file](#llmstxt-files) into `{ title, summary, details, sections }`.                                                                                                                                                                                                                                                                                                                                                                                                      |
 
-Parse steps (`number`, `integer`, `boolean`, `date`, `json`, `url`) that cannot parse their input produce a **missing** value plus an `UNPARSABLE_VALUE` warning diagnostic, so `default`/`missing` apply. Type errors (for example `uppercase` on an object) and invalid regular expressions throw `ScraperExtractionError` with code `TRANSFORM_FAILED`.
+Parse steps (`number`, `integer`, `boolean`, `date`, `json`, `url`, `llmsTxt`) that cannot parse their input produce a **missing** value plus an `UNPARSABLE_VALUE` warning diagnostic, so `default`/`missing` apply. Type errors (for example `uppercase` on an object, or `jsonApi` on a value that is not a JSON:API document) and invalid regular expressions throw `ScraperExtractionError` with code `TRANSFORM_FAILED`.
+
+### JSON:API documents
+
+`"transform": "jsonApi"` turns a [JSON:API](https://jsonapi.org) (v1.0 or v1.1) document into plain objects. Its primary `data` (one resource, an array, or `null`) becomes:
+
+```json
+{
+  "id": "1",
+  "type": "articles",
+  "title": "JSON:API paints my bikeshed!",
+  "author": { "id": "9", "type": "people", "firstName": "Dan" },
+  "comments": [{ "id": "5", "type": "comments", "body": "First!" }],
+  "editor": null,
+  "links": { "self": "https://api.example/articles/1" }
+}
+```
+
+- `id` and `type` come first (`lid` replaces `id` for v1.1 local identifiers), then every attribute.
+- Each relationship with `data` becomes the linked resource, built the same way, when the document contains it (in `included` or in the primary data). Resources that are not included stay identifiers, `{ "id", "type" }`. To-many relationships are arrays, and `"data": null` is `null`. Relationships without `data` (only `links` or `meta`) are left out.
+- The resource's `links` and `meta` members are kept, unless an attribute has the same name.
+- A resource that refers back to one it is nested in (`author` → `articles` → the same article) stays an identifier, so the result is always a finite tree. At most 10,000 resources are built per document; beyond that, relationships stay identifiers and a `LIMIT_REACHED` warning is reported.
+- Top-level `meta`, `links`, and `jsonapi` are not part of the result. Read them from the document, for example `{ "path": "/meta/total" }`, or paginate with `{ "type": "next", "next": { "path": "/links/next" } }` ([link objects](#link-objects) work).
+- A document with `errors` and no `data`, or any value without `data`, fails with `TRANSFORM_FAILED`.
+
+Like other scalar steps, `jsonApi` maps over arrays, so it also works on a list of documents.
+
+### llms.txt files
+
+`"transform": "llmsTxt"` parses an [llms.txt](https://llmstxt.org) file (Markdown in a fixed outline) into:
+
+```json
+{
+  "title": "FastHTML",
+  "summary": "FastHTML is a python library which ...",
+  "details": "Important notes:\n\n- Although parts of its API are inspired by FastAPI, ...",
+  "sections": [
+    {
+      "name": "Docs",
+      "optional": false,
+      "links": [
+        {
+          "title": "FastHTML quick start",
+          "url": "https://fastht.ml/docs/tutorials/quickstart_for_web_devs.html.md",
+          "description": "A brief overview of many FastHTML features"
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `title` is the H1, `summary` the blockquote under it, and `details` the Markdown between them and the first H2 (or `null`).
+- Each H2 starts a section. Its list items with a Markdown link (`- [title](url): notes`) become `links`; relative URLs are resolved against the document. Other lines in a section are ignored, and headings inside code fences are not headings.
+- `optional` is `true` for the section named "Optional", whose links the spec marks as skippable when a shorter context is needed.
+- Text with neither an H1 nor an H2 is unparsable: the value is missing, with an `UNPARSABLE_VALUE` warning.
 
 ## Missing values
 
@@ -796,6 +867,31 @@ The normalized payload:
 - **References** (`$1`, `$L1` lazy, `$@1` promises) are resolved to the referenced chunk's value. Text rows (`T`) become strings and `$D` dates become ISO strings. Cycles become `{ "$ref": "<id>" }`.
 - **Order:** `elements` and `props` are breadth-first over the root tree, then over other chunks.
 - **Inline payloads** support Next.js text rows (`[1, "..."]`) and base64 binary rows (`[3, "..."]`), split across any number of scripts.
+
+## Hypermedia APIs and discovery documents
+
+Linked-data and hypermedia formats need few format-specific features: they are JSON, so a `json` source reads them, and their links are followed with `next` pagination and `follow`, which accept [link objects](#link-objects). [Examples 37–40](./examples.md#37-jsonapi) show complete definitions.
+
+| Format                                                                           | Read with                                                                                                                                                 | Paginate / follow with                                                                                                |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| [JSON:API](https://jsonapi.org) (`application/vnd.api+json`)                     | `"transform": "jsonApi"` (compound documents → nested objects)                                                                                            | `{ "type": "next", "next": { "path": "/links/next" } }`                                                               |
+| [ActivityStreams 2.0](https://www.w3.org/TR/activitystreams-core/) / ActivityPub | `{ "first": [{ "path": "/orderedItems" }, { "path": "/items" }], "all": true }`                                                                           | `follow` the collection's `first` (a URL or an embedded page), then `{ "type": "next", "next": { "path": "/next" } }` |
+| [Hydra](https://www.hydra-cg.com/spec/latest/core/) (API Platform)               | `{ "path": "/hydra:member" }` (or `/member` without the prefix)                                                                                           | `{ "type": "next", "next": { "path": "/hydra:view/hydra:next" } }`                                                    |
+| HAL (`application/hal+json`)                                                     | `{ "path": "/_embedded/<rel>" }`                                                                                                                          | `{ "type": "next", "next": { "path": "/_links/next" } }`                                                              |
+| [llms.txt](https://llmstxt.org)                                                  | a `text` source with `"transform": "llmsTxt"`                                                                                                             | `follow` a section's link URLs                                                                                        |
+| [Web App Manifest](https://www.w3.org/TR/appmanifest/)                           | `follow` `{ "css": "link[rel~='manifest']", "attr": "href" }` with a `json` source; `"transform": "url"` and `$resolveUrl()` resolve against the manifest | —                                                                                                                     |
+
+Content negotiation: the default `Accept` header of `json` sources (`application/json, application/*+json;q=0.9, */*;q=0.8`) accepts `application/vnd.api+json`, `application/activity+json`, and `application/ld+json`, and their responses are parsed as JSON. Servers that serve several representations pick by `Accept`, so ask for the one you want: ActivityPub servers in particular may answer `application/json` with HTML, and API Platform answers it with plain JSON instead of Hydra:
+
+```json
+{
+  "headers": {
+    "Accept": "application/activity+json, application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\";q=0.9"
+  }
+}
+```
+
+ActivityPub servers that require signed requests ("authorized fetch" or "secure mode") answer unsigned requests with `401`; sign them in an injected `fetch`.
 
 ## Limits
 

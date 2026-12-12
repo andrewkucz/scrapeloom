@@ -2,14 +2,14 @@
 
 Curated, tested scraper definitions for [`@scrapeloom/core`](https://github.com/andrewkucz/scrapeloom/blob/main/packages/core/README.md).
 
-Each definition is a plain JSON file. It works on any site that uses the same standard (schema.org JSON-LD, Open Graph, RSS, sitemaps, iCalendar, oEmbed), the same platform (Shopify, WordPress), or the same public API. Every definition has:
+Each definition is a plain JSON file. It works on any site that uses the same standard (schema.org JSON-LD, Open Graph, RSS, sitemaps, iCalendar, oEmbed, Web App Manifest, llms.txt, JSON:API, ActivityPub), the same platform (Shopify, WordPress), or the same public API. Every definition has:
 
 - an `inputs` JSON Schema and `exampleInputs`;
 - an `example` that is the definition's **exact** output on recorded fixture responses, checked in CI with `assertScraper(..., { mode: "exact" })`;
 - fallbacks for sites that publish less structured data;
 - a versioned `$schema` URL that records the [definition format version](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#format-version).
 
-API-backed definitions with a stable shape (`github-repository`, `npm-package`) also carry an [`output` JSON Schema](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#output), checked against the result of every run.
+Definitions with a stable shape (`github-repository`, `npm-package`, `jsonapi-collection`, `llms-txt`) also carry an [`output` JSON Schema](https://github.com/andrewkucz/scrapeloom/blob/main/docs/definitions.md#output), checked against the result of every run.
 
 ```sh
 npm install @scrapeloom/core @scrapeloom/definitions
@@ -28,27 +28,32 @@ const data = await run<OutputOf<typeof product>>(product, {
 
 ## Catalog
 
-| Definition          | Inputs                         | Returns                                                                                                                                                                            |
-| ------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `page-metadata`     | `url`                          | Title, description, image, site name, type, author, dates, canonical URL, language, keywords, icon, feeds. Falls back through Open Graph → Twitter → JSON-LD → Dublin Core → HTML. |
-| `article`           | `url`                          | Headline, authors, dates, section, keywords, publisher, image, word count, paywall flag (schema.org Article JSON-LD, then Open Graph/HTML).                                        |
-| `article-text`      | `url`                          | Readable main text and cleaned HTML (Mozilla Readability). Requires `@mozilla/readability` and `linkedom`.                                                                         |
-| `product`           | `url`                          | Name, brand, SKU/GTIN, price, currency, availability, rating, images (JSON-LD → microdata → Open Graph → HTML).                                                                    |
-| `recipe`            | `url`                          | Ingredients, step-by-step instructions, times, yield, cuisine, nutrition, rating (schema.org Recipe).                                                                              |
-| `event`             | `url`                          | Every event on the page: dates, status, venue, address, organizer, performers, offers (schema.org Event).                                                                          |
-| `job-posting`       | `url`                          | Title, company, locations, remote flag, employment type, salary range, dates (schema.org JobPosting).                                                                              |
-| `breadcrumbs`       | `url`                          | Ordered `{ position, name, url }` trail (JSON-LD → microdata → breadcrumb markup).                                                                                                 |
-| `feed`              | `url`                          | Any RSS, Atom, or JSON Feed, normalized.                                                                                                                                           |
-| `sitemap-urls`      | `url`                          | Every URL in a sitemap, sitemap index, `.xml.gz`, or robots.txt.                                                                                                                   |
-| `ical-events`       | `url`                          | Events from an iCalendar (`.ics`) file or `webcal://` feed: dates (ISO 8601), location, status, organizer, categories, raw recurrence rule.                                        |
-| `oembed`            | `url`                          | oEmbed data, found through the page's discovery `<link>`.                                                                                                                          |
-| `shopify-product`   | `store`, `handle`              | A Shopify product with variants, options, and images (public `/products/<handle>.js`).                                                                                             |
-| `shopify-products`  | `store`, `limit?`              | A Shopify store's whole catalog, paginated (public `/products.json`).                                                                                                              |
-| `wordpress-posts`   | `site`, `perPage?`, `search?`  | WordPress posts through the REST API, paginated.                                                                                                                                   |
-| `hacker-news-top`   | `limit?`                       | Hacker News top stories (official API), fetched concurrently.                                                                                                                      |
-| `github-repository` | `owner`, `repo`, `token?`      | GitHub repository stats, license, topics, latest release (official REST API).                                                                                                      |
-| `npm-package`       | `name`                         | npm package metadata and weekly downloads (registry plus downloads API).                                                                                                           |
-| `wikipedia-summary` | `title`, `lang?`, `userAgent?` | Wikipedia article summary (official REST API).                                                                                                                                     |
+| Definition           | Inputs                         | Returns                                                                                                                                                                            |
+| -------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| -------------------  | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page-metadata`      | `url`                          | Title, description, image, site name, type, author, dates, canonical URL, language, keywords, icon, feeds. Falls back through Open Graph → Twitter → JSON-LD → Dublin Core → HTML. |
+| `article`            | `url`                          | Headline, authors, dates, section, keywords, publisher, image, word count, paywall flag (schema.org Article JSON-LD, then Open Graph/HTML).                                        |
+| `article-text`       | `url`                          | Readable main text and cleaned HTML (Mozilla Readability). Requires `@mozilla/readability` and `linkedom`.                                                                         |
+| `product`            | `url`                          | Name, brand, SKU/GTIN, price, currency, availability, rating, images (JSON-LD → microdata → Open Graph → HTML).                                                                    |
+| `recipe`             | `url`                          | Ingredients, step-by-step instructions, times, yield, cuisine, nutrition, rating (schema.org Recipe).                                                                              |
+| `event`              | `url`                          | Every event on the page: dates, status, venue, address, organizer, performers, offers (schema.org Event).                                                                          |
+| `job-posting`        | `url`                          | Title, company, locations, remote flag, employment type, salary range, dates (schema.org JobPosting).                                                                              |
+| `breadcrumbs`        | `url`                          | Ordered `{ position, name, url }` trail (JSON-LD → microdata → breadcrumb markup).                                                                                                 |
+| `feed`               | `url`                          | Any RSS, Atom, or JSON Feed, normalized.                                                                                                                                           |
+| `sitemap-urls`       | `url`                          | Every URL in a sitemap, sitemap index, `.xml.gz`, or robots.txt.                                                                                                                   |
+| `ical-events`        | `url`                          | Events from an iCalendar (`.ics`) file or `webcal://` feed: dates (ISO 8601), location, status, organizer, categories, raw recurrence rule.                                        |
+| `oembed`             | `url`                          | oEmbed data, found through the page's discovery `<link>`.                                                                                                                          |
+| `web-app-manifest`   | `url`                          | A site's Web App Manifest, found through `<link rel="manifest">`: name, id, start URL, scope, display, colors, icons, shortcuts, with URLs resolved as browsers do.                |
+| `llms-txt`           | `url`                          | A site's llms.txt, parsed: title, summary, details, and each section's links (the "Optional" section flagged).                                                                     |
+| `shopify-product`    | `store`, `handle`              | A Shopify product with variants, options, and images (public `/products/<handle>.js`).                                                                                             |
+| `shopify-products`   | `store`, `limit?`              | A Shopify store's whole catalog, paginated (public `/products.json`).                                                                                                              |
+| `wordpress-posts`    | `site`, `perPage?`, `search?`  | WordPress posts through the REST API, paginated.                                                                                                                                   |
+| `jsonapi-collection` | `url`                          | Every resource of any JSON:API endpoint, following `links.next`, with attributes flattened and included relationships resolved.                                                    |
+| `activitypub-outbox` | `url`                          | A fediverse account's profile and public posts (Mastodon and other ActivityPub servers), following the outbox's pages.                                                             |
+| `hacker-news-top`    | `limit?`                       | Hacker News top stories (official API), fetched concurrently.                                                                                                                      |
+| `github-repository`  | `owner`, `repo`, `token?`      | GitHub repository stats, license, topics, latest release (official REST API).                                                                                                      |
+| `npm-package`        | `name`                         | npm package metadata and weekly downloads (registry plus downloads API).                                                                                                           |
+| `wikipedia-summary`  | `title`, `lang?`, `userAgent?` | Wikipedia article summary (official REST API).                                                                                                                                     |
 
 ## Usage
 

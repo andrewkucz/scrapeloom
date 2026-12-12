@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://weather.example/forecast/berlin"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/html; charset=utf-8"
+        },
+        "body": "<!doctype html>\n<html lang=\"en-GB\"><head><meta charset=\"utf-8\">\n<title>Berlin forecast – Weather Example</title>\n<link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\">\n<link rel=\"manifest\" href=\"/static/app.webmanifest\" crossorigin=\"use-credentials\">\n<meta name=\"theme-color\" content=\"#1e3a8a\">\n</head><body><h1>Berlin</h1><p>Light rain from 14:00.</p></body></html>"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://weather.example/static/app.webmanifest"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/manifest+json"
+        },
+        "body": "{\n \"id\": \"/?app=weather\",\n \"name\": \"Weather Example: forecasts and radar\",\n \"short_name\": \"Weather\",\n \"description\": \"Hourly forecasts, rain radar, and severe weather alerts.\",\n \"start_url\": \"../?source=pwa\",\n \"scope\": \"/\",\n \"display\": \"standalone\",\n \"display_override\": [\n  \"window-controls-overlay\",\n  \"standalone\"\n ],\n \"orientation\": \"portrait\",\n \"theme_color\": \"#1e3a8a\",\n \"background_color\": \"#ffffff\",\n \"lang\": \"en-GB\",\n \"dir\": \"ltr\",\n \"categories\": [\n  \"weather\",\n  \"utilities\"\n ],\n \"icons\": [\n  {\n   \"src\": \"icons/icon-192.png\",\n   \"sizes\": \"192x192\",\n   \"type\": \"image/png\"\n  },\n  {\n   \"src\": \"icons/icon-512-maskable.png\",\n   \"sizes\": \"512x512\",\n   \"type\": \"image/png\",\n   \"purpose\": \"maskable\"\n  },\n  {\n   \"src\": \"/favicon.svg\",\n   \"sizes\": \"any\",\n   \"type\": \"image/svg+xml\"\n  }\n ],\n \"screenshots\": [\n  {\n   \"src\": \"screens/radar-wide.png\",\n   \"sizes\": \"1280x720\",\n   \"type\": \"image/png\",\n   \"form_factor\": \"wide\",\n   \"label\": \"Rain radar over Europe\"\n  },\n  {\n   \"src\": \"screens/today-narrow.png\",\n   \"sizes\": \"720x1280\",\n   \"type\": \"image/png\",\n   \"label\": \"Today's forecast\"\n  }\n ],\n \"shortcuts\": [\n  {\n   \"name\": \"Rain radar\",\n   \"short_name\": \"Radar\",\n   \"description\": \"Open the live rain radar\",\n   \"url\": \"/radar?source=shortcut\",\n   \"icons\": [\n    {\n     \"src\": \"icons/radar-96.png\",\n     \"sizes\": \"96x96\"\n    }\n   ]\n  },\n  {\n   \"name\": \"Alerts\",\n   \"url\": \"/alerts\"\n  }\n ],\n \"related_applications\": [\n  {\n   \"platform\": \"play\",\n   \"url\": \"https://play.google.com/store/apps/details?id=example.weather\",\n   \"id\": \"example.weather\"\n  }\n ],\n \"prefer_related_applications\": false\n}"
+      }
+    }
+  ]
+}

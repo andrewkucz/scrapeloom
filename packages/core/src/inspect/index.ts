@@ -42,6 +42,7 @@ import {
   type PaginationCandidate,
   type TableCandidate,
 } from "./lists.ts";
+import { jsonFormatProposals, textFormatProposals } from "./hypermedia.ts";
 import { describe, findJsonArrays, type JsonArrayCandidate, trimExample } from "./summarize.ts";
 
 export type { JsonArrayCandidate, ListCandidate, PaginationCandidate, TableCandidate };
@@ -191,6 +192,15 @@ export async function inspect(
       break;
     case "json": {
       const value = JSON.parse(fetched.body.replace(/^﻿/, "")) as unknown;
+      // Recognised formats first: JSON:API, ActivityStreams, Hydra, Web App Manifest.
+      for (const format of jsonFormatProposals(value, fetched.contentType)) {
+        proposals.push({
+          title: format.title,
+          description: format.description,
+          definition: draft(`${name}-${format.slug}`, { type: "json", url }, format.extract),
+          ...(format.pagination ? { pagination: format.pagination } : {}),
+        });
+      }
       report.jsonArrays = findJsonArrays(value);
       for (const array of report.jsonArrays.slice(0, 3)) {
         proposals.push({
@@ -257,6 +267,13 @@ export async function inspect(
       });
       break;
     default:
+      for (const format of textFormatProposals(fetched.body, fetched.finalUrl)) {
+        proposals.push({
+          title: format.title,
+          description: format.description,
+          definition: draft(`${name}-${format.slug}`, { type: "text", url }, format.extract),
+        });
+      }
       proposals.push({
         title: "Text body",
         description: "The response body as a string.",

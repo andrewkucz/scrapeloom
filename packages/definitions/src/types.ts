@@ -330,3 +330,118 @@ export interface WikipediaSummaryOutput {
   language: string;
   modifiedAt: string | null;
 }
+
+/**
+ * A denormalized JSON:API resource: `id`, `type`, its attributes, and its
+ * relationships (included resources, `{ id, type }` identifiers, or `null`).
+ */
+export interface JsonApiResource {
+  id: string;
+  type: string;
+  /** The resource's `links` member, unless an attribute has that name. */
+  links?: Record<string, unknown>;
+  /** The resource's `meta` member, unless an attribute has that name. */
+  meta?: Record<string, unknown>;
+  [field: string]: unknown;
+}
+
+export interface ActivityPubActivity {
+  id: string;
+  /** `Create`, `Announce` (a boost), `Update`, ... */
+  type: string;
+  published: string | null;
+  /** The post's id, or the boosted post's URL for `Announce`. */
+  objectId: string | null;
+  /** `Note`, `Article`, `Question`, ...; `null` when the object is only a link. */
+  objectType: string | null;
+  /** The post's web page. */
+  url: string | null;
+  /** HTML. */
+  content: string | null;
+  /** The content warning. */
+  summary: string | null;
+  sensitive: boolean | null;
+  inReplyTo: string | null;
+  attachments: {
+    type: string | null;
+    mediaType: string | null;
+    url: string | null;
+    /** Alt text. */
+    description: string | null;
+  }[];
+  hashtags: string[];
+}
+
+export interface ActivityPubOutboxOutput {
+  actor: {
+    id: string;
+    /** `Person`, `Service`, `Group`, ... */
+    type: string | null;
+    username: string | null;
+    name: string | null;
+    /** The bio as plain text. */
+    summary: string | null;
+    url: string | null;
+    icon: string | null;
+    published: string | null;
+  };
+  outbox: {
+    totalItems: number | null;
+    /** Newest first, as the server orders them. */
+    items: ActivityPubActivity[];
+  };
+}
+
+export interface WebAppManifestImage {
+  src: string;
+  sizes: string | null;
+  type: string | null;
+}
+
+export interface WebAppManifestOutput {
+  manifestUrl: string;
+  /** The app's identity: `id` resolved against the start URL's origin (default: the start URL). */
+  id: string;
+  name: string | null;
+  shortName: string | null;
+  description: string | null;
+  /** Resolved against the manifest; the page URL when missing or on another origin. */
+  startUrl: string;
+  /** Resolved against the manifest; the start URL's directory by default. */
+  scope: string;
+  /** `fullscreen`, `standalone`, `minimal-ui`, or `browser` (the default). */
+  display: string;
+  displayOverride: string[];
+  orientation: string | null;
+  themeColor: string | null;
+  backgroundColor: string | null;
+  lang: string | null;
+  /** `ltr`, `rtl`, or `auto` (the default). */
+  dir: string;
+  categories: string[];
+  icons: (WebAppManifestImage & { purpose: string })[];
+  screenshots: (WebAppManifestImage & { formFactor: string | null; label: string | null })[];
+  shortcuts: {
+    name: string;
+    shortName: string | null;
+    description: string | null;
+    url: string;
+    icons: (WebAppManifestImage & { purpose: string })[];
+  }[];
+  relatedApplications: { platform: string | null; url: string | null; id: string | null }[];
+  preferRelatedApplications: boolean;
+}
+
+export interface LlmsTxtOutput {
+  title: string | null;
+  /** The blockquote under the title. */
+  summary: string | null;
+  /** Markdown between the summary and the first section. */
+  details: string | null;
+  sections: {
+    name: string;
+    /** `true` for the "Optional" section: secondary links that can be skipped. */
+    optional: boolean;
+    links: { title: string; url: string; description: string | null }[];
+  }[];
+}

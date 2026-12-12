@@ -352,4 +352,130 @@ describe("documentation examples", () => {
       code: "INVALID_INPUT",
     });
   });
+  test("cms-articles denormalizes JSON:API pages", async () => {
+    const vnd = { headers: { "content-type": "application/vnd.api+json" } };
+    const person = (id: string, name: string) => ({ type: "people", id, attributes: { name } });
+    const { fetch, calls } = fixtureFetch({
+      "https://cms.example/jsonapi/articles?include=author,comments.author&page[size]=2": json(
+        {
+          links: { next: { href: "https://cms.example/jsonapi/articles?page[offset]=2" } },
+          data: [
+            {
+              type: "articles",
+              id: "1",
+              attributes: { title: "JSON:API paints my bikeshed!" },
+              relationships: {
+                author: { data: { type: "people", id: "9" } },
+                comments: { data: [{ type: "comments", id: "5" }] },
+              },
+            },
+          ],
+          included: [
+            person("9", "Dan Gebhardt"),
+            person("2", "Ada"),
+            {
+              type: "comments",
+              id: "5",
+              attributes: { body: "First!" },
+              relationships: { author: { data: { type: "people", id: "2" } } },
+            },
+          ],
+        },
+        vnd,
+      ),
+      "https://cms.example/jsonapi/articles?page[offset]=2": json(
+        { links: { next: null }, data: [] },
+        vnd,
+      ),
+    });
+    const definition = byName("cms-articles");
+    expect(await run(definition, { fetch })).toEqual(definition.example);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!.headers.get("accept")).toBe("application/vnd.api+json");
+  });
+
+  test("fediverse-posts walks an ActivityStreams outbox", async () => {
+    const as2 = (value: object) =>
+      json(
+        { "@context": "https://www.w3.org/ns/activitystreams", ...value },
+        { headers: { "content-type": "application/activity+json" } },
+      );
+    const base = "https://social.example/users/lena";
+    const { fetch } = fixtureFetch({
+      [base]: as2({ id: base, type: "Person", outbox: `${base}/outbox` }),
+      [`${base}/outbox`]: as2({ type: "OrderedCollection", first: `${base}/outbox?page=true` }),
+      [`${base}/outbox?page=true`]: as2({
+        type: "OrderedCollectionPage",
+        next: `${base}/outbox?max_id=104&page=true`,
+        orderedItems: [
+          {
+            type: "Create",
+            published: "2024-05-12T05:40:00Z",
+            object: {
+              type: "Note",
+              url: "https://social.example/@lena/105",
+              content: "<p>Sunrise over the bay <a href='/tags/timelapse'>#timelapse</a></p>",
+            },
+          },
+          { type: "Announce", object: "https://photos.example/users/omar/statuses/88" },
+        ],
+      }),
+      [`${base}/outbox?max_id=104&page=true`]: as2({
+        type: "OrderedCollectionPage",
+        orderedItems: [],
+      }),
+    });
+    const definition = byName("fediverse-posts");
+    expect(await run(definition, { fetch, inputs: definition.exampleInputs })).toEqual(
+      definition.example,
+    );
+  });
+
+  test("bookshop follows Hydra views, prefixed or not", async () => {
+    const { fetch } = fixtureFetch({
+      "https://bookshop.example/books?order[title]=asc": json({
+        "@context": "/contexts/Book",
+        "@type": "hydra:Collection",
+        "hydra:member": [{ "@id": "/books/1", title: "Dune", author: "Frank Herbert" }],
+        "hydra:view": {
+          "@id": "/books?page=1",
+          "hydra:next": "/books?order%5Btitle%5D=asc&page=2",
+        },
+      }),
+      "https://bookshop.example/books?order%5Btitle%5D=asc&page=2": json({
+        "@context": "/contexts/Book",
+        "@type": "Collection",
+        member: [],
+        view: { "@id": "/books?page=2" },
+      }),
+    });
+    const definition = byName("bookshop");
+    expect(await run(definition, { fetch })).toEqual(definition.example);
+  });
+
+  test("docs-for-llms and app-icons read discovery documents", async () => {
+    const { fetch } = fixtureFetch({
+      "https://docs.example/llms.txt": text(
+        "# Example Docs\n\n> Docs.\n\n## Getting started\n\n- [Quick start](/start.md): Five minutes\n\n## API\n\n- [REST API](https://docs.example/api/rest.md)\n\n## Optional\n\n- [Changelog](/changelog.md)\n",
+        "text/markdown",
+      ),
+      "https://weather.example/forecast/berlin": html(
+        `<link rel="manifest" href="/static/app.webmanifest">`,
+      ),
+      "https://weather.example/static/app.webmanifest": text(
+        JSON.stringify({
+          name: "Weather Example",
+          start_url: "../?source=pwa",
+          icons: [{ src: "icons/icon-192.png", sizes: "192x192" }],
+        }),
+        "application/manifest+json",
+      ),
+    });
+    for (const name of ["docs-for-llms", "app-icons"]) {
+      const definition = byName(name);
+      expect(await run(definition, { fetch, inputs: definition.exampleInputs })).toEqual(
+        definition.example,
+      );
+    }
+  });
 });

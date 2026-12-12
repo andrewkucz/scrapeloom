@@ -35,12 +35,18 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 | Dates                       | ISO 8601 / RFC 3339 output; XPath F&O picture strings                               | Adopted                                                  |
 | JavaScript literals         | ECMAScript grammar (ESTree AST)                                                     | Adopted for safe literal parsing                         |
 | React Flight / RSC          | React's Flight wire format (unspecified)                                            | Adopted, de facto format                                 |
+| Hypermedia JSON APIs        | JSON:API 1.1 (and 1.0)                                                              | Adopted (`jsonApi` transform, link objects)              |
+| Linked-data collections     | ActivityStreams 2.0 collections (ActivityPub)                                       | Adopted for collections and paging (no AS2 vocabulary)   |
+| Discovery documents         | llms.txt (llmstxt.org proposal)                                                     | Adopted (`llmsTxt` transform)                            |
+| Discovery documents         | W3C Web App Manifest                                                                | Adopted (curated `web-app-manifest` definition)          |
 | JSONPath                    | RFC 9535                                                                            | Considered, not adopted                                  |
 | JMESPath                    | JMESPath spec                                                                       | Considered, not adopted                                  |
 | XPath 2.0+ / 3.1            | XPath 3.1                                                                           | Considered, not adopted                                  |
 | RDFa (full)                 | RDFa 1.1 Core                                                                       | Considered, not adopted (Lite subset adopted)            |
 | JSON-LD processing          | JSON-LD 1.1 Processing Algorithms                                                   | Considered, not adopted                                  |
 | Relaxed JSON                | JSON5                                                                               | Considered, not adopted                                  |
+| Linked-data collections     | Hydra Core Vocabulary                                                               | Considered, not adopted (documented pattern)             |
+| Hypermedia JSON APIs        | HAL (`application/hal+json`)                                                        | Considered, not adopted (`href` link objects work)       |
 | Crawling etiquette          | RFC 9309 (robots.txt) allow/disallow rules                                          | Considered, not adopted (only `Sitemap:` lines are read) |
 | HTTP caching                | RFC 9111                                                                            | Considered, not adopted                                  |
 | URL matching                | WHATWG URLPattern                                                                   | Adopted (`urlPattern`; native or `urlpattern-polyfill`)  |
@@ -438,6 +444,43 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 - **Implementation:** the runtime's global `URLPattern` when present (browsers, Deno, Node.js ≥ 23.8), otherwise [`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill), with no global side effects. Patterns are constructor strings (`https://github.com/:owner/:repo{/*}?`). Groups are percent-decoded; unnamed wildcard groups are ignored. In constructor strings, escape `/` inside regex groups (`:name(@[^\/]+\/[^\/]+)`).
 - **Related:** without `urlPattern`, `src/inputs/url.ts` matches the RFC 6570 source template in reverse for simple expressions. RFC 6570 is not reversible in general, so explode and prefix modifiers are rejected.
 
+## JSON:API
+
+- **Specification:** https://jsonapi.org/format/1.1/ (and 1.0)
+- **Purpose:** reading JSON:API responses, whose compound documents keep related resources in a top-level `included` array that relationships point into by `type` and `id`.
+- **Implementation:** the `jsonApi` transform (`src/formats/jsonapi.ts`). Primary data becomes `{ id, type, ...attributes }`, and each relationship's resource linkage is replaced by the included (or primary) resource it identifies, recursively; resources not in the document stay `{ id, type }` identifiers. v1.1 local identifiers (`lid`) are matched too. Pagination uses the spec's `links.next`, which may be a string or a v1.1 link object (see [link objects](./definitions.md#link-objects)). The default `Accept` of `json` sources (`application/json, application/*+json;q=0.9, */*;q=0.8`) never names the JSON:API media type with parameters, which the spec answers with `406`; the curated `jsonapi-collection` definition sends `Accept: application/vnd.api+json`.
+- **Deviations and limitations:**
+  - Output is a tree, not a graph: a resource nested inside itself stays an identifier, and at most 10,000 resources are built per document (`LIMIT_REACHED` beyond that).
+  - Relationship-level `links` and `meta`, and resource identifier `meta`, are dropped when the linkage is resolved; read the raw document for them. Relationships without `data` are left out.
+  - Extensions and profiles (v1.1 `ext`/`profile` media type parameters, Atomic operations) are not interpreted.
+- **Alternatives considered:** JSONata over the raw document. It works for one level (`included[type = $r.type and id = $r.id]`), but nested includes, to-many linkage, and JSONata's singleton-sequence quirk make it error-prone. Libraries such as `jsona`, `kitsu-core`, and `json-api-normalizer` produce JavaScript object graphs with shared references, which are not JSON-serializable output.
+
+## ActivityStreams 2.0 collections (ActivityPub)
+
+- **Specifications:** https://www.w3.org/TR/activitystreams-core/; https://www.w3.org/TR/activitystreams-vocabulary/; https://www.w3.org/TR/activitypub/
+- **Purpose:** reading fediverse data (Mastodon, Pleroma, Misskey, Pixelfed, ...): actors, outboxes, followers, featured posts.
+- **Implementation:** no dedicated source or pagination type. A `json` source reads `application/activity+json` and `application/ld+json; profile="https://www.w3.org/ns/activitystreams"` responses. `follow` and `next` pagination accept the forms AS2 links take: URL strings, `Link` objects (`href`), and embedded objects with an absolute `id`, so `Collection` → `first` → `next` traversal is two `follow`s and `next` pagination ([example 38](./examples.md#38-activitypub-and-activitystreams-collections)). `inspect()` recognises AS2 collections and pages by `@context` or content type. The curated `activitypub-outbox` definition handles ordered and unordered collections, inline items, and embedded first pages.
+- **Deviations and limitations:**
+  - No JSON-LD processing (see below): terms are matched as compacted by the common `https://www.w3.org/ns/activitystreams` context, which is how ActivityPub servers publish them.
+  - HTTP Signatures are not implemented: servers in "authorized fetch" / secure mode reject unsigned requests. Sign requests in an injected `fetch`.
+  - Natural-language maps (`contentMap`) and the vocabulary are not interpreted.
+- **Why no dedicated pagination type:** a `collection` pagination type would only save one `follow`, and would have to encode the `first`/`next`/`items`/`orderedItems` variants in the format. Accepting link objects removes the real friction and also serves JSON:API, HAL, and Hydra.
+
+## llms.txt
+
+- **Specification:** https://llmstxt.org (a proposal, not a formal standard)
+- **Purpose:** reading the Markdown index many documentation sites publish for language models.
+- **Implementation:** the `llmsTxt` transform (`src/formats/llms-txt.ts`), usually on a `text` source: the H1 title, the blockquote summary, the details before the first H2, and each H2 section's list of `[title](url): notes` links, with relative URLs resolved. The "Optional" section is flagged. `inspect()` proposes it for `llms.txt` URLs and llms.txt-shaped Markdown.
+- **Deviations:** it is not a full Markdown parser. List items must be single-line `-`/`*`/`+` items with a link first; other content in sections is ignored. Notes may follow `:` (the spec's form) or a dash. `llms-full.txt` and `.md` page variants are plain Markdown; read them with a `text` source.
+- **Why a transform, not a source type:** the result is a pure function of the text, so it also works on llms.txt content from other places (a `follow`, a named source), and it adds one keyword instead of a source type with its own request and `follow` variants.
+
+## W3C Web App Manifest
+
+- **Specification:** https://www.w3.org/TR/appmanifest/
+- **Purpose:** reading an installable site's identity: name, icons, start URL, display mode, shortcuts.
+- **Implementation:** no format addition. The manifest is linked with `<link rel="manifest">`, which an `html` source and `follow` read; it is JSON (`application/manifest+json`), and its URLs are relative to the manifest, which is the followed document, so the `url` transform and `$resolveUrl()` resolve them correctly. The curated `web-app-manifest` definition applies the spec's processing steps for `start_url` (a URL on another origin than the page falls back to the page URL), `id` (resolved against the start URL's origin, without its fragment), `scope` (defaults to the start URL's directory), `display` (defaults to `browser`), `dir`, and icon `purpose`. `inspect()` recognises manifests by content type or shape.
+- **Deviations:** the curated definition does not validate colors or image sizes, does not check that shortcut URLs are within scope, and keeps unknown `orientation` values.
+
 ## Considered, not adopted
 
 ### XPath 2.0 / 3.1
@@ -481,3 +524,13 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 
 - **Specification:** https://www.rfc-editor.org/rfc/rfc9111
 - **Reason:** caching belongs to the injected `fetch` (or a host). Within a run, identical GET requests are de-duplicated, but nothing persists across runs.
+
+### Hydra Core Vocabulary
+
+- **Specification:** https://www.hydra-cg.com/spec/latest/core/ (W3C Community Group draft)
+- **Reason:** Hydra collections need nothing format-specific: members are at `/hydra:member` (or `/member` in API Platform 4's unprefixed output), and paging is `next` pagination on `/hydra:view/hydra:next`, whose relative IRIs are resolved like any link ([example 39](./examples.md#39-hydra-collections-api-platform)). Interpreting Hydra's API documentation (`hydra:ApiDocumentation`, operations, IRI templates) would need JSON-LD processing. `inspect()` recognises Hydra collections and proposes that pattern.
+
+### HAL
+
+- **Specification:** https://datatracker.ietf.org/doc/html/draft-kelly-json-hal (an expired Internet-Draft)
+- **Reason:** HAL needs no dedicated support either: `_links.next` is a `{ "href" }` link object, which `next` pagination and `follow` accept, and embedded resources are read with `{ "path": "/_embedded/<rel>" }`. URI-templated links (`"templated": true`) are not expanded.

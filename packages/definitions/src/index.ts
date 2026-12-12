@@ -14,6 +14,7 @@
  * @packageDocumentation
  */
 import { matchDefinitionUrl, type ScraperDefinition, type UrlMatchKind } from "@scrapeloom/core";
+import activitypubOutboxJson from "../definitions/activitypub-outbox.json" with { type: "json" };
 import articleJson from "../definitions/article.json" with { type: "json" };
 import articleTextJson from "../definitions/article-text.json" with { type: "json" };
 import breadcrumbsJson from "../definitions/breadcrumbs.json" with { type: "json" };
@@ -23,6 +24,8 @@ import githubRepositoryJson from "../definitions/github-repository.json" with { 
 import hackerNewsTopJson from "../definitions/hacker-news-top.json" with { type: "json" };
 import icalEventsJson from "../definitions/ical-events.json" with { type: "json" };
 import jobPostingJson from "../definitions/job-posting.json" with { type: "json" };
+import jsonapiCollectionJson from "../definitions/jsonapi-collection.json" with { type: "json" };
+import llmsTxtJson from "../definitions/llms-txt.json" with { type: "json" };
 import npmPackageJson from "../definitions/npm-package.json" with { type: "json" };
 import oembedJson from "../definitions/oembed.json" with { type: "json" };
 import pageMetadataJson from "../definitions/page-metadata.json" with { type: "json" };
@@ -31,9 +34,11 @@ import recipeJson from "../definitions/recipe.json" with { type: "json" };
 import shopifyProductJson from "../definitions/shopify-product.json" with { type: "json" };
 import shopifyProductsJson from "../definitions/shopify-products.json" with { type: "json" };
 import sitemapUrlsJson from "../definitions/sitemap-urls.json" with { type: "json" };
+import webAppManifestJson from "../definitions/web-app-manifest.json" with { type: "json" };
 import wikipediaSummaryJson from "../definitions/wikipedia-summary.json" with { type: "json" };
 import wordpressPostsJson from "../definitions/wordpress-posts.json" with { type: "json" };
 import type {
+  ActivityPubOutboxOutput,
   ArticleOutput,
   ArticleTextOutput,
   BreadcrumbOutput,
@@ -43,6 +48,8 @@ import type {
   HackerNewsStoryOutput,
   ICalEventsOutput,
   JobPostingOutput,
+  JsonApiResource,
+  LlmsTxtOutput,
   NpmPackageOutput,
   OembedOutput,
   PageMetadataOutput,
@@ -53,6 +60,7 @@ import type {
   ShopifyStoreInputs,
   SitemapUrlOutput,
   UrlInputs,
+  WebAppManifestOutput,
   WikipediaSummaryOutput,
   WordpressPostOutput,
 } from "./types.ts";
@@ -79,6 +87,11 @@ export type OutputOf<D> =
 export type InputsOf<D> =
   D extends CuratedDefinition<infer _TOutput, infer TInputs> ? TInputs : Record<string, unknown>;
 
+/** The public posts of a fediverse account (Mastodon, Pleroma, Misskey, Pixelfed, ...) through ActivityPub: the actor profile, then its ActivityStreams outbox, following first/next pages: activity type, date, and the post's URL, HTML content, content warning, attachments, and hashtags. */
+export const activitypubOutbox = activitypubOutboxJson as unknown as CuratedDefinition<
+  ActivityPubOutboxOutput,
+  UrlInputs
+>;
 /** News and blog article metadata — headline, authors, dates, section, keywords, publisher, image, word count — from schema.org Article JSON-LD (Article, NewsArticle, BlogPosting, ...) with Open Graph and HTML fallbacks. Does not include body text; see article-text. */
 export const article = articleJson as unknown as CuratedDefinition<ArticleOutput, UrlInputs>;
 /** The readable main text of an article page (Mozilla Readability): title, byline, excerpt, plain text, and cleaned HTML. Requires the optional peer dependencies @mozilla/readability and linkedom. */
@@ -115,6 +128,13 @@ export const jobPosting = jobPostingJson as unknown as CuratedDefinition<
   JobPostingOutput,
   UrlInputs
 >;
+/** Every resource from any JSON:API endpoint, following links.next pages: { id, type, ...attributes }, with relationships replaced by the included resources (or { id, type } identifiers). */
+export const jsonapiCollection = jsonapiCollectionJson as unknown as CuratedDefinition<
+  JsonApiResource[],
+  UrlInputs
+>;
+/** A site's llms.txt (llmstxt.org), parsed: title, summary, details, and each section's links with title, absolute URL, and notes; the "Optional" section is flagged. */
+export const llmsTxt = llmsTxtJson as unknown as CuratedDefinition<LlmsTxtOutput, UrlInputs>;
 /** An npm package from the public registry: latest version, description, license, repository, homepage, keywords, maintainers, version count, publish dates, and weekly downloads (from the npm downloads API). */
 export const npmPackage = npmPackageJson as unknown as CuratedDefinition<
   NpmPackageOutput,
@@ -146,6 +166,11 @@ export const sitemapUrls = sitemapUrlsJson as unknown as CuratedDefinition<
   SitemapUrlOutput[],
   UrlInputs
 >;
+/** The Web App Manifest of an installable site, discovered through <link rel="manifest">: name, id, start URL and scope (processed as browsers do), display mode, colors, icons, screenshots, shortcuts, and related apps, with URLs resolved. */
+export const webAppManifest = webAppManifestJson as unknown as CuratedDefinition<
+  WebAppManifestOutput,
+  UrlInputs
+>;
 /** The summary of a Wikipedia article via the official REST API (any language edition): title, short description, lead-paragraph extract, thumbnail, page URL, and last-modified time. Wikimedia asks API clients to identify themselves; pass a userAgent with contact details. */
 export const wikipediaSummary = wikipediaSummaryJson as unknown as CuratedDefinition<
   WikipediaSummaryOutput,
@@ -159,6 +184,7 @@ export const wordpressPosts = wordpressPostsJson as unknown as CuratedDefinition
 
 /** Every curated definition, by name. */
 export const definitions = {
+  "activitypub-outbox": activitypubOutbox,
   article: article,
   "article-text": articleText,
   breadcrumbs: breadcrumbs,
@@ -168,6 +194,8 @@ export const definitions = {
   "hacker-news-top": hackerNewsTop,
   "ical-events": icalEvents,
   "job-posting": jobPosting,
+  "jsonapi-collection": jsonapiCollection,
+  "llms-txt": llmsTxt,
   "npm-package": npmPackage,
   oembed: oembed,
   "page-metadata": pageMetadata,
@@ -176,6 +204,7 @@ export const definitions = {
   "shopify-product": shopifyProduct,
   "shopify-products": shopifyProducts,
   "sitemap-urls": sitemapUrls,
+  "web-app-manifest": webAppManifest,
   "wikipedia-summary": wikipediaSummary,
   "wordpress-posts": wordpressPosts,
 } as const;

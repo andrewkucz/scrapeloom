@@ -1052,7 +1052,9 @@
         "compact",
         "flatten",
         "reverse",
-        "length"
+        "length",
+        "jsonApi",
+        "llmsTxt"
       ],
       "description": "Transform steps that need no arguments."
     },

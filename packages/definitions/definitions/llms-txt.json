@@ -1,0 +1,140 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "name": "llms-txt",
+  "description": "A site's llms.txt file (llmstxt.org), parsed: project title, blockquote summary, free-form details, and each H2 section's links with title, absolute URL, and notes. The \"Optional\" section is flagged, so callers can skip secondary links for a shorter context.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "web",
+    "tags": ["llms.txt", "llm", "ai", "documentation", "discovery"]
+  },
+  "urlPattern": "http{s}?://*/{*/}?llms.txt",
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "The llms.txt URL, usually https://<site>/llms.txt (a subpath such as /docs/llms.txt is allowed)."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://docs.example/llms.txt"
+  },
+  "source": {
+    "type": "text",
+    "url": "{+url}",
+    "request": {
+      "headers": {
+        "Accept": "text/markdown, text/plain;q=0.9, */*;q=0.5"
+      }
+    }
+  },
+  "extract": {
+    "transform": "llmsTxt",
+    "missing": "error"
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": ["string", "null"]
+      },
+      "summary": {
+        "type": ["string", "null"]
+      },
+      "details": {
+        "type": ["string", "null"]
+      },
+      "sections": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["title", "url", "description"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["name", "optional", "links"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": ["title", "summary", "details", "sections"],
+    "additionalProperties": false
+  },
+  "example": {
+    "title": "Example Docs",
+    "summary": "Example Docs is the reference for the Example platform: a hosted queue with exactly-once delivery, a REST API, and SDKs for TypeScript and Python.",
+    "details": "Things to know when writing code for Example:\n\n- Queue names are global per account, not per region.\n- All timestamps in the API are RFC 3339 strings in UTC.",
+    "sections": [
+      {
+        "name": "Getting started",
+        "optional": false,
+        "links": [
+          {
+            "title": "Quick start",
+            "url": "https://docs.example/start.md",
+            "description": "Create a queue and send your first message in five minutes"
+          },
+          {
+            "title": "Concepts",
+            "url": "https://docs.example/concepts.md",
+            "description": "Queues, consumers, leases, and delivery guarantees"
+          }
+        ]
+      },
+      {
+        "name": "API reference",
+        "optional": false,
+        "links": [
+          {
+            "title": "REST API",
+            "url": "https://docs.example/api/rest.md",
+            "description": "Every endpoint, with request and response schemas"
+          },
+          {
+            "title": "TypeScript SDK",
+            "url": "https://docs.example/sdk/typescript.md",
+            "description": null
+          }
+        ]
+      },
+      {
+        "name": "Optional",
+        "optional": true,
+        "links": [
+          {
+            "title": "Changelog",
+            "url": "https://docs.example/changelog.md",
+            "description": "Release notes since 2021"
+          }
+        ]
+      }
+    ]
+  }
+}

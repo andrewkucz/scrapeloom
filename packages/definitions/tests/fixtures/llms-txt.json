@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://docs.example/llms.txt"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "text/markdown; charset=utf-8"
+        },
+        "body": "# Example Docs\n\n> Example Docs is the reference for the Example platform: a hosted queue with exactly-once delivery, a REST API, and SDKs for TypeScript and Python.\n\nThings to know when writing code for Example:\n\n- Queue names are global per account, not per region.\n- All timestamps in the API are RFC 3339 strings in UTC.\n\n## Getting started\n\n- [Quick start](https://docs.example/start.md): Create a queue and send your first message in five minutes\n- [Concepts](/concepts.md): Queues, consumers, leases, and delivery guarantees\n\n## API reference\n\n- [REST API](https://docs.example/api/rest.md): Every endpoint, with request and response schemas\n- [TypeScript SDK](https://docs.example/sdk/typescript.md)\n\n## Optional\n\n- [Changelog](https://docs.example/changelog.md): Release notes since 2021\n"
+      }
+    }
+  ]
+}

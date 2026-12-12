@@ -15,7 +15,7 @@ import { evaluate } from "../extract/evaluate.ts";
 import { evaluateJsonata } from "../extract/jsonata.ts";
 import type { Scope } from "../extract/scope.ts";
 import { selectCandidates, selectRsc } from "../extract/select.ts";
-import { documentBaseUrl, isHttpUrl, resolveUrl } from "../extract/urls.ts";
+import { documentBaseUrl, isHttpUrl, linkTarget, resolveUrl } from "../extract/urls.ts";
 import { parseRemixDeferredBody } from "../formats/remix-deferred.ts";
 import { parseTextXScriptTurboStreamBody } from "../formats/turbo-stream.ts";
 import { toPlainData } from "../formats/plain.ts";
@@ -142,7 +142,8 @@ export async function withSourcePages(
 
     if (pagination.type === "next") {
       const next = materialize(await evaluate(pagination.next, doc.root, pageScope));
-      const url = typeof next === "string" ? resolveUrl(next, doc.baseUrl) : undefined;
+      const target = linkTarget(next);
+      const url = target === undefined ? undefined : resolveUrl(target, doc.baseUrl);
       // `javascript:`, `mailto:`, `#` placeholders and the like end pagination.
       if (!url || !isHttpUrl(url)) {
         stopReason = `no next page URL on page ${page}`;

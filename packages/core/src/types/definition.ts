@@ -851,7 +851,18 @@ export type SimpleTransform =
   | "flatten"
   | "reverse"
   /** Length of a string or array. */
-  | "length";
+  | "length"
+  /**
+   * Denormalize a JSON:API document: its primary data as `{ id, type, ...attributes }`
+   * objects whose relationships are replaced by the included resources (or
+   * `{ id, type }` identifiers when not included).
+   */
+  | "jsonApi"
+  /**
+   * Parse an llms.txt file into `{ title, summary, details, sections: [{ name, optional,
+   * links: [{ title, url, description }] }] }`. Relative URLs are resolved.
+   */
+  | "llmsTxt";
 
 /** A single transform step. */
 export type Transform =

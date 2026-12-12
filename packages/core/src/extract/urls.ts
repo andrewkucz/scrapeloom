@@ -16,6 +16,24 @@ export function isHttpUrl(url: string): boolean {
   return /^https?:/i.test(url);
 }
 
+/**
+ * The URL a link value points to: a string, or a link object as hypermedia
+ * formats write them: `{ "href" }` (JSON:API 1.1 link objects, HAL,
+ * ActivityStreams `Link`), `{ "@id" }` (JSON-LD node references, Hydra), or an
+ * embedded ActivityStreams object's `{ "id" }` when that is an absolute
+ * http(s) URL. Anything else gives `undefined`.
+ */
+export function linkTarget(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const link = value as Record<string, unknown>;
+  if (typeof link.href === "string") return link.href;
+  if (typeof link["@id"] === "string") return link["@id"];
+  // A bare `id` is often a database key ("42"), never resolved as a relative URL.
+  if (typeof link.id === "string" && /^https?:\/\//i.test(link.id)) return link.id;
+  return undefined;
+}
+
 /** Resolves every URL candidate in a `srcset` / `imagesrcset` attribute, preserving descriptors. */
 export function resolveSrcset(value: string, base: string | undefined): string {
   return value

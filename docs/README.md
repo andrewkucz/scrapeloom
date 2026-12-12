@@ -3,7 +3,7 @@
 ## Start here
 
 1. **[`@scrapeloom/core` README](../packages/core/README.md)**: install, quick start, and the API at a glance.
-2. **[Examples](./examples.md)**: 32 tested definitions, from a single JSON API call to RSC pages, crawls, and GraphQL.
+2. **[Examples](./examples.md)**: 38 tested examples, from a single JSON API call to RSC pages, crawls, GraphQL, JSON:API, and ActivityPub.
 3. **[Inspecting pages](./inspect.md)**: point `inspect()` at a URL and start from a definition that already works.
 
 ## Guides
@@ -15,7 +15,7 @@
 | [Run reports, coverage, and tracing](./reports.md)       | understand why a field is `null`, monitor scraper health, read diagnostics                                 |
 | [Testing definitions](./testing.md)                      | snapshot-test definitions against their `example`, and record and replay fixtures                          |
 | [Health checks](./health-checks.md)                      | check that a definition still works against the live site, from a canary, a cron job, or a health endpoint |
-| [Curated definitions](../packages/definitions/README.md) | reuse ready-made definitions (metadata, products, recipes, feeds, Shopify, GitHub, ...)                    |
+| [Curated definitions](../packages/definitions/README.md) | reuse ready-made definitions (metadata, products, recipes, feeds, Shopify, GitHub, JSON:API, ...)          |
 
 ## Reference
 
@@ -45,6 +45,8 @@ matchDefinitionUrl(definition, url)                                     → { in
 sources:     json · graphql · html · embedded-json · rsc · xml · feed · sitemap · csv · sse · ical · text
 extractors:  css · xpath · jsonata · path · const · first · merge · if/then/else · pipe · follow · $ref
 modifiers:   from · let · all · fields · extract · filter · transform · default · missing
+transforms:  … · json · url · jsonApi (JSON:API documents) · llmsTxt (llms.txt) · jsonata
+links:       next pagination and follow accept URLs and link objects: { href } · { @id } · { id: absolute URL }
 from:        document · response · inputs · jsonLd · jsonScripts · embedded · nextData · rsc · metadata
              openGraph · openGraphObjects · microdata · microformats · rdfa · article · {embedded} · {rsc} · {source} · {var}
 ```

@@ -1,0 +1,255 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "name": "activitypub-outbox",
+  "description": "The public posts of a fediverse account (Mastodon, Pleroma, Misskey, Pixelfed, ...) through ActivityPub: the actor profile, then its ActivityStreams outbox, following first/next pages. Each activity has its type (Create, Announce), date, and the post's URL, HTML content, content warning, attachments, and hashtags. Servers in authorized-fetch mode reject unsigned requests.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "social",
+    "tags": ["activitypub", "activitystreams", "fediverse", "mastodon", "social", "pagination"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "The account's actor URL, e.g. https://mastodon.social/users/Gargron (Mastodon also serves the actor at https://mastodon.social/@Gargron)."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://social.example/users/lena"
+  },
+  "request": {
+    "headers": {
+      "Accept": "application/activity+json, application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\";q=0.9"
+    }
+  },
+  "source": {
+    "type": "json",
+    "url": "{+url}"
+  },
+  "fragments": {
+    "activity": {
+      "fields": {
+        "id": {
+          "path": "/id"
+        },
+        "type": {
+          "path": "/type"
+        },
+        "published": {
+          "path": "/published",
+          "transform": "date"
+        },
+        "objectId": {
+          "jsonata": "$type(object) = 'object' ? object.id : object"
+        },
+        "objectType": {
+          "jsonata": "$type(object) = 'object' ? object.type"
+        },
+        "url": {
+          "jsonata": "( $u := object.url; $u := $type($u) = 'array' ? $u[0] : $u; $type($u) = 'object' ? $u.href : $u )"
+        },
+        "content": {
+          "path": "/object/content"
+        },
+        "summary": {
+          "path": "/object/summary"
+        },
+        "sensitive": {
+          "path": "/object/sensitive"
+        },
+        "inReplyTo": {
+          "jsonata": "( $r := object.inReplyTo; $type($r) = 'object' ? $r.id : $r )"
+        },
+        "attachments": {
+          "path": "/object/attachment",
+          "all": true,
+          "fields": {
+            "type": {
+              "path": "/type"
+            },
+            "mediaType": {
+              "path": "/mediaType"
+            },
+            "url": {
+              "jsonata": "$type(url) = 'string' ? url : url.href"
+            },
+            "description": {
+              "path": "/name"
+            }
+          }
+        },
+        "hashtags": {
+          "jsonata": "object.tag[type = 'Hashtag'].name",
+          "all": true
+        }
+      }
+    }
+  },
+  "extract": {
+    "fields": {
+      "actor": {
+        "fields": {
+          "id": {
+            "path": "/id",
+            "missing": "error"
+          },
+          "type": {
+            "path": "/type"
+          },
+          "username": {
+            "path": "/preferredUsername"
+          },
+          "name": {
+            "path": "/name"
+          },
+          "summary": {
+            "path": "/summary",
+            "transform": "stripTags"
+          },
+          "url": {
+            "jsonata": "( $u := $type(url) = 'array' ? url[0] : url; $type($u) = 'object' ? $u.href : $u )"
+          },
+          "icon": {
+            "jsonata": "( $i := $type(icon) = 'array' ? icon[0] : icon; $type($i) = 'object' ? $i.url : $i )"
+          },
+          "published": {
+            "path": "/published",
+            "transform": "date"
+          }
+        }
+      },
+      "outbox": {
+        "follow": {
+          "type": "json",
+          "url": {
+            "path": "/outbox"
+          }
+        },
+        "fields": {
+          "totalItems": {
+            "path": "/totalItems"
+          },
+          "items": {
+            "first": [
+              {
+                "first": [
+                  {
+                    "path": "/orderedItems"
+                  },
+                  {
+                    "path": "/items"
+                  }
+                ],
+                "all": true,
+                "extract": {
+                  "$ref": "#/fragments/activity"
+                }
+              },
+              {
+                "follow": {
+                  "type": "json",
+                  "url": {
+                    "path": "/first"
+                  },
+                  "pagination": {
+                    "type": "next",
+                    "next": {
+                      "path": "/next"
+                    },
+                    "maxPages": 5
+                  }
+                },
+                "extract": {
+                  "first": [
+                    {
+                      "path": "/orderedItems"
+                    },
+                    {
+                      "path": "/items"
+                    }
+                  ],
+                  "all": true,
+                  "extract": {
+                    "$ref": "#/fragments/activity"
+                  }
+                }
+              }
+            ],
+            "default": []
+          }
+        }
+      }
+    }
+  },
+  "example": {
+    "actor": {
+      "id": "https://social.example/users/lena",
+      "type": "Person",
+      "username": "lena",
+      "name": "Lena Park",
+      "summary": "Photographer. Writes about #timelapse and night skies.",
+      "url": "https://social.example/@lena",
+      "icon": "https://files.social.example/accounts/avatars/lena.jpg",
+      "published": "2022-11-05T00:00:00.000Z"
+    },
+    "outbox": {
+      "totalItems": 3,
+      "items": [
+        {
+          "id": "https://social.example/users/lena/statuses/105/activity",
+          "type": "Create",
+          "published": "2024-05-12T05:40:00.000Z",
+          "objectId": "https://social.example/users/lena/statuses/105",
+          "objectType": "Note",
+          "url": "https://social.example/@lena/105",
+          "content": "<p>Sunrise over the bay, 4 hours in 40 seconds. <a href=\"https://social.example/tags/timelapse\" class=\"mention hashtag\" rel=\"tag\">#<span>timelapse</span></a></p>",
+          "summary": null,
+          "sensitive": false,
+          "inReplyTo": null,
+          "attachments": [
+            {
+              "type": "Document",
+              "mediaType": "video/mp4",
+              "url": "https://files.social.example/media/sunrise.mp4",
+              "description": "Fog lifting off the water as the sun rises"
+            }
+          ],
+          "hashtags": ["#timelapse"]
+        },
+        {
+          "id": "https://social.example/users/lena/statuses/104/activity",
+          "type": "Announce",
+          "published": "2024-05-10T21:15:00.000Z",
+          "objectId": "https://photos.example/users/omar/statuses/88",
+          "objectType": null,
+          "url": null,
+          "content": null,
+          "summary": null,
+          "sensitive": null,
+          "inReplyTo": null,
+          "attachments": [],
+          "hashtags": []
+        },
+        {
+          "id": "https://social.example/users/lena/statuses/102/activity",
+          "type": "Create",
+          "published": "2024-05-09T18:02:00.000Z",
+          "objectId": "https://social.example/users/lena/statuses/102",
+          "objectType": "Note",
+          "url": "https://social.example/@lena/102",
+          "content": "<p><span class=\"h-card\"><a href=\"https://photos.example/@omar\" class=\"u-url mention\">@<span>omar</span></a></span> Thanks! Shot on a 24mm at f/8.</p>",
+          "summary": "camera talk",
+          "sensitive": true,
+          "inReplyTo": "https://photos.example/users/omar/statuses/87",
+          "attachments": [],
+          "hashtags": []
+        }
+      ]
+    }
+  }
+}

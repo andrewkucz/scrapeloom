@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://social.example/users/lena"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/activity+json; charset=utf-8"
+        },
+        "body": "{\n \"@context\": [\n  \"https://www.w3.org/ns/activitystreams\",\n  \"https://w3id.org/security/v1\",\n  {\n   \"manuallyApprovesFollowers\": \"as:manuallyApprovesFollowers\",\n   \"sensitive\": \"as:sensitive\",\n   \"Hashtag\": \"as:Hashtag\",\n   \"toot\": \"http://joinmastodon.org/ns#\"\n  }\n ],\n \"id\": \"https://social.example/users/lena\",\n \"type\": \"Person\",\n \"following\": \"https://social.example/users/lena/following\",\n \"followers\": \"https://social.example/users/lena/followers\",\n \"inbox\": \"https://social.example/users/lena/inbox\",\n \"outbox\": \"https://social.example/users/lena/outbox\",\n \"featured\": \"https://social.example/users/lena/collections/featured\",\n \"preferredUsername\": \"lena\",\n \"name\": \"Lena Park\",\n \"summary\": \"<p>Photographer. Writes about <a href=\\\"https://social.example/tags/timelapse\\\" class=\\\"mention hashtag\\\" rel=\\\"tag\\\">#<span>timelapse</span></a> and night skies.</p>\",\n \"url\": \"https://social.example/@lena\",\n \"manuallyApprovesFollowers\": false,\n \"published\": \"2022-11-05T00:00:00Z\",\n \"publicKey\": {\n  \"id\": \"https://social.example/users/lena#main-key\",\n  \"owner\": \"https://social.example/users/lena\",\n  \"publicKeyPem\": \"-----BEGIN PUBLIC KEY-----\\nMIIB...\\n-----END PUBLIC KEY-----\\n\"\n },\n \"icon\": {\n  \"type\": \"Image\",\n  \"mediaType\": \"image/jpeg\",\n  \"url\": \"https://files.social.example/accounts/avatars/lena.jpg\"\n }\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://social.example/users/lena/outbox"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/activity+json; charset=utf-8"
+        },
+        "body": "{\n \"@context\": \"https://www.w3.org/ns/activitystreams\",\n \"id\": \"https://social.example/users/lena/outbox\",\n \"type\": \"OrderedCollection\",\n \"totalItems\": 3,\n \"first\": \"https://social.example/users/lena/outbox?page=true\",\n \"last\": \"https://social.example/users/lena/outbox?min_id=0&page=true\"\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://social.example/users/lena/outbox?page=true"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/activity+json; charset=utf-8"
+        },
+        "body": "{\n \"@context\": [\n  \"https://www.w3.org/ns/activitystreams\",\n  \"https://w3id.org/security/v1\",\n  {\n   \"manuallyApprovesFollowers\": \"as:manuallyApprovesFollowers\",\n   \"sensitive\": \"as:sensitive\",\n   \"Hashtag\": \"as:Hashtag\",\n   \"toot\": \"http://joinmastodon.org/ns#\"\n  }\n ],\n \"id\": \"https://social.example/users/lena/outbox?page=true\",\n \"type\": \"OrderedCollectionPage\",\n \"next\": \"https://social.example/users/lena/outbox?max_id=103&page=true\",\n \"prev\": \"https://social.example/users/lena/outbox?min_id=105&page=true\",\n \"partOf\": \"https://social.example/users/lena/outbox\",\n \"orderedItems\": [\n  {\n   \"id\": \"https://social.example/users/lena/statuses/105/activity\",\n   \"type\": \"Create\",\n   \"actor\": \"https://social.example/users/lena\",\n   \"published\": \"2024-05-12T05:40:00Z\",\n   \"to\": [\n    \"https://www.w3.org/ns/activitystreams#Public\"\n   ],\n   \"cc\": [\n    \"https://social.example/users/lena/followers\"\n   ],\n   \"object\": {\n    \"id\": \"https://social.example/users/lena/statuses/105\",\n    \"type\": \"Note\",\n    \"summary\": null,\n    \"inReplyTo\": null,\n    \"published\": \"2024-05-12T05:40:00Z\",\n    \"url\": \"https://social.example/@lena/105\",\n    \"attributedTo\": \"https://social.example/users/lena\",\n    \"to\": [\n     \"https://www.w3.org/ns/activitystreams#Public\"\n    ],\n    \"cc\": [\n     \"https://social.example/users/lena/followers\"\n    ],\n    \"sensitive\": false,\n    \"content\": \"<p>Sunrise over the bay, 4 hours in 40 seconds. <a href=\\\"https://social.example/tags/timelapse\\\" class=\\\"mention hashtag\\\" rel=\\\"tag\\\">#<span>timelapse</span></a></p>\",\n    \"attachment\": [\n     {\n      \"type\": \"Document\",\n      \"mediaType\": \"video/mp4\",\n      \"url\": \"https://files.social.example/media/sunrise.mp4\",\n      \"name\": \"Fog lifting off the water as the sun rises\",\n      \"blurhash\": \"UBL_:rOpGG-oBUNG,qRj2so|=eE1w^n4S5NH\",\n      \"width\": 1920,\n      \"height\": 1080\n     }\n    ],\n    \"tag\": [\n     {\n      \"type\": \"Hashtag\",\n      \"href\": \"https://social.example/tags/timelapse\",\n      \"name\": \"#timelapse\"\n     }\n    ]\n   }\n  },\n  {\n   \"id\": \"https://social.example/users/lena/statuses/104/activity\",\n   \"type\": \"Announce\",\n   \"actor\": \"https://social.example/users/lena\",\n   \"published\": \"2024-05-10T21:15:00Z\",\n   \"to\": [\n    \"https://www.w3.org/ns/activitystreams#Public\"\n   ],\n   \"cc\": [\n    \"https://photos.example/users/omar\",\n    \"https://social.example/users/lena/followers\"\n   ],\n   \"object\": \"https://photos.example/users/omar/statuses/88\"\n  }\n ]\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://social.example/users/lena/outbox?max_id=103&page=true"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/activity+json; charset=utf-8"
+        },
+        "body": "{\n \"@context\": [\n  \"https://www.w3.org/ns/activitystreams\",\n  \"https://w3id.org/security/v1\",\n  {\n   \"manuallyApprovesFollowers\": \"as:manuallyApprovesFollowers\",\n   \"sensitive\": \"as:sensitive\",\n   \"Hashtag\": \"as:Hashtag\",\n   \"toot\": \"http://joinmastodon.org/ns#\"\n  }\n ],\n \"id\": \"https://social.example/users/lena/outbox?max_id=103&page=true\",\n \"type\": \"OrderedCollectionPage\",\n \"next\": \"https://social.example/users/lena/outbox?max_id=101&page=true\",\n \"prev\": \"https://social.example/users/lena/outbox?min_id=103&page=true\",\n \"partOf\": \"https://social.example/users/lena/outbox\",\n \"orderedItems\": [\n  {\n   \"id\": \"https://social.example/users/lena/statuses/102/activity\",\n   \"type\": \"Create\",\n   \"actor\": \"https://social.example/users/lena\",\n   \"published\": \"2024-05-09T18:02:00Z\",\n   \"to\": [\n    \"https://www.w3.org/ns/activitystreams#Public\"\n   ],\n   \"cc\": [\n    \"https://social.example/users/lena/followers\"\n   ],\n   \"object\": {\n    \"id\": \"https://social.example/users/lena/statuses/102\",\n    \"type\": \"Note\",\n    \"summary\": \"camera talk\",\n    \"inReplyTo\": \"https://photos.example/users/omar/statuses/87\",\n    \"published\": \"2024-05-09T18:02:00Z\",\n    \"url\": \"https://social.example/@lena/102\",\n    \"attributedTo\": \"https://social.example/users/lena\",\n    \"to\": [\n     \"https://www.w3.org/ns/activitystreams#Public\"\n    ],\n    \"cc\": [\n     \"https://social.example/users/lena/followers\"\n    ],\n    \"sensitive\": true,\n    \"content\": \"<p><span class=\\\"h-card\\\"><a href=\\\"https://photos.example/@omar\\\" class=\\\"u-url mention\\\">@<span>omar</span></a></span> Thanks! Shot on a 24mm at f/8.</p>\",\n    \"attachment\": [],\n    \"tag\": [\n     {\n      \"type\": \"Mention\",\n      \"href\": \"https://photos.example/users/omar\",\n      \"name\": \"@omar@photos.example\"\n     }\n    ]\n   }\n  }\n ]\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://social.example/users/lena/outbox?max_id=101&page=true"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/activity+json; charset=utf-8"
+        },
+        "body": "{\n \"@context\": [\n  \"https://www.w3.org/ns/activitystreams\",\n  \"https://w3id.org/security/v1\",\n  {\n   \"manuallyApprovesFollowers\": \"as:manuallyApprovesFollowers\",\n   \"sensitive\": \"as:sensitive\",\n   \"Hashtag\": \"as:Hashtag\",\n   \"toot\": \"http://joinmastodon.org/ns#\"\n  }\n ],\n \"id\": \"https://social.example/users/lena/outbox?max_id=101&page=true\",\n \"type\": \"OrderedCollectionPage\",\n \"prev\": \"https://social.example/users/lena/outbox?min_id=101&page=true\",\n \"partOf\": \"https://social.example/users/lena/outbox\",\n \"orderedItems\": []\n}"
+      }
+    }
+  ]
+}

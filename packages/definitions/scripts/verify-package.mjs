@@ -40,8 +40,8 @@ try {
   );
   if (unexpected.length > 0) fail(`unexpected files in tarball: ${unexpected.join(", ")}`);
   const definitionFiles = files.filter((file) => file.startsWith("package/definitions/"));
-  if (definitionFiles.length < 18)
-    fail(`expected at least 18 definition files, found ${definitionFiles.length}`);
+  if (definitionFiles.length < 23)
+    fail(`expected at least 23 definition files, found ${definitionFiles.length}`);
   sh("tar", ["-xzf", tarball], work);
   const manifest = JSON.parse(readFileSync(join(work, "package", "package.json"), "utf8"));
   for (const [name, spec] of Object.entries({
@@ -85,7 +85,7 @@ const fetch = async (url) => {
 const data = await run(product, { inputs: { url: "https://shop.example/w" }, fetch });
 if (data.name !== "Widget" || data.price !== 9.99 || data.currency !== "EUR") throw new Error("unexpected " + JSON.stringify(data));
 if (productJson.name !== "product") throw new Error("JSON export missing");
-if (catalog.length < 18) throw new Error("catalog incomplete");
+if (catalog.length < 23) throw new Error("catalog incomplete");
 console.log("ok", data.name, data.price, data.currency);
 `,
   );

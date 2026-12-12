@@ -11,6 +11,7 @@ Describe **where data lives** and **what you want**, as a JSON document; ScrapeL
 - **Embedded data**: JSON-LD, JSON scripts, Next.js `__NEXT_DATA__`, Nuxt, Remix, React Router, Apollo, Inertia, Astro, SvelteKit, Qwik, Angular, Gatsby, Shopify, and `window.__STATE__` assignments. Scripts are parsed safely and never executed.
 - **React Server Components**: Next.js App Router Flight payloads, decoded into queryable data.
 - **Page metadata**: Open Graph (flat or grouped), Twitter Cards, microdata, RDFa Lite, microformats2, Dublin Core, links, and readable article text.
+- **Hypermedia APIs and discovery documents**: JSON:API compound documents joined into nested objects (`"transform": "jsonApi"`), ActivityStreams/ActivityPub collections, Hydra, and HAL, whose link objects pagination and `follow` understand; llms.txt files (`"transform": "llmsTxt"`) and web app manifests.
 
 Plus tools for writing and maintaining scrapers: **`inspect()`** proposes definitions verified against a page, **`runWithReport()`** reports per-field coverage and traces, **`checkScraper()`** tells you whether a definition still works against the live site, and **`@scrapeloom/core/testing`** tests definitions against their `example` with recorded fixtures.
 

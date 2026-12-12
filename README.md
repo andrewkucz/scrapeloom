@@ -9,10 +9,10 @@
 
 This repository is the ScrapeLoom monorepo:
 
-| Package                                                 | Description                                                                                                                                                                                              |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **[`@scrapeloom/core`](./packages/core)**               | The declarative scraping engine, plus `inspect()` for exploring pages and `@scrapeloom/core/testing` for snapshot tests. Self-contained, with no hosted service or account.                              |
-| **[`@scrapeloom/definitions`](./packages/definitions)** | 19 curated, tested definitions: page metadata, articles, products, recipes, events, jobs, feeds, calendars, sitemaps, oEmbed, Shopify, WordPress, and public APIs (GitHub, npm, Hacker News, Wikipedia). |
+| Package                                                 | Description                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **[`@scrapeloom/core`](./packages/core)**               | The declarative scraping engine, plus `inspect()` for exploring pages and `@scrapeloom/core/testing` for snapshot tests. Self-contained, with no hosted service or account.                                                                                  |
+| **[`@scrapeloom/definitions`](./packages/definitions)** | 23 curated, tested definitions: page metadata, articles, products, recipes, events, jobs, feeds, calendars, sitemaps, oEmbed, web app manifests, llms.txt, Shopify, WordPress, JSON:API, ActivityPub, and public APIs (GitHub, npm, Hacker News, Wikipedia). |
 
 ScrapeLoom is also the intended brand for future tools such as a CLI, browser rendering, an SDK, and a hosted platform. Those don't exist yet, and core does not depend on them.
 
@@ -48,7 +48,9 @@ const result = await run(
   - **server-sent events** (`text/event-stream`, e.g. streaming AI APIs) and NDJSON streams, read incrementally and stopped cleanly at an event count, an event type, a `[DONE]` sentinel, or the timeout;
   - **iCalendar** (RFC 5545 `.ics` and `webcal://` feeds): events, to-dos, and journal entries normalized to JSON with ISO 8601 dates;
   - **embedded JSON**: JSON-LD, `__NEXT_DATA__`, Nuxt, Remix, React Router, Apollo, Inertia, Astro, SvelteKit, Qwik, Angular TransferState, Gatsby, Shopify, and JS state assignments, all parsed without executing scripts;
-  - **React Server Components**: Next.js App Router Flight data.
+  - **React Server Components**: Next.js App Router Flight data;
+  - **hypermedia and linked-data APIs**: JSON:API compound documents joined into nested objects, ActivityStreams 2.0 / ActivityPub collections, Hydra, and HAL, with link objects (`{ "href" }`, `{ "@id" }`) followed by pagination and `follow`;
+  - **discovery documents**: llms.txt files parsed into sections and links, and web app manifests.
 - **Extraction:**
   - CSS selectors and **XPath 1.0**, with ordered fallbacks, nested objects, lists, and URL resolution;
   - tables with `rowspan`/`colspan` and multi-row headers;
@@ -86,7 +88,7 @@ Start with the [documentation index](./docs/README.md). Highlights:
 | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
 | [packages/core/README.md](./packages/core/README.md)               | Installation and API overview                                      |
 | [docs/definitions.md](./docs/definitions.md)                       | Complete definition format reference                               |
-| [docs/examples.md](./docs/examples.md)                             | 36 practical, tested examples                                      |
+| [docs/examples.md](./docs/examples.md)                             | 40 practical, tested examples                                      |
 | [docs/requests.md](./docs/requests.md)                             | Headers, fetch options, authentication, bodies, retries            |
 | [docs/inspect.md](./docs/inspect.md)                               | Exploring pages and generating definitions with `inspect()`        |
 | [docs/reports.md](./docs/reports.md)                               | `runWithReport()`: coverage, tracing, diagnostics                  |

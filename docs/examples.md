@@ -47,6 +47,10 @@ const data = await run(definition, { inputs: {/* ... */} });
 - [34. A definition in YAML](#34-a-definition-in-yaml)
 - [35. Streaming chat completion (server-sent events)](#35-streaming-chat-completion-server-sent-events)
 - [36. Calendar events (iCalendar)](#36-calendar-events-icalendar)
+- [37. JSON:API](#37-jsonapi)
+- [38. ActivityPub and ActivityStreams collections](#38-activitypub-and-activitystreams-collections)
+- [39. Hydra collections (API Platform)](#39-hydra-collections-api-platform)
+- [40. Discovery documents: llms.txt and web app manifests](#40-discovery-documents-llmstxt-and-web-app-manifests)
 
 ---
 
@@ -1329,3 +1333,187 @@ The stream ends at the `data: [DONE]` sentinel, which is not returned. For APIs 
 ```
 
 `webcal://` links are fetched over HTTPS. Times with an IANA `TZID` (`Europe/Paris`) become UTC; all-day events are plain dates, and `end` is exclusive. Recurring events are not expanded: `rrule` holds the raw rule. To start from an events page instead, follow its "Subscribe" link: `{ "follow": { "type": "ical", "url": { "css": "a[href^='webcal:']", "attr": "href" } }, "extract": { "path": "/events" } }`.
+
+## 37. JSON:API
+
+[JSON:API](https://jsonapi.org) responses keep related resources apart: an article's `relationships.author` holds only `{ "type": "people", "id": "9" }`, and the person is in the top-level `included` array. The `jsonApi` transform joins them back together:
+
+```json
+{
+  "name": "cms-articles",
+  "request": { "headers": { "Accept": "application/vnd.api+json" } },
+  "source": {
+    "type": "json",
+    "url": "https://cms.example/jsonapi/articles?include=author,comments.author&page[size]=2",
+    "pagination": { "type": "next", "next": { "path": "/links/next" }, "maxPages": 20 }
+  },
+  "extract": {
+    "pipe": [
+      { "transform": "jsonApi" },
+      {
+        "all": true,
+        "fields": {
+          "id": { "path": "/id" },
+          "title": { "path": "/title" },
+          "author": { "path": "/author/name" },
+          "comments": { "jsonata": "comments.{ 'body': body, 'by': author.name }", "all": true }
+        }
+      }
+    ]
+  },
+  "example": [
+    {
+      "id": "1",
+      "title": "JSON:API paints my bikeshed!",
+      "author": "Dan Gebhardt",
+      "comments": [{ "body": "First!", "by": "Ada" }]
+    }
+  ]
+}
+```
+
+- After `jsonApi`, each article is `{ id, type, title, ..., author: { id, type, name }, comments: [...] }`, with nested includes (`comments.author`) resolved too. See [JSON:API documents](./definitions.md#jsonapi-documents) for the exact rules.
+- `links.next` may be a URL or a v1.1 link object (`{ "href": "...", "meta": {...} }`); `next` pagination accepts both, and `null` on the last page ends it.
+- The curated [`jsonapi-collection`](../packages/definitions/README.md) definition does this for any JSON:API URL.
+
+## 38. ActivityPub and ActivityStreams collections
+
+ActivityPub servers (Mastodon, Pleroma, Misskey, Pixelfed, ...) publish an account's posts as an ActivityStreams `OrderedCollection`. The collection holds only a link to its `first` page; each `OrderedCollectionPage` has `orderedItems` and a `next` link. Two `follow`s and `next` pagination walk it:
+
+```json
+{
+  "name": "fediverse-posts",
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "actor": { "type": "string", "description": "e.g. https://mastodon.social/users/Gargron" }
+    },
+    "required": ["actor"]
+  },
+  "request": { "headers": { "Accept": "application/activity+json" } },
+  "source": { "type": "json", "url": "{+actor}" },
+  "extract": {
+    "follow": { "type": "json", "url": { "path": "/outbox" } },
+    "extract": {
+      "follow": {
+        "type": "json",
+        "url": { "path": "/first" },
+        "pagination": { "type": "next", "next": { "path": "/next" }, "maxPages": 3 }
+      },
+      "extract": {
+        "jsonata": "orderedItems[type = 'Create']",
+        "all": true,
+        "fields": {
+          "url": { "path": "/object/url" },
+          "published": { "path": "/published", "transform": "date" },
+          "text": { "path": "/object/content", "transform": "stripTags" }
+        }
+      }
+    }
+  },
+  "exampleInputs": { "actor": "https://social.example/users/lena" },
+  "example": [
+    {
+      "url": "https://social.example/@lena/105",
+      "published": "2024-05-12T05:40:00.000Z",
+      "text": "Sunrise over the bay #timelapse"
+    }
+  ]
+}
+```
+
+- `first` and `next` may be URLs or embedded objects; [link objects](./definitions.md#link-objects) with an absolute `id` or an `href` are followed, so both forms work.
+- The `Accept` header asks for ActivityStreams. Without it, some servers return the HTML profile page.
+- An empty page (`orderedItems: []`) ends pagination, as does a page without `next`.
+- The curated [`activitypub-outbox`](../packages/definitions/README.md) definition adds the actor profile, boosts (`Announce`), content warnings, attachments, and hashtags, and also reads collections that list their items inline.
+
+## 39. Hydra collections (API Platform)
+
+[Hydra](https://www.hydra-cg.com/spec/latest/core/) collections (the JSON-LD format of API Platform) list their members in `hydra:member` and link the next page from `hydra:view`. API Platform 4 drops the `hydra:` prefix by default, so this definition accepts both forms:
+
+```json
+{
+  "name": "bookshop",
+  "request": { "headers": { "Accept": "application/ld+json" } },
+  "source": {
+    "type": "json",
+    "url": "https://bookshop.example/books?order[title]=asc",
+    "pagination": {
+      "type": "next",
+      "next": { "first": [{ "path": "/hydra:view/hydra:next" }, { "path": "/view/next" }] },
+      "maxPages": 20
+    }
+  },
+  "extract": {
+    "first": [{ "path": "/hydra:member" }, { "path": "/member" }],
+    "all": true,
+    "fields": {
+      "id": { "path": "/@id", "transform": "url" },
+      "title": { "path": "/title" },
+      "author": { "path": "/author" }
+    }
+  },
+  "example": [
+    { "id": "https://bookshop.example/books/1", "title": "Dune", "author": "Frank Herbert" }
+  ]
+}
+```
+
+- `Accept: application/ld+json` matters: API Platform answers `application/json` with a plain array, without the Hydra controls.
+- `@id` values are relative IRIs; the `url` transform resolves them against the page.
+- HAL APIs work the same way: read `{ "path": "/_embedded/books" }` and paginate with `{ "path": "/_links/next" }` (a `{ "href": ... }` link object).
+
+## 40. Discovery documents: llms.txt and web app manifests
+
+An [llms.txt](https://llmstxt.org) file is Markdown with a fixed outline. The `llmsTxt` transform parses it; JSONata then picks what you need, here the links outside the "Optional" section:
+
+```json
+{
+  "name": "docs-for-llms",
+  "source": { "type": "text", "url": "https://docs.example/llms.txt" },
+  "extract": {
+    "pipe": [
+      { "transform": "llmsTxt" },
+      { "jsonata": "sections[optional = false].links.{ 'title': title, 'url': url }", "all": true }
+    ]
+  },
+  "example": [
+    { "title": "Quick start", "url": "https://docs.example/start.md" },
+    { "title": "REST API", "url": "https://docs.example/api/rest.md" }
+  ]
+}
+```
+
+A [Web App Manifest](https://www.w3.org/TR/appmanifest/) is found through the page's `<link rel="manifest">`. Its URLs are relative to the manifest, which is the document `follow` fetched, so the `url` transform resolves them correctly:
+
+```json
+{
+  "name": "app-icons",
+  "inputs": {
+    "type": "object",
+    "properties": { "url": { "type": "string" } },
+    "required": ["url"]
+  },
+  "source": { "type": "html", "url": "{+url}" },
+  "extract": {
+    "follow": { "type": "json", "url": { "css": "link[rel~='manifest']", "attr": "href" } },
+    "fields": {
+      "name": { "first": [{ "path": "/name" }, { "path": "/short_name" }] },
+      "startUrl": { "path": "/start_url", "transform": "url" },
+      "icons": {
+        "path": "/icons",
+        "all": true,
+        "fields": { "src": { "path": "/src", "transform": "url" }, "sizes": { "path": "/sizes" } }
+      }
+    }
+  },
+  "exampleInputs": { "url": "https://weather.example/forecast/berlin" },
+  "example": {
+    "name": "Weather Example",
+    "startUrl": "https://weather.example/?source=pwa",
+    "icons": [{ "src": "https://weather.example/static/icons/icon-192.png", "sizes": "192x192" }]
+  }
+}
+```
+
+The curated [`llms-txt`](../packages/definitions/README.md) and [`web-app-manifest`](../packages/definitions/README.md) definitions return the complete documents; `web-app-manifest` also applies the manifest spec's processing rules (a cross-origin `start_url` falls back to the page, `id` and `scope` defaults, `display` defaults to `browser`).

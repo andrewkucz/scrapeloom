@@ -1,0 +1,291 @@
+{
+  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "name": "web-app-manifest",
+  "description": "The Web App Manifest of any installable site (PWA), discovered through the page's <link rel=\"manifest\">: name, description, id, start URL and scope (processed as browsers do, with W3C defaults), display mode, colors, categories, icons, screenshots, shortcuts, and related native apps, with every URL resolved against the manifest.",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "web",
+    "tags": ["web-app-manifest", "pwa", "manifest", "icons", "discovery"]
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://",
+        "description": "A page of the site that links its manifest with <link rel=\"manifest\">."
+      }
+    },
+    "required": ["url"]
+  },
+  "exampleInputs": {
+    "url": "https://weather.example/forecast/berlin"
+  },
+  "source": {
+    "type": "html",
+    "url": "{+url}"
+  },
+  "fragments": {
+    "images": {
+      "path": "/icons",
+      "all": true,
+      "filter": "$type(src) = 'string'",
+      "fields": {
+        "src": {
+          "path": "/src",
+          "transform": "url"
+        },
+        "sizes": {
+          "path": "/sizes"
+        },
+        "type": {
+          "path": "/type"
+        },
+        "purpose": {
+          "path": "/purpose",
+          "default": "any"
+        }
+      }
+    }
+  },
+  "extract": {
+    "let": {
+      "documentUrl": {
+        "from": "inputs",
+        "jsonata": "$url"
+      }
+    },
+    "follow": {
+      "type": "json",
+      "url": {
+        "css": "link[rel~='manifest']",
+        "attr": "href"
+      }
+    },
+    "missing": "error",
+    "extract": {
+      "let": {
+        "startUrl": {
+          "jsonata": "( $origin := function($u) { $match($u, /^[a-z][a-z0-9+.-]*:\\/\\/[^\\/?#]*/i).match }; $s := $type(start_url) = 'string' and start_url != '' ? $resolveUrl(start_url); $s and $origin($s) = $origin($documentUrl) ? $s : $documentUrl )"
+        }
+      },
+      "fields": {
+        "manifestUrl": {
+          "jsonata": "$url"
+        },
+        "id": {
+          "jsonata": "( $origin := $match($startUrl, /^[a-z][a-z0-9+.-]*:\\/\\/[^\\/?#]*/i).match; $i := $type(id) = 'string' and id != '' ? $resolveUrl(id, $origin); $id := $i and $substring($i, 0, $length($origin) + 1) = $origin & '/' ? $i : $startUrl; $replace($id, /#.*$/, '') )"
+        },
+        "name": {
+          "path": "/name"
+        },
+        "shortName": {
+          "path": "/short_name"
+        },
+        "description": {
+          "path": "/description"
+        },
+        "startUrl": {
+          "from": {
+            "var": "startUrl"
+          }
+        },
+        "scope": {
+          "jsonata": "( $default := $resolveUrl('.', $startUrl); $scope := $type(scope) = 'string' and scope != '' ? $replace($resolveUrl(scope), /[?#].*$/, ''); $scope and $substring($startUrl, 0, $length($scope)) = $scope ? $scope : $default )"
+        },
+        "display": {
+          "path": "/display",
+          "transform": {
+            "map": {
+              "fullscreen": "fullscreen",
+              "standalone": "standalone",
+              "minimal-ui": "minimal-ui",
+              "browser": "browser"
+            },
+            "default": "browser"
+          },
+          "default": "browser"
+        },
+        "displayOverride": {
+          "path": "/display_override",
+          "all": true
+        },
+        "orientation": {
+          "path": "/orientation"
+        },
+        "themeColor": {
+          "path": "/theme_color"
+        },
+        "backgroundColor": {
+          "path": "/background_color"
+        },
+        "lang": {
+          "path": "/lang"
+        },
+        "dir": {
+          "path": "/dir",
+          "default": "auto"
+        },
+        "categories": {
+          "path": "/categories",
+          "all": true
+        },
+        "icons": {
+          "$ref": "#/fragments/images",
+          "all": true
+        },
+        "screenshots": {
+          "path": "/screenshots",
+          "all": true,
+          "filter": "$type(src) = 'string'",
+          "fields": {
+            "src": {
+              "path": "/src",
+              "transform": "url"
+            },
+            "sizes": {
+              "path": "/sizes"
+            },
+            "type": {
+              "path": "/type"
+            },
+            "formFactor": {
+              "path": "/form_factor"
+            },
+            "label": {
+              "path": "/label"
+            }
+          }
+        },
+        "shortcuts": {
+          "path": "/shortcuts",
+          "all": true,
+          "filter": "$type(url) = 'string' and $type(name) = 'string'",
+          "fields": {
+            "name": {
+              "path": "/name"
+            },
+            "shortName": {
+              "path": "/short_name"
+            },
+            "description": {
+              "path": "/description"
+            },
+            "url": {
+              "path": "/url",
+              "transform": "url"
+            },
+            "icons": {
+              "$ref": "#/fragments/images",
+              "all": true
+            }
+          }
+        },
+        "relatedApplications": {
+          "path": "/related_applications",
+          "all": true,
+          "fields": {
+            "platform": {
+              "path": "/platform"
+            },
+            "url": {
+              "path": "/url",
+              "transform": "url"
+            },
+            "id": {
+              "path": "/id"
+            }
+          }
+        },
+        "preferRelatedApplications": {
+          "jsonata": "prefer_related_applications = true"
+        }
+      }
+    }
+  },
+  "example": {
+    "manifestUrl": "https://weather.example/static/app.webmanifest",
+    "id": "https://weather.example/?app=weather",
+    "name": "Weather Example: forecasts and radar",
+    "shortName": "Weather",
+    "description": "Hourly forecasts, rain radar, and severe weather alerts.",
+    "startUrl": "https://weather.example/?source=pwa",
+    "scope": "https://weather.example/",
+    "display": "standalone",
+    "displayOverride": ["window-controls-overlay", "standalone"],
+    "orientation": "portrait",
+    "themeColor": "#1e3a8a",
+    "backgroundColor": "#ffffff",
+    "lang": "en-GB",
+    "dir": "ltr",
+    "categories": ["weather", "utilities"],
+    "icons": [
+      {
+        "src": "https://weather.example/static/icons/icon-192.png",
+        "sizes": "192x192",
+        "type": "image/png",
+        "purpose": "any"
+      },
+      {
+        "src": "https://weather.example/static/icons/icon-512-maskable.png",
+        "sizes": "512x512",
+        "type": "image/png",
+        "purpose": "maskable"
+      },
+      {
+        "src": "https://weather.example/favicon.svg",
+        "sizes": "any",
+        "type": "image/svg+xml",
+        "purpose": "any"
+      }
+    ],
+    "screenshots": [
+      {
+        "src": "https://weather.example/static/screens/radar-wide.png",
+        "sizes": "1280x720",
+        "type": "image/png",
+        "formFactor": "wide",
+        "label": "Rain radar over Europe"
+      },
+      {
+        "src": "https://weather.example/static/screens/today-narrow.png",
+        "sizes": "720x1280",
+        "type": "image/png",
+        "formFactor": null,
+        "label": "Today's forecast"
+      }
+    ],
+    "shortcuts": [
+      {
+        "name": "Rain radar",
+        "shortName": "Radar",
+        "description": "Open the live rain radar",
+        "url": "https://weather.example/radar?source=shortcut",
+        "icons": [
+          {
+            "src": "https://weather.example/static/icons/radar-96.png",
+            "sizes": "96x96",
+            "type": null,
+            "purpose": "any"
+          }
+        ]
+      },
+      {
+        "name": "Alerts",
+        "shortName": null,
+        "description": null,
+        "url": "https://weather.example/alerts",
+        "icons": []
+      }
+    ],
+    "relatedApplications": [
+      {
+        "platform": "play",
+        "url": "https://play.google.com/store/apps/details?id=example.weather",
+        "id": "example.weather"
+      }
+    ],
+    "preferRelatedApplications": false
+  }
+}

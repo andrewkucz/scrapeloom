@@ -50,6 +50,16 @@ Every suggestion is `{ title, description, definition }`. The definition:
 - declares the [definition format version](./definitions.md#format-version) with a versioned `$schema` URL, so it can be stored as is;
 - for the top list, includes `next`-link `pagination` (with `maxPages: 5`) when the page has a next link. Pagination is added **after** verification, because it needs pages `inspect()` did not fetch, so test it before relying on it.
 
+Some formats are recognised and get a suggestion of their own, ahead of the generic ones:
+
+| Format                             | Recognised by                                                                     | Suggestion                                                                                  |
+| ---------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| JSON:API                           | `application/vnd.api+json`, a `jsonapi` member, or resource objects in `data`     | `"transform": "jsonApi"`, with `next` pagination on `/links/next` when there is a next link |
+| ActivityStreams collection or page | the ActivityStreams `@context` or `application/activity+json`, with inline items  | `orderedItems` / `items`, with `next` pagination on `/next`                                 |
+| Hydra collection                   | `hydra:member` (or `member` with a JSON-LD `@context`)                            | the members, with `next` pagination on `hydra:view`'s next link                             |
+| Web App Manifest                   | `application/manifest+json`, or a `name`/`short_name` with `start_url` or `icons` | name, start URL, display, colors, and icons, with URLs resolved against the manifest        |
+| llms.txt                           | a URL ending in `llms.txt`, or Markdown with an H1 and H2 sections of links       | `"transform": "llmsTxt"`                                                                    |
+
 Proposals that fail or produce nothing are dropped, so `suggestions` only lists things that work on this page. A typical workflow:
 
 ```ts

@@ -1,15 +1,19 @@
 {
   "name": "@scrapeloom/definitions",
   "version": "1.0.0",
-  "description": "Curated, tested ScrapeLoom scraper definitions: page metadata, articles, products, recipes, events, jobs, feeds, sitemaps, oEmbed, Shopify, WordPress, and popular public APIs.",
+  "description": "Curated, tested ScrapeLoom scraper definitions: page metadata, articles, products, recipes, events, jobs, feeds, sitemaps, oEmbed, web app manifests, llms.txt, Shopify, WordPress, JSON:API, ActivityPub, and popular public APIs.",
   "keywords": [
+    "activitypub",
+    "json-api",
     "json-ld",
+    "llms-txt",
     "metadata",
     "open-graph",
     "schema.org",
     "scrapeloom",
     "scraper",
     "scraper-definitions",
+    "web-app-manifest",
     "web-scraping"
   ],
   "homepage": "https://github.com/andrewkucz/scrapeloom/tree/main/packages/definitions#readme",

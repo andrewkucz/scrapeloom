@@ -1,6 +1,8 @@
 import { addDiagnostic } from "../engine/state.ts";
 import { parseJsonValue } from "../embedded/json-repair.ts";
 import { ScraperExtractionError } from "../errors/index.ts";
+import { denormalizeJsonApi, jsonApiProblem, MAX_JSONAPI_RESOURCES } from "../formats/jsonapi.ts";
+import { parseLlmsTxt } from "../formats/llms-txt.ts";
 import { loadHtmlFragment } from "../html/load.ts";
 import type { Transform } from "../types/definition.ts";
 import { asText, collapseWhitespace, HtmlNode, isMissing, materialize } from "./context.ts";
@@ -210,6 +212,32 @@ async function scalarStep(value: unknown, step: Transform, scope: Scope): Promis
         .split((step as { split: string }).split)
         .map((part) => part.trim())
         .filter((part) => part !== "");
+    case "jsonApi": {
+      const document = materialize(value);
+      const problem = jsonApiProblem(document);
+      if (problem) {
+        throw new ScraperExtractionError(
+          `Transform "jsonApi" at ${scope.path}: ${problem}, received ${describe(value)}`,
+          "TRANSFORM_FAILED",
+          { scraper: scope.state.scraper, path: scope.path },
+        );
+      }
+      const { value: resources, truncated } = denormalizeJsonApi(
+        document as Record<string, unknown>,
+      );
+      if (truncated) {
+        addDiagnostic(scope.state, {
+          level: "warning",
+          code: "LIMIT_REACHED",
+          message: `Transform "jsonApi" built ${MAX_JSONAPI_RESOURCES} resources at ${scope.path}; further included resources were left as { id, type } identifiers`,
+          path: scope.path,
+          url: scope.doc.safeUrl,
+        });
+      }
+      return resources;
+    }
+    case "llmsTxt":
+      return parseLlmsTxt(requireText(), scope.doc.baseUrl) ?? unparsable(scope, name, value);
     case "map": {
       const { map, default: fallback } = step as {
         map: Record<string, unknown>;
@@ -278,6 +306,8 @@ export const TRANSFORM_NAMES: ReadonlySet<string> = new Set<string>([
   "slice",
   "map",
   "jsonata",
+  "jsonApi",
+  "llmsTxt",
 ]);
 
 const regexCache = new Map<string, RegExp>();
