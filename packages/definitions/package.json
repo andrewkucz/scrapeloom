@@ -1,6 +1,6 @@
 {
   "name": "@scrapeloom/definitions",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Curated, tested ScrapeLoom scraper definitions: page metadata, articles, products, recipes, events, jobs, feeds, sitemaps, oEmbed, Shopify, WordPress, and popular public APIs.",
   "keywords": [
     "json-ld",

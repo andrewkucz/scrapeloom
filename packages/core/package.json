@@ -1,6 +1,6 @@
 {
   "name": "@scrapeloom/core",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Declarative, JSON-serializable web scraper definitions: JSON APIs, HTML (CSS selectors), embedded JSON / hydration state, and React Server Components, with JSON Schema inputs, RFC 6570 URL templates, JSONata transforms and Standard Schema output validation.",
   "keywords": [
     "crawler",
