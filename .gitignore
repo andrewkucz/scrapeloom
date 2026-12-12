@@ -34,3 +34,6 @@ dist-ssr
 !.vscode/
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Stray declaration files emitted next to sources (published types come from dist/)
+packages/*/src/**/*.d.ts
