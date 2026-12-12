@@ -2,16 +2,31 @@
   "name": "scrapeloom",
   "version": "0.0.0",
   "private": true,
+  "description": "Monorepo for ScrapeLoom, a standards-first toolkit for declarative web data extraction.",
+  "homepage": "https://github.com/andrewkucz/scrapeloom#readme",
+  "bugs": {
+    "url": "https://github.com/andrewkucz/scrapeloom/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Andrew Kuczynski",
+    "url": "https://github.com/andrewkucz"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewkucz/scrapeloom.git"
+  },
   "type": "module",
   "scripts": {
     "ready": "vp check && vp run -r test && vp run -r build",
     "release:check": "vp run ready && vp run -r verify:package",
     "release:dry": "vp run release:check && vp pm publish -r --access public --dry-run --no-git-checks",
-    "release": "vp run release:check && vp pm publish -r --access public",
+    "release": "vpx scripts/release.ts",
     "dev": "vp run website#dev",
     "prepare": "vp config"
   },
   "devDependencies": {
+    "bumpp": "catalog:",
     "vite-plus": "catalog:"
   },
   "devEngines": {

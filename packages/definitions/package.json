@@ -12,8 +12,20 @@
     "scraper-definitions",
     "web-scraping"
   ],
+  "homepage": "https://github.com/andrewkucz/scrapeloom/tree/main/packages/definitions#readme",
+  "bugs": {
+    "url": "https://github.com/andrewkucz/scrapeloom/issues"
+  },
   "license": "MIT",
-  "author": "Andrew Kuczynski",
+  "author": {
+    "name": "Andrew Kuczynski",
+    "url": "https://github.com/andrewkucz"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewkucz/scrapeloom.git",
+    "directory": "packages/definitions"
+  },
   "files": [
     "dist",
     "definitions"
@@ -45,7 +57,7 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "@scrapeloom/core": "^0.1.0"
+    "@scrapeloom/core": "workspace:^"
   },
   "engines": {
     "node": ">=22.18.0"
