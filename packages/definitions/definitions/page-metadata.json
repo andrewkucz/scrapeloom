@@ -244,13 +244,13 @@
         "first": [
           {
             "from": "metadata",
-            "jsonata": "meta.keywords",
+            "jsonata": "$join(meta.keywords, \",\")",
             "transform": [
               {
                 "split": ","
               },
               {
-                "jsonata": "$map($, $trim)"
+                "jsonata": "$distinct($map($, $trim))"
               },
               "compact"
             ]

@@ -10,6 +10,7 @@ import {
   icalEvents,
   jobPosting,
   type OutputOf,
+  pageMetadata,
   product,
 } from "../src/index.ts";
 
@@ -24,6 +25,18 @@ const ld = (value: unknown) =>
 const url = "https://site.example/page";
 
 describe("definition variants", () => {
+  test("page-metadata: keywords in both a name= and an itemprop= meta tag (video pages)", async () => {
+    const html = `<html><head><title>Clip</title>
+      <meta name="keywords" content="music, live, 80s">
+      <meta itemprop="keywords" content="music,live,80s"></head></html>`;
+    const data = await run<OutputOf<typeof pageMetadata>>(pageMetadata, {
+      inputs: { url },
+      fetch: page(html),
+    });
+    expect(data.title).toBe("Clip");
+    expect(data.keywords).toEqual(["music", "live", "80s"]);
+  });
+
   test("ical-events: an Outlook export (Windows TZID, LF line endings, email-only organizer)", async () => {
     const ics = [
       "BEGIN:VCALENDAR",
