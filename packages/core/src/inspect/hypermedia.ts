@@ -106,29 +106,32 @@ export function jsonFormatProposals(value: unknown, contentType: string | null):
       description:
         "Name, start URL, display mode, colors, and icons, with URLs resolved against the manifest.",
       slug: "manifest",
-      extract: {
-        fields: {
-          name: { first: [{ path: "/name" }, { path: "/short_name" }] },
-          shortName: { path: "/short_name" },
-          startUrl: { path: "/start_url", transform: "url" },
-          display: { path: "/display" },
-          themeColor: { path: "/theme_color" },
-          backgroundColor: { path: "/background_color" },
-          icons: {
-            path: "/icons",
-            all: true,
-            fields: {
-              src: { path: "/src", transform: "url" },
-              sizes: { path: "/sizes" },
-              type: { path: "/type" },
-            },
-          },
-        },
-      },
+      extract: MANIFEST_EXTRACT,
     });
   }
   return proposals;
 }
+
+/** Name, start URL, display mode, colors, and icons of a Web App Manifest. */
+export const MANIFEST_EXTRACT: Extractor = {
+  fields: {
+    name: { first: [{ path: "/name" }, { path: "/short_name" }] },
+    shortName: { path: "/short_name" },
+    startUrl: { path: "/start_url", transform: "url" },
+    display: { path: "/display" },
+    themeColor: { path: "/theme_color" },
+    backgroundColor: { path: "/background_color" },
+    icons: {
+      path: "/icons",
+      all: true,
+      fields: {
+        src: { path: "/src", transform: "url" },
+        sizes: { path: "/sizes" },
+        type: { path: "/type" },
+      },
+    },
+  },
+};
 
 /** Proposals for text responses: llms.txt. */
 export function textFormatProposals(text: string, url: string): FormatProposal[] {

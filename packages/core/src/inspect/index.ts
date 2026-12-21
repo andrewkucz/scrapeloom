@@ -20,6 +20,7 @@ import { extractNextFlight } from "../rsc/next.ts";
 import { detectBotProtection, type BotProtectionDetection } from "../http/bot-protection.ts";
 import { mediaType as parseMediaType } from "../http/charset.ts";
 import { loadHtml } from "../html/load.ts";
+import type { WebLink } from "../http/link-header.ts";
 import { extractMetadata, type PageLink } from "../metadata/metadata.ts";
 import { extractMicroformats } from "../metadata/microformats.ts";
 import { extractRdfa } from "../metadata/rdfa.ts";
@@ -50,12 +51,22 @@ import {
   type LivewireDetection,
   type TurboDetection,
 } from "./frameworks.ts";
+import {
+  discoverLinkedEndpoints,
+  endpointRequest,
+  LINK_HEADER_PAGINATION,
+  linkedProposal,
+  type LinkedEndpoint,
+  type LinkedEndpointKind,
+} from "./linked.ts";
 import { discoverRouteData, type RouteDataEndpoint } from "./route-data.ts";
 import { describe, findJsonArrays, type JsonArrayCandidate, trimExample } from "./summarize.ts";
 
 export type {
   FrameworkDetection,
   JsonArrayCandidate,
+  LinkedEndpoint,
+  LinkedEndpointKind,
   ListCandidate,
   LiveViewDetection,
   LivewireDetection,
@@ -75,14 +86,17 @@ export interface InspectOptions {
   /** Maximum number of suggestions. Default `8`. */
   limit?: number;
   /**
-   * Fetch the route-data endpoints found in the page (`report.routeData`:
+   * Fetch the endpoints found in the page — route data (`report.routeData`:
    * Next.js data routes, Nuxt payloads, SvelteKit `__data.json`, ...) and
-   * propose definitions that read them, verified against those responses.
-   * One extra request per endpoint, with the same `fetch`, `fetchOptions`,
-   * and `request` settings; a failed request only leaves the endpoint
-   * without a suggestion. Default `false`: `inspect()` makes one request.
+   * linked endpoints (`report.linkedEndpoints`: oEmbed, the WordPress REST
+   * API, ActivityPub, the Web App Manifest, JSON alternates) — and propose
+   * definitions that read them, verified against those responses. At most
+   * {@link MAX_ENDPOINT_REQUESTS} (5) extra requests, with the same `fetch`,
+   * `fetchOptions`, and `request` settings; a failed request only leaves the
+   * endpoint without a suggestion. Default `false`: `inspect()` makes one
+   * request.
    */
-  fetchRouteData?: boolean;
+  fetchEndpoints?: boolean;
 }
 
 /** Content to analyse without fetching. */
@@ -154,6 +168,13 @@ export interface InspectReport {
    * evidence in the page. Listed whether or not they were fetched.
    */
   routeData: RouteDataEndpoint[];
+  /**
+   * Machine-readable endpoints the page links to, from `<link>` elements and
+   * the `Link` response header (RFC 8288): oEmbed, the WordPress REST API,
+   * ActivityPub, the Web App Manifest, and other JSON alternates. Listed
+   * whether or not they were fetched.
+   */
+  linkedEndpoints: LinkedEndpoint[];
   /** Payloads that looked like data but could not be decoded. */
   skipped: string[];
 }
@@ -203,6 +224,7 @@ export async function inspect(
     jsonArrays: [],
     frameworks: [],
     routeData: [],
+    linkedEndpoints: [],
     skipped: [],
   };
 
@@ -210,9 +232,12 @@ export async function inspect(
   const name = slug(hostname(fetched.url));
   const url = templateSafe(normalizeUrl(fetched.url));
 
+  // `<link>` elements, and where linked-endpoint proposals go (after the page's own data).
+  let htmlLinks: PageLink[] = [];
+  let linkedAt: number | undefined;
   switch (format) {
     case "html":
-      analyseHtml(fetched, report, proposals, name, url);
+      ({ links: htmlLinks, linkedAt } = analyseHtml(fetched, report, proposals, name, url));
       break;
     case "rsc":
       report.rsc = summarizeRsc(
@@ -240,6 +265,8 @@ export async function inspect(
         });
       }
       report.jsonArrays = findJsonArrays(value);
+      // A `Link: <...>; rel="next"` header (GitHub-style APIs) paginates top-level arrays.
+      const linkNext = fetched.links.some((link) => link.rel.includes("next"));
       for (const array of report.jsonArrays.slice(0, 3)) {
         proposals.push({
           title: `JSON array at ${array.pointer || "/"} (${array.length} items)`,
@@ -249,6 +276,7 @@ export async function inspect(
             { type: "json", url },
             array.pointer ? { path: array.pointer } : {},
           ),
+          ...(linkNext && !array.pointer ? { pagination: LINK_HEADER_PAGINATION } : {}),
         });
       }
       proposals.push({
@@ -319,7 +347,25 @@ export async function inspect(
       });
   }
 
-  const endpoints = options.fetchRouteData ? await fetchRouteData(report.routeData, options) : [];
+  report.linkedEndpoints = discoverLinkedEndpoints(htmlLinks, fetched.links, fetched.finalUrl);
+  const endpoints = options.fetchEndpoints
+    ? await fetchEndpoints(report, options)
+    : new Map<string, FetchedPage>();
+  const linked: Proposal[] = [];
+  for (const endpoint of report.linkedEndpoints) {
+    const request = endpointRequest(endpoint);
+    const page = request && endpoints.get(request.url);
+    const proposal = page && linkedProposal(endpoint, page);
+    if (!proposal) continue;
+    linked.push({
+      title: proposal.title,
+      description: proposal.description,
+      definition: draft(`${name}-${proposal.slug}`, proposal.source, proposal.extract),
+      ...(proposal.pagination ? { pagination: proposal.pagination } : {}),
+      endpoint: page.url,
+    });
+  }
+  proposals.splice(linkedAt ?? proposals.length, 0, ...linked);
   report.suggestions = await verify(proposals, fetched, endpoints, options.limit ?? 8);
   return report;
 }
@@ -333,6 +379,8 @@ interface FetchedPage {
   contentType: string | null;
   mediaType: string;
   headers: Record<string, string>;
+  /** The `Link` header's links, parsed. */
+  links: WebLink[];
   body: string;
 }
 
@@ -342,8 +390,8 @@ interface Proposal {
   definition: ScraperDefinition;
   /** Added after the example is computed (it needs further requests). */
   pagination?: SourceDefinition["pagination"];
-  /** Reads this endpoint: verified against its response, and dropped when it was not fetched. */
-  routeData?: RouteDataEndpoint;
+  /** Reads this endpoint (its URL): verified against its response, and dropped when it was not fetched. */
+  endpoint?: string;
 }
 
 const NOT_ERROR_STATUSES = Array.from({ length: 300 }, (_, index) => index + 300);
@@ -383,6 +431,7 @@ async function fetchPage(
       status: number;
       headers: Record<string, string>;
       contentType: string | null;
+      links: WebLink[];
     };
   };
   return {
@@ -392,30 +441,55 @@ async function fetchPage(
     contentType: result.response.contentType,
     mediaType: parseMediaType(result.response.contentType),
     headers: result.response.headers,
+    links: result.response.links,
     body: result.body ?? "",
   };
 }
 
+/** The most extra requests `fetchEndpoints` makes. */
+export const MAX_ENDPOINT_REQUESTS = 5;
+
 /**
- * Fetches each route-data endpoint (concurrently), recording its status in
- * the report. Failures are recorded as `status: null`, never thrown.
+ * Fetches the report's route-data and linked endpoints (concurrently, each
+ * URL once, at most {@link MAX_ENDPOINT_REQUESTS}), recording each status in
+ * the report. Failures are recorded as `status: null`, never thrown; the
+ * endpoints left out by the cap are listed in `skipped`. Returns the
+ * successful responses by requested URL.
  */
-async function fetchRouteData(
-  endpoints: RouteDataEndpoint[],
+async function fetchEndpoints(
+  report: InspectReport,
   options: InspectOptions,
-): Promise<FetchedPage[]> {
-  const pages = await Promise.all(
-    endpoints.map(async (endpoint) => {
+): Promise<Map<string, FetchedPage>> {
+  const requests = new Map<string, { accept: string; endpoints: { status: number | null }[] }>();
+  const add = (url: string, accept: string, endpoint: { status: number | null }) => {
+    const request = requests.get(url);
+    if (request) request.endpoints.push(endpoint);
+    else if (requests.size < MAX_ENDPOINT_REQUESTS)
+      requests.set(url, { accept, endpoints: [endpoint] });
+    else
+      report.skipped.push(
+        `endpoint ${url}: not fetched (fetchEndpoints makes at most ${MAX_ENDPOINT_REQUESTS} requests)`,
+      );
+  };
+  for (const endpoint of report.routeData) add(endpoint.url, ROUTE_DATA_ACCEPT, endpoint);
+  for (const endpoint of report.linkedEndpoints) {
+    const request = endpointRequest(endpoint);
+    if (request) add(request.url, request.accept, endpoint);
+  }
+
+  const pages = new Map<string, FetchedPage>();
+  await Promise.all(
+    [...requests].map(async ([url, { accept, endpoints }]) => {
       try {
-        const page = await fetchPage(endpoint.url, options, ROUTE_DATA_ACCEPT);
-        endpoint.status = page.status;
-        return page.status < 400 ? page : undefined;
+        const page = await fetchPage(url, options, accept);
+        for (const endpoint of endpoints) endpoint.status = page.status;
+        if (page.status < 400) pages.set(url, page);
       } catch {
-        return undefined;
+        // A network error leaves the endpoint without a status or a suggestion.
       }
     }),
   );
-  return pages.filter((page): page is FetchedPage => page !== undefined);
+  return pages;
 }
 
 const ROUTE_DATA_ACCEPT = "application/json, */*;q=0.8";
@@ -429,6 +503,7 @@ function contentPage(target: InspectContent): FetchedPage {
     contentType: target.contentType ?? null,
     mediaType: parseMediaType(target.contentType ?? null),
     headers: target.contentType ? { "content-type": target.contentType } : {},
+    links: [],
     body: target.content,
   };
 }
@@ -466,7 +541,7 @@ function analyseHtml(
   proposals: Proposal[],
   name: string,
   url: string,
-): void {
+): { links: PageLink[]; linkedAt: number } {
   const $ = loadHtml(page.body);
   const baseUrl = documentBaseUrl($, page.finalUrl);
   const metadata = extractMetadata($, page.finalUrl, baseUrl);
@@ -581,9 +656,11 @@ function analyseHtml(
         proposal.source,
         proposal.extract,
       ),
-      routeData: proposal.endpoint,
+      endpoint: proposal.endpoint.url,
     });
   }
+  // 2c. Linked endpoints (oEmbed, WordPress REST API, ActivityPub, ...) go here once fetched.
+  const linkedAt = proposals.length;
 
   // 3. Turbo Stream actions (a `text/vnd.turbo-stream.html` response, or inline streams).
   if ($("turbo-stream").length > 0) {
@@ -694,6 +771,7 @@ function analyseHtml(
       },
     ),
   });
+  return { links: metadata.links, linkedAt };
 }
 
 const KIND_LABELS: Record<string, string> = {
@@ -732,13 +810,13 @@ function draft(name: string, source: SourceDefinition, extract: Extractor): Scra
 
 /**
  * Runs each proposal against the fetched content; keeps those that produce
- * data. Route-data proposals run against the page plus their endpoint's
- * response, and are dropped when the endpoint was not fetched.
+ * data. Endpoint proposals run against their endpoint's response plus the
+ * page, and are dropped when the endpoint was not fetched.
  */
 async function verify(
   proposals: Proposal[],
   page: FetchedPage,
-  endpoints: FetchedPage[],
+  endpoints: Map<string, FetchedPage>,
   limit: number,
 ): Promise<InspectSuggestion[]> {
   const fetch = replayFetch([page]);
@@ -748,10 +826,11 @@ async function verify(
     if (suggestions.length >= limit) break;
     let output: unknown;
     let proposalFetch = fetch;
-    if (proposal.routeData) {
-      const endpoint = endpoints.find((item) => item.url === proposal.routeData!.url);
+    if (proposal.endpoint !== undefined) {
+      const endpoint = endpoints.get(proposal.endpoint);
       if (!endpoint) continue;
-      proposalFetch = replayFetch([page, endpoint]);
+      // The endpoint first: an alternate may share the page's URL (content negotiation).
+      proposalFetch = replayFetch([endpoint, page]);
     }
     try {
       output = await run(proposal.definition, { fetch: proposalFetch });
@@ -795,13 +874,28 @@ function replayFetch(pages: FetchedPage[]): FetchLike {
   return async (url) => {
     const page = byUrl.get(url);
     const type = page?.mediaType || "text/html";
+    const headers = new Headers({
+      "content-type": page ? `${type}; charset=utf-8` : "text/plain",
+    });
+    if (page?.links.length) headers.set("link", serializeLinks(page.links));
     const response = new Response(page ? page.body : "not found", {
       status: page ? 200 : 404,
-      headers: { "content-type": page ? `${type}; charset=utf-8` : "text/plain" },
+      headers,
     });
     Object.defineProperty(response, "url", { value: page ? page.finalUrl : url });
     return response;
   };
+}
+
+/** A `Link` header value for parsed links (for replaying them). */
+function serializeLinks(links: WebLink[]): string {
+  const quote = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`;
+  return links
+    .map(
+      (link) =>
+        `<${link.href}>; rel=${quote(link.rel.join(" "))}${link.type ? `; type=${quote(link.type)}` : ""}`,
+    )
+    .join(", ");
 }
 
 function summarizeRsc(payload: FlightPayload | undefined): InspectReport["rsc"] {

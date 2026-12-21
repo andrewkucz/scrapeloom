@@ -570,7 +570,7 @@ export type ExtractorKindKey =
 export type DataReference =
   /** Root of the current document (escapes nested scopes). */
   | "document"
-  /** `{ url, status, headers }` of the current document's response. */
+  /** `{ url, status, headers, contentType, links }` of the current document's response (`links`: the parsed `Link` header). */
   | "response"
   /** The validated runtime inputs. */
   | "inputs"

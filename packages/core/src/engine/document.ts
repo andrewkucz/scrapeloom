@@ -9,6 +9,7 @@ import { extractMicroformats, type MicroformatsResult } from "../metadata/microf
 import { extractRdfa, type RdfaItem } from "../metadata/rdfa.ts";
 import { decodeFlightChunks, type FlightPayload, normalizeFlight } from "../rsc/flight.ts";
 import { extractNextFlight } from "../rsc/next.ts";
+import type { WebLink } from "../http/link-header.ts";
 import type { SourceType } from "../types/definition.ts";
 import { addDiagnostic, type RunState } from "./state.ts";
 
@@ -17,6 +18,8 @@ export interface ResponseInfo {
   status: number;
   headers: Record<string, string>;
   contentType: string | null;
+  /** The `Link` header's links (RFC 8288), resolved against the response URL. */
+  links: WebLink[];
 }
 
 /** A fetched and parsed source document. */

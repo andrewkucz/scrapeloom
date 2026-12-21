@@ -35,6 +35,8 @@ export type {
   InspectReport,
   InspectSuggestion,
   JsonArrayCandidate,
+  LinkedEndpoint,
+  LinkedEndpointKind,
   ListCandidate,
   LiveViewDetection,
   LivewireDetection,
@@ -69,6 +71,8 @@ export type {
 export { expandUriTemplate, parseUriTemplate } from "./templates/uri-template.ts";
 export type { UriTemplate } from "./templates/uri-template.ts";
 export { detectBotProtection } from "./http/bot-protection.ts";
+export { parseLinkHeader } from "./http/link-header.ts";
+export type { WebLink } from "./http/link-header.ts";
 export type { BotProtectionDetection, BotProtectionProvider } from "./http/bot-protection.ts";
 export { discoverEmbeddedData, extractPageMetadata, parseFlight } from "./utilities.ts";
 export type { EmbeddedCandidate } from "./embedded/discover.ts";

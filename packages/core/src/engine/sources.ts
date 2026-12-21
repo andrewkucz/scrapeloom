@@ -28,6 +28,7 @@ import {
   type PreparedRequest,
 } from "../http/fetch.ts";
 import { headerCharset } from "../http/charset.ts";
+import { parseLinkHeader } from "../http/link-header.ts";
 import { isSensitiveHeader, redactHeaders, redactUrl } from "../http/redact.ts";
 import { looksLikeFlight } from "../rsc/flight.ts";
 import { expandUriTemplate } from "../templates/uri-template.ts";
@@ -431,6 +432,8 @@ function baseDocument(source: SourceDefinition, response: FetchedResponse): Sour
       status: response.status,
       headers: redactHeaders(response.headers),
       contentType: response.contentType,
+      // Parsed from the raw header: these URLs are followed (`next` pagination on `rel="next"`).
+      links: parseLinkHeader(response.headers.get("link"), response.url),
     },
     text: response.text(),
     root: undefined,

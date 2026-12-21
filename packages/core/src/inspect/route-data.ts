@@ -21,7 +21,7 @@ export interface RouteDataEndpoint {
   /** Where the URL came from and how it maps to other pages. */
   summary: string;
   /**
-   * The endpoint's HTTP status when `inspect()` fetched it (`fetchRouteData`);
+   * The endpoint's HTTP status when `inspect()` fetched it (`fetchEndpoints`);
    * `null` when it was not fetched or the request failed.
    */
   status: number | null;

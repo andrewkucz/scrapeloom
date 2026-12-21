@@ -32,6 +32,7 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 | Event streams               | WHATWG HTML server-sent events (`text/event-stream`)                                    | Adopted (`sse` source)                                   |
 | Calendars                   | RFC 5545 iCalendar (+ RFC 6868, RFC 7986 `NAME`/`URL`)                                  | Adopted (`ical` source; no recurrence expansion)         |
 | HTTP semantics              | RFC 9110 (status codes, `Retry-After`)                                                  | Adopted                                                  |
+| Typed links                 | RFC 8288 Web Linking (`Link` header), HTML `<link>`                                     | Adopted (`$response.links`, `inspect()` discovery)       |
 | Dates                       | ISO 8601 / RFC 3339 output; XPath F&O picture strings                                   | Adopted                                                  |
 | JavaScript literals         | ECMAScript grammar (ESTree AST)                                                         | Adopted for safe literal parsing                         |
 | React Flight / RSC          | React's Flight wire format (unspecified)                                                | Adopted, de facto format                                 |
@@ -40,6 +41,7 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 | Linked-data collections     | ActivityStreams 2.0 collections (ActivityPub)                                           | Adopted for collections and paging (no AS2 vocabulary)   |
 | Discovery documents         | llms.txt (llmstxt.org proposal)                                                         | Adopted (`llmsTxt` transform)                            |
 | Discovery documents         | W3C Web App Manifest                                                                    | Adopted (curated `web-app-manifest` definition)          |
+| Embeds                      | oEmbed 1.0 (JSON)                                                                       | Adopted (curated `oembed` definition, discovery)         |
 | JSONPath                    | RFC 9535                                                                                | Considered, not adopted                                  |
 | JMESPath                    | JMESPath spec                                                                           | Considered, not adopted                                  |
 | XPath 2.0+ / 3.1            | XPath 3.1                                                                               | Considered, not adopted                                  |
@@ -393,6 +395,17 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
   - content negotiation through default `Accept` headers per source type.
 - **Deviations:** `Retry-After` is honoured only while retries remain.
 
+## RFC 8288 Web Linking
+
+- **Specification:** https://www.rfc-editor.org/rfc/rfc8288 (and RFC 8187 for `title*`)
+- **Purpose:** the `Link` response header carries typed links: `rel="next"` pagination in GitHub-style APIs, WordPress's REST API root (`rel="https://api.w.org/"`) and per-resource alternates, `describedby`, and so on. HTML `<link>` elements are the same model.
+- **Implementation:** `src/http/link-header.ts`, also exported as `parseLinkHeader()`, follows the parsing algorithm in the RFC's Appendix B: several links per header (and several combined headers), token or quoted-string parameters with backslash escapes (commas and semicolons inside quotes are data), case-insensitive parameter names with the first occurrence winning, `rel` split into several relation types (lowercased), `title*` decoded (UTF-8 and ISO-8859-1), and targets and `anchor` resolved against the response URL. `from: "response"` and `$response` expose the result as `links: [{ href, rel, type?, title?, hreflang?, media?, anchor? }]`, so `{ "type": "next", "next": { "from": "response", "jsonata": "links['next' in rel][0].href" } }` paginates on the header. `inspect()` merges header links with `<link>` elements to find [linked endpoints](./inspect.md#linked-endpoints).
+- **Deviations and limitations:**
+  - One link per target with all its relation types, rather than one link per relation type as in Appendix B; the `rel` array keeps the same information.
+  - Links without `rel` are dropped (as in Appendix B), as are targets that do not resolve. Other target attributes (`rev`, extension parameters) are not kept; `anchor` is kept but not otherwise interpreted, except that `inspect()` ignores links whose context is another resource.
+  - `links` is parsed from the raw header so that its URLs can be followed; `headers.link` in the same object has secret-looking query parameters redacted.
+- **Why no dedicated pagination type:** a `next` extractor reading `from: "response"` already expresses it, and keeps one pagination model for body links and header links.
+
 ## ISO 8601 / RFC 3339, XPath F&O picture strings
 
 - **Specifications:** https://www.rfc-editor.org/rfc/rfc3339; https://www.w3.org/TR/xpath-functions-31/#rules-for-datetime-formatting
@@ -474,7 +487,7 @@ None of these has a specification beyond its framework's implementation and docu
 
 - **Specifications:** https://www.w3.org/TR/activitystreams-core/; https://www.w3.org/TR/activitystreams-vocabulary/; https://www.w3.org/TR/activitypub/
 - **Purpose:** reading fediverse data (Mastodon, Pleroma, Misskey, Pixelfed, ...): actors, outboxes, followers, featured posts.
-- **Implementation:** no dedicated source or pagination type. A `json` source reads `application/activity+json` and `application/ld+json; profile="https://www.w3.org/ns/activitystreams"` responses. `follow` and `next` pagination accept the forms AS2 links take: URL strings, `Link` objects (`href`), and embedded objects with an absolute `id`, so `Collection` → `first` → `next` traversal is two `follow`s and `next` pagination ([example 38](./examples.md#38-activitypub-and-activitystreams-collections)). `inspect()` recognises AS2 collections and pages by `@context` or content type. The curated `activitypub-outbox` definition handles ordered and unordered collections, inline items, and embedded first pages.
+- **Implementation:** no dedicated source or pagination type. A `json` source reads `application/activity+json` and `application/ld+json; profile="https://www.w3.org/ns/activitystreams"` responses. `follow` and `next` pagination accept the forms AS2 links take: URL strings, `Link` objects (`href`), and embedded objects with an absolute `id`, so `Collection` → `first` → `next` traversal is two `follow`s and `next` pagination ([example 38](./examples.md#38-activitypub-and-activitystreams-collections)). `inspect()` recognises AS2 collections and pages by `@context` or content type, and finds a page's ActivityPub representation from its `<link rel="alternate" type="application/activity+json">` (or the `ld+json` ActivityStreams profile); with `fetchEndpoints` it requests it with `Accept: application/activity+json` and proposes the actor, object, or collection. The curated `activitypub-outbox` definition handles ordered and unordered collections, inline items, and embedded first pages.
 - **Deviations and limitations:**
   - No JSON-LD processing (see below): terms are matched as compacted by the common `https://www.w3.org/ns/activitystreams` context, which is how ActivityPub servers publish them.
   - HTTP Signatures are not implemented: servers in "authorized fetch" / secure mode reject unsigned requests. Sign requests in an injected `fetch`.
@@ -493,8 +506,15 @@ None of these has a specification beyond its framework's implementation and docu
 
 - **Specification:** https://www.w3.org/TR/appmanifest/
 - **Purpose:** reading an installable site's identity: name, icons, start URL, display mode, shortcuts.
-- **Implementation:** no format addition. The manifest is linked with `<link rel="manifest">`, which an `html` source and `follow` read; it is JSON (`application/manifest+json`), and its URLs are relative to the manifest, which is the followed document, so the `url` transform and `$resolveUrl()` resolve them correctly. The curated `web-app-manifest` definition applies the spec's processing steps for `start_url` (a URL on another origin than the page falls back to the page URL), `id` (resolved against the start URL's origin, without its fragment), `scope` (defaults to the start URL's directory), `display` (defaults to `browser`), `dir`, and icon `purpose`. `inspect()` recognises manifests by content type or shape.
+- **Implementation:** no format addition. The manifest is linked with `<link rel="manifest">`, which an `html` source and `follow` read; it is JSON (`application/manifest+json`), and its URLs are relative to the manifest, which is the followed document, so the `url` transform and `$resolveUrl()` resolve them correctly. The curated `web-app-manifest` definition applies the spec's processing steps for `start_url` (a URL on another origin than the page falls back to the page URL), `id` (resolved against the start URL's origin, without its fragment), `scope` (defaults to the start URL's directory), `display` (defaults to `browser`), `dir`, and icon `purpose`. `inspect()` recognises manifests by content type or shape, and lists the `<link rel="manifest">` of HTML pages (fetched and proposed with `fetchEndpoints`).
 - **Deviations:** the curated definition does not validate colors or image sizes, does not check that shortcut URLs are within scope, and keeps unknown `orientation` values.
+
+## oEmbed
+
+- **Specification:** https://oembed.com (oEmbed 1.0)
+- **Purpose:** title, author, provider, thumbnail, and embed HTML for media pages (videos, posts, slides), from a provider endpoint the page advertises.
+- **Implementation:** no format addition: the JSON response is read with a `json` source. Discovery uses the spec's `<link rel="alternate" type="application/json+oembed">` (also accepted from a `Link` header); the curated `oembed` definition follows it from the page and renames the fields to camelCase, with `width`/`height` as integers (some providers send strings). `inspect()` lists the discovery links and, with `fetchEndpoints`, proposes the same fields on the advertised endpoint.
+- **Deviations:** `text/xml+oembed` endpoints are listed but not fetched or proposed; the JSON endpoint carries the same data. `maxwidth`/`maxheight` are not added; put them in the endpoint URL.
 
 ## Considered, not adopted
 

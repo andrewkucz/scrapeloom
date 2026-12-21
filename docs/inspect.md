@@ -38,6 +38,7 @@ const definition = report.suggestions[0]!.definition; // valid, runnable, with a
 | `pagination`                        | "Next page" links (`rel=next`, "Next ›" labels, `.next` classes), with an extractor and the URL each resolves to.                                                                                                                                                                                          |
 | `frameworks`                        | Server-rendered UI frameworks: Livewire (version, components with name, id, and parent, update endpoint), Phoenix LiveView (views, LiveComponent count, stream containers), and Hotwire Turbo (frames with their `src` and `loading`, stream actions, live stream sources). Each has a one-line `summary`. |
 | `routeData`                         | Endpoints that serve the page's data as a separate response (Next.js data routes, Nuxt `_payload.json`, SvelteKit `__data.json`, React Router `.data`, Remix `?_data=`, Gatsby `page-data.json`), as `{ framework, url, format, summary, status }`. See [Route-data endpoints](#route-data-endpoints).     |
+| `linkedEndpoints`                   | Machine-readable endpoints the page links to with `<link>` elements or the `Link` response header (oEmbed, WordPress REST API, ActivityPub, Web App Manifest, other JSON alternates), as `{ kind, url, rel, type?, title?, sources, summary, status }`. See [Linked endpoints](#linked-endpoints).         |
 | `jsonArrays`                        | For JSON responses: arrays of objects, by JSON Pointer, with their item keys.                                                                                                                                                                                                                              |
 | `skipped`                           | Payloads that looked like data but could not be decoded.                                                                                                                                                                                                                                                   |
 | `suggestions`                       | Verified definitions, most useful first (structured data → framework state, including one per Livewire component name → Turbo Stream actions → RSC → lists → tables → metadata).                                                                                                                           |
@@ -92,15 +93,15 @@ const report = await inspect({
 
 ## Options
 
-| Option           | Description                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `fetch`          | A custom fetch (proxy, cache, fixtures).                                                                                              |
-| `fetchOptions`   | `RequestInit` merged into the request, as with `run()`.                                                                               |
-| `request`        | Declarative request settings for the page fetch: `headers`, `timeout`, `retry`, ...                                                   |
-| `limit`          | Maximum suggestions (default `8`).                                                                                                    |
-| `fetchRouteData` | Also fetch the [route-data endpoints](#route-data-endpoints) in `routeData` and propose definitions that read them (default `false`). |
+| Option           | Description                                                                                                                                                                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fetch`          | A custom fetch (proxy, cache, fixtures).                                                                                                                                                                                                  |
+| `fetchOptions`   | `RequestInit` merged into the request, as with `run()`.                                                                                                                                                                                   |
+| `request`        | Declarative request settings for the page fetch: `headers`, `timeout`, `retry`, ...                                                                                                                                                       |
+| `limit`          | Maximum suggestions (default `8`).                                                                                                                                                                                                        |
+| `fetchEndpoints` | Also fetch the endpoints in `routeData` and `linkedEndpoints` (at most 5 requests) and propose definitions that read them (default `false`). See [Route-data endpoints](#route-data-endpoints) and [Linked endpoints](#linked-endpoints). |
 
-By default `inspect()` makes exactly one request, the page itself. Suggestions are verified against that response; nothing else is fetched. For the same reason, Turbo Frames that load from a `src` are reported in `frameworks` rather than proposed; follow them as in [Lazy Turbo Frames](./examples.md#43-lazy-turbo-frames). `fetchRouteData: true` is the one exception: it adds one request per route-data endpoint.
+By default `inspect()` makes exactly one request, the page itself. Suggestions are verified against that response; nothing else is fetched. For the same reason, Turbo Frames that load from a `src` are reported in `frameworks` rather than proposed; follow them as in [Lazy Turbo Frames](./examples.md#43-lazy-turbo-frames). `fetchEndpoints: true` is the one exception: it adds one request per [route-data](#route-data-endpoints) or [linked](#linked-endpoints) endpoint, **at most 5** in all. Route-data endpoints come first, then linked endpoints in the order listed; each URL is requested once, and endpoints beyond the cap keep `status: null` and are named in `skipped`.
 
 ## Route-data endpoints
 
@@ -117,10 +118,10 @@ SSR frameworks serve the data behind a page as a separate response, used for cli
 
 Nothing is guessed. A Nuxt page without a `data-src` or payload link has no `_payload.json` (only prerendered routes do), and a Next.js page whose path does not end with its route (a rewrite) is skipped, because its data route cannot be derived.
 
-Listing an endpoint does not fetch it, so `status` is `null`. With `fetchRouteData: true`, `inspect()` fetches each endpoint with the same `fetch`, `fetchOptions`, and `request` settings as the page (asking for JSON unless `request.headers` sets `Accept`), records its `status`, and proposes a definition that reads it. The proposal is verified like every other suggestion, against the endpoint's response, and appears right after the page's own framework data. An endpoint that fails (an error status, a network error, or a response the source cannot decode) gets no suggestion; it never fails `inspect()`.
+Listing an endpoint does not fetch it, so `status` is `null`. With `fetchEndpoints: true`, `inspect()` fetches each endpoint with the same `fetch`, `fetchOptions`, and `request` settings as the page (asking for JSON unless `request.headers` sets `Accept`), records its `status`, and proposes a definition that reads it. The proposal is verified like every other suggestion, against the endpoint's response, and appears right after the page's own framework data. An endpoint that fails (an error status, a network error, or a response the source cannot decode) gets no suggestion; it never fails `inspect()`.
 
 ```ts
-const report = await inspect("https://shop.example/products/widget", { fetchRouteData: true });
+const report = await inspect("https://shop.example/products/widget", { fetchEndpoints: true });
 report.routeData;
 // [{ framework: "next", url: "https://shop.example/_next/data/x7Kd.../products/widget.json",
 //    format: "json", status: 200, summary: "Next.js data route (getServerSideProps): ..." }]
@@ -145,6 +146,35 @@ The Next.js build id changes on every deploy, so a definition with the data URL 
 ```
 
 To read sibling pages, keep the page fetch (any page of the site carries the build id, so a cheap one works) and make the path after `{buildId}` an input. The other frameworks' endpoints contain nothing deploy-specific (Nuxt's `?<hash>` query is a cache key), so their suggestions read the endpoint directly with a `json` source and the `format` from the table; the `devalue` and `turbo-stream` formats decode to the same shape as the matching [embedded kind](./definitions.md#embedded-data).
+
+## Linked endpoints
+
+Pages advertise other representations of their data: an oEmbed endpoint, the WordPress REST API resource behind a post, an ActivityPub actor or note, the site's Web App Manifest. `inspect()` reads the page's `<link>` elements and the `Link` response header ([RFC 8288](./standards.md#rfc-8288-web-linking), with quoted parameters, several links, and relative URLs resolved), merges the two, and lists what it recognises in `linkedEndpoints`, most useful first:
+
+| `kind`               | Link                                                                                                                                   | Request (`fetchEndpoints`)                                   | Suggestion                                                                                  | Curated definition   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | -------------------- |
+| `oembed`             | `type="application/json+oembed"` (`text/xml+oembed` is listed, not fetched)                                                            | the endpoint                                                 | type, title, author, provider, thumbnail, size, and embed HTML                              | `oembed`             |
+| `wordpress-resource` | `rel="alternate" type="application/json"` under the API root (or a `/wp-json/` or `?rest_route=` URL)                                  | the resource                                                 | a post or page: title, content, excerpt, link, slug, dates, author, category and tag ids    | `wordpress-posts`    |
+| `wordpress-api`      | `rel="https://api.w.org/"` (the REST API root)                                                                                         | `<root>wp/v2/posts` (`?rest_route=/wp/v2/posts`)             | the posts collection, with `next` pagination on the `Link` header when there is a next page | `wordpress-posts`    |
+| `activitypub`        | `rel="alternate" type="application/activity+json"` (or `application/ld+json` with the ActivityStreams profile)                         | the representation, with `Accept: application/activity+json` | an actor (with its outbox URL), an object such as a `Note`, or a collection's items         | `activitypub-outbox` |
+| `manifest`           | `rel="manifest"`                                                                                                                       | the manifest                                                 | name, start URL, display, colors, and icons                                                 | `web-app-manifest`   |
+| `alternate`          | any other `rel="alternate"` with a JSON media type (`application/json`, `application/ld+json`, `application/*+json`), except JSON Feed | the alternate, asking for its type                           | a recognised format (JSON:API, ActivityStreams, Hydra, manifest) or the whole document      |                      |
+
+Each entry is `{ kind, url, rel, type?, title?, sources, summary, status }`. `sources` says where the link was found (`["html"]`, `["header"]`, or both), and header links about another resource (an `anchor`) are ignored. Feeds stay in `feeds`.
+
+As with route data, listing an endpoint does not fetch it. With `fetchEndpoints: true`, each fetchable endpoint is requested once, with the same `fetch`, `fetchOptions`, and `request` settings as the page and an `Accept` header for its kind (unless `request.headers` sets one), and its `status` is recorded (for `wordpress-api`, the posts collection's). The suggestion reads the endpoint directly with a `json` source and is verified against its response; it is placed after the page's embedded and route data. A failed request gets no suggestion and never fails `inspect()`: ActivityPub servers in authorized-fetch mode answer unsigned requests with `401`, providers without oEmbed for a page answer `404`, and non-JSON responses are skipped.
+
+The oEmbed suggestion's URL carries the page URL in its query, so it reads one page. To read any page of a provider, start from the matching curated definition in `@scrapeloom/definitions`, which the suggestion's description names: `oembed` and `web-app-manifest` discover the endpoint from the page, `wordpress-posts` takes the site URL, and `activitypub-outbox` follows an actor's outbox.
+
+```ts
+const report = await inspect("https://blog.example/hello-world/", { fetchEndpoints: true });
+report.linkedEndpoints.map(({ kind, status }) => [kind, status]);
+// [["oembed", 200], ["oembed", null], ["wordpress-resource", 200], ["wordpress-api", 200], ["manifest", 200]]
+report.suggestions.map((s) => s.title);
+// [..., "oEmbed rich (Example Blog)", "WordPress REST API post (id 42)", "WordPress posts (10+)", "Web app manifest", ...]
+```
+
+The `Link` header matters for API responses too: when a JSON response has a `Link: <...>; rel="next"` header, the suggestions for its top-level array paginate on it (see [Link headers](./definitions.md#link-headers)).
 
 ## How list detection works
 

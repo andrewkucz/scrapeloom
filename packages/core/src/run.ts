@@ -194,7 +194,7 @@ function placeholderDocument(): SourceDocument {
     url: "",
     safeUrl: "",
     baseUrl: "",
-    response: { url: "", status: 0, headers: {}, contentType: null },
+    response: { url: "", status: 0, headers: {}, contentType: null, links: [] },
     text: "",
     root: undefined,
     cache: new Map(),

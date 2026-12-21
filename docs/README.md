@@ -31,7 +31,7 @@
 ```text
 run(definition, { inputs?, url?, schema?, fetchOptions?, fetch? })    → data
 runWithReport(definition, { ...same, trace? })                          → { data, diagnostics, requests, fields, trace? }
-inspect(url | { content, url? }, { fetch?, request?, limit?, fetchRouteData? }) → { format, embedded, lists, tables, pagination, routeData, suggestions, ... }
+inspect(url | { content, url? }, { fetch?, request?, limit?, fetchEndpoints? }) → { format, embedded, lists, tables, pagination, routeData, linkedEndpoints, suggestions, ... }
 validateDefinition(definition)                                          → DefinitionIssue[]
 checkScraper(definition, { mode?, minCoverage?, timeout?, signal?, ... })   → { status, message, differences, coverage, error?, ... }
 checkScrapers(definitions, { concurrency?, ...same })                   → results, in order

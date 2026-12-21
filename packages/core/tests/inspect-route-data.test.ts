@@ -64,7 +64,7 @@ describe("inspect: route-data endpoints", () => {
     });
     const report = await inspect("https://shop.example/products/widget", {
       fetch,
-      fetchRouteData: true,
+      fetchEndpoints: true,
       request: { headers: { "X-Test": "1" } },
     });
     expect(calls.map((call) => call.url)).toEqual([
@@ -156,7 +156,7 @@ describe("inspect: route-data endpoints", () => {
     });
     const report = await inspect("https://shop.example/products/widget", {
       fetch,
-      fetchRouteData: true,
+      fetchEndpoints: true,
     });
     expect(report.routeData[0]!.status).toBe(404);
     expect(routeSuggestions(report)).toEqual([]);
@@ -171,7 +171,7 @@ describe("inspect: route-data endpoints", () => {
     });
     const report2 = await inspect("https://shop.example/products/widget", {
       fetch: broken.fetch,
-      fetchRouteData: true,
+      fetchEndpoints: true,
       request: { retry: 0 },
     });
     expect(report2.routeData[0]!.status).toBeNull();
@@ -184,7 +184,7 @@ describe("inspect: route-data endpoints", () => {
     });
     const report3 = await inspect("https://shop.example/products/widget", {
       fetch: fallback.fetch,
-      fetchRouteData: true,
+      fetchEndpoints: true,
     });
     expect(report3.routeData[0]!.status).toBe(200);
     expect(routeSuggestions(report3)).toEqual([]);
@@ -205,7 +205,7 @@ describe("inspect: route-data endpoints", () => {
     });
     const report = await inspect("https://nuxt.example/blog/hello", {
       fetch,
-      fetchRouteData: true,
+      fetchEndpoints: true,
     });
     // The preload link is the same payload; the prefetched one belongs to another page.
     expect(report.routeData).toMatchObject([
@@ -261,7 +261,7 @@ describe("inspect: route-data endpoints", () => {
     });
     const report = await inspect("https://kit.example/blog/hello/?tab=1", {
       fetch,
-      fetchRouteData: true,
+      fetchEndpoints: true,
     });
     expect(report.routeData).toMatchObject([
       {
@@ -302,7 +302,7 @@ describe("inspect: route-data endpoints", () => {
     });
     const report = await inspect("https://rr.example/products/1?color=red", {
       fetch,
-      fetchRouteData: true,
+      fetchEndpoints: true,
     });
     expect(report.routeData).toMatchObject([
       {
@@ -345,7 +345,7 @@ describe("inspect: route-data endpoints", () => {
     });
     const report = await inspect("https://remix.example/products/7", {
       fetch,
-      fetchRouteData: true,
+      fetchEndpoints: true,
     });
     expect(report.routeData).toMatchObject([
       {
@@ -382,7 +382,7 @@ describe("inspect: route-data endpoints", () => {
     });
     const report = await inspect("https://gatsby.example/blog/hello/", {
       fetch,
-      fetchRouteData: true,
+      fetchEndpoints: true,
     });
     expect(report.routeData).toMatchObject([
       {

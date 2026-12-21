@@ -525,6 +525,32 @@ Every pagination type stops when a page repeats, which prevents loops: for `next
 
 Pagination works on the root source, on named sources, and inside `follow`. `increment` and `cursor` need a URI template, not an extracted URL.
 
+### Link headers
+
+Many APIs (GitHub, WordPress, most REST APIs with page links) put the next page in an HTTP `Link` header ([RFC 8288](./standards.md#rfc-8288-web-linking)) rather than in the body: `Link: <https://api.example/items?page=2>; rel="next", <https://api.example/items?page=9>; rel="last"`. `from: "response"` (and `$response` in JSONata) exposes the header parsed, as `links: [{ href, rel, type?, title?, hreflang?, media?, anchor? }]`: targets resolved against the response URL, `rel` split into lowercase relation types, quoted parameters unescaped. A `next` extractor reads the `next` link from each page's response:
+
+```json
+{
+  "name": "repo-issues",
+  "source": {
+    "type": "json",
+    "url": "https://api.example/repos/acme/widgets/issues?per_page=50",
+    "pagination": {
+      "type": "next",
+      "next": { "from": "response", "jsonata": "links['next' in rel][0].href" },
+      "maxPages": 10
+    }
+  },
+  "extract": {
+    "all": true,
+    "fields": { "number": { "path": "/number" }, "title": { "path": "/title" } }
+  },
+  "example": [{ "number": 42, "title": "Crash on start" }]
+}
+```
+
+The last page has no `next` link, which ends pagination. `headers.link` in the same object is the raw header with secret-looking query parameters redacted; `links` is parsed from the unredacted header so its URLs can be followed.
+
 ### Link objects
 
 Hypermedia APIs often write links as objects rather than strings. Wherever an extractor produces a URL to fetch (`next` pagination and `follow` URLs), these values are accepted:
@@ -626,17 +652,17 @@ XPath 1.0 (via the [`xpath`](https://www.npmjs.com/package/xpath) package) over 
 
 The expression receives the context as `$`. Bindings:
 
-| Binding                        | Value                                                               |
-| ------------------------------ | ------------------------------------------------------------------- |
-| `$inputs`                      | Validated inputs.                                                   |
-| `$url`                         | The current document's final URL.                                   |
-| `$response`                    | `{ url, status, headers, contentType }` (secret headers redacted).  |
-| `$page`                        | The current page number (1-based).                                  |
-| `$<let name>`                  | `let` bindings.                                                     |
-| `$resolveUrl(url, base?)`      | Resolve against the document base URL.                              |
-| `$parseNumber(text, decimal?)` | The same parser as the `number` transform.                          |
-| `$parseDate(value, unit?)`     | ISO 8601 string, or undefined (same rules as the `date` transform). |
-| `$collapseWhitespace(text)`    | Collapses whitespace.                                               |
+| Binding                        | Value                                                                                                          |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `$inputs`                      | Validated inputs.                                                                                              |
+| `$url`                         | The current document's final URL.                                                                              |
+| `$response`                    | `{ url, status, headers, contentType, links }` (secret headers redacted; `links` is the parsed `Link` header). |
+| `$page`                        | The current page number (1-based).                                                                             |
+| `$<let name>`                  | `let` bindings.                                                                                                |
+| `$resolveUrl(url, base?)`      | Resolve against the document base URL.                                                                         |
+| `$parseNumber(text, decimal?)` | The same parser as the `number` transform.                                                                     |
+| `$parseDate(value, unit?)`     | ISO 8601 string, or undefined (same rules as the `date` transform).                                            |
+| `$collapseWhitespace(text)`    | Collapses whitespace.                                                                                          |
 
 JSONata returns a single value when a path matches exactly one item. Use `all: true` (or `[]` in the expression) when you always want an array. JSONata cannot run against an HTML element; select a value first, or use `from`. Expressions have a time limit, a stack-depth limit (500), and a sequence-length limit; see [Limits](#limits).
 
@@ -689,7 +715,7 @@ JSONata returns a single value when a path matches exactly one item. Use `all: t
 | `from`                       | Value                                                                                                                                                                         | Requires              |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
 | `"document"`                 | Root context of the current document (escapes nested scopes).                                                                                                                 |                       |
-| `"response"`                 | `{ url, status, headers, contentType }`.                                                                                                                                      |                       |
+| `"response"`                 | `{ url, status, headers, contentType, links }`, with `links` parsed from the [`Link` header](#link-headers).                                                                  |                       |
 | `"inputs"`                   | Validated inputs.                                                                                                                                                             |                       |
 | `"jsonLd"`                   | Every JSON-LD node (`@graph` flattened; nodes inherit the `@context`).                                                                                                        | HTML                  |
 | `"jsonScripts"`              | Every parsed `application/json`-style script value.                                                                                                                           | HTML                  |

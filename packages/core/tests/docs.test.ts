@@ -108,6 +108,25 @@ describe("documentation examples", () => {
     expect(await run(byName("spec-table"), { fetch })).toEqual({ Weight: "1 kg", Color: "Red" });
   });
 
+  test("repo-issues paginates on the Link header", async () => {
+    const first = "https://api.example/repos/acme/widgets/issues?per_page=50";
+    const { fetch, calls } = fixtureFetch({
+      [first]: json([{ number: 42, title: "Crash on start" }], {
+        headers: {
+          link: `<${first}&page=2>; rel="next", <${first}&page=2>; rel="last"`,
+        },
+      }),
+      [`${first}&page=2`]: json([{ number: 41, title: "Typo" }], {
+        headers: { link: `<${first}&page=1>; rel="prev first"` },
+      }),
+    });
+    expect(await run(byName("repo-issues"), { fetch })).toEqual([
+      { number: 42, title: "Crash on start" },
+      { number: 41, title: "Typo" },
+    ]);
+    expect(calls).toHaveLength(2);
+  });
+
   test("product-detail prefers JSON-LD and falls back to HTML", async () => {
     const { fetch } = fixtureFetch({
       "https://shop.example/w": html(`<html><head>
