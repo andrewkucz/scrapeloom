@@ -1,0 +1,48 @@
+{
+  "name": "playground",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ScrapeLoom playground: inspect pages, edit and run definitions with reports and health checks, and browse the curated catalog.",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "start": "NODE_ENV=production node server/index.ts",
+    "preview": "vp run build && vp run start"
+  },
+  "dependencies": {
+    "@codemirror/commands": "catalog:",
+    "@codemirror/lang-html": "catalog:",
+    "@codemirror/lang-json": "catalog:",
+    "@codemirror/lang-xml": "catalog:",
+    "@codemirror/lang-yaml": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/lint": "catalog:",
+    "@codemirror/search": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
+    "@hono/node-server": "catalog:",
+    "@hono/zod-validator": "catalog:",
+    "@lezer/highlight": "catalog:",
+    "@mozilla/readability": "catalog:",
+    "@scrapeloom/core": "workspace:^",
+    "@scrapeloom/definitions": "workspace:^",
+    "@tanstack/react-query": "catalog:",
+    "codemirror": "catalog:",
+    "hono": "catalog:",
+    "linkedom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@hono/vite-dev-server": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
