@@ -308,6 +308,10 @@ describe("documentation examples", () => {
       "https://svelte.example/blog/hello": html(
         `<script>{ __sveltekit_x = {}; const data = [{type:"data",data:{site:"Demo"}},{type:"data",data:{post:{title:"Hello",tags:["a","b"]}}}]; }</script>`,
       ),
+      "https://svelte.example/blog/hello/__data.json": text(
+        '{"type":"data","nodes":[{"type":"data","data":[{"site":1},"Demo"],"uses":{}},{"type":"data","data":[{"post":1},{"title":2,"tags":3},"Hello",[4,5],"a","b"],"uses":{}}]}',
+        "application/json",
+      ),
       "https://gatsby.example/blog/hello/": html(
         `<script>window.pagePath="/blog/hello/";</script>`,
       ),
@@ -321,7 +325,13 @@ describe("documentation examples", () => {
         `<script id="ng-state" type="application/json">{"1234":{"b":[{"id":1,"name":"Widget"}],"s":200}}</script>`,
       ),
     });
-    for (const name of ["sveltekit-post", "gatsby-post", "shopify-page", "angular-state"]) {
+    for (const name of [
+      "sveltekit-post",
+      "sveltekit-data",
+      "gatsby-post",
+      "shopify-page",
+      "angular-state",
+    ]) {
       expect(await run(byName(name), { fetch })).toEqual(byName(name).example);
     }
   });

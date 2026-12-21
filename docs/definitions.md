@@ -198,14 +198,24 @@ Every source has a `type` and an RFC 6570 `url` template:
 
 The response body is parsed into the root context.
 
-| `format`         | Behaviour                                                                                                                                                                                                                         |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auto` (default) | Detected from `Content-Type`: `text/x-script` → `turbo-stream`, `text/remix-deferred` → `remix-deferred`, `application/x-ndjson` / `jsonl` / `json-seq` → `ndjson`, JavaScript with a `callback(` body → `jsonp`. Otherwise JSON. |
-| `json`           | `JSON.parse`, after stripping a BOM and anti-hijacking prefixes (`)]}'`, `while(1);`, `for(;;);`).                                                                                                                                |
-| `ndjson`         | One JSON value per line, giving an array. RFC 7464 record separators are stripped.                                                                                                                                                |
-| `jsonp`          | Unwraps `callback({...})`.                                                                                                                                                                                                        |
-| `turbo-stream`   | React Router 7 / Remix single-fetch `.data` responses.                                                                                                                                                                            |
-| `remix-deferred` | Remix v1/v2 `defer()` responses. Deferred keys are resolved; rejected ones become `{ name, message }`.                                                                                                                            |
+| `format`         | Behaviour                                                                                                                                                                                                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto` (default) | Detected from `Content-Type`: `text/x-script` → `turbo-stream`, `text/remix-deferred` → `remix-deferred`, `text/sveltekit-data` → `devalue`, `application/x-ndjson` / `jsonl` / `json-seq` → `ndjson`, JavaScript with a `callback(` body → `jsonp`. Otherwise JSON. |
+| `json`           | `JSON.parse`, after stripping a BOM and anti-hijacking prefixes (`)]}'`, `while(1);`, `for(;;);`).                                                                                                                                                                   |
+| `ndjson`         | One JSON value per line, giving an array. RFC 7464 record separators are stripped.                                                                                                                                                                                   |
+| `jsonp`          | Unwraps `callback({...})`.                                                                                                                                                                                                                                           |
+| `turbo-stream`   | React Router 7 / Remix single-fetch `.data` responses.                                                                                                                                                                                                               |
+| `remix-deferred` | Remix v1/v2 `defer()` responses. Deferred keys are resolved; rejected ones become `{ name, message }`.                                                                                                                                                               |
+| `devalue`        | [devalue](https://github.com/sveltejs/devalue) responses: Nuxt `_payload.json` and SvelteKit `__data.json`. See below.                                                                                                                                               |
+
+**devalue.** Nuxt 3+ writes a prerendered route's payload to `<route>/_payload.json`, and SvelteKit serves a page's server `load` data at `<route>/__data.json` (`/__data.json` for the root). Both are devalue-encoded, so a plain JSON parse gives an array of indices. `"format": "devalue"` decodes them to the same shape as the matching [embedded kind](#embedded-data), so a definition can switch between the page and its data endpoint without changing its extractor:
+
+- A devalue array (Nuxt `_payload.json`) decodes like the `nuxt` kind: Nuxt reactivity wrappers (`Reactive`, `ShallowReactive`, `Ref`, …) are unwrapped, `EmptyRef` becomes `undefined`, `Date` becomes an ISO string, `Map` an object, and `Set` an array.
+- A SvelteKit envelope (`{ "type": "data", "nodes": [...] }`) decodes like the `sveltekit` kind, to `{ nodes, data }`: `nodes` holds each layout's and page's data in order (`null` for skipped or absent nodes), and `data` merges them, page data last.
+- When `load` returns promises, SvelteKit streams the response as `text/sveltekit-data`, one JSON value per line. Later `chunk` lines settle the promises, which are replaced by their values; a rejected promise becomes `{ name: "Error", message, ... }`, and one that never settles becomes `undefined`.
+- A SvelteKit redirect (`{ "type": "redirect", "location": ... }`) or a failed `load` in any node fails the source with `PARSE_FAILED`, naming the location or the error. The redirect is not followed.
+
+`auto` selects `devalue` only for `text/sveltekit-data`. A devalue array is otherwise indistinguishable from ordinary JSON, and `__data.json` is usually served as `application/json`, so set `"format": "devalue"` explicitly.
 
 ### `html`
 

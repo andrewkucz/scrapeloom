@@ -1043,6 +1043,29 @@ Rows become objects keyed by the header line. `filter` runs after `fields`, so i
 
 The `sveltekit` candidate is `{ nodes, data }`: `nodes` holds each layout's and page's `load` data, and `data` merges them. Responses that SvelteKit serialized for hydration (`data-sveltekit-fetched`) are separate `{ url, status, body }` candidates.
 
+SvelteKit also serves the same `load` data, without the HTML, at `__data.json` next to the page. It is devalue-encoded; `"format": "devalue"` decodes it into the same `{ nodes, data }` shape, so the extractor does not change:
+
+```json
+{
+  "name": "sveltekit-data",
+  "source": {
+    "type": "json",
+    "url": "https://svelte.example/blog/hello/__data.json",
+    "format": "devalue"
+  },
+  "extract": {
+    "fields": {
+      "title": { "path": "/data/post/title" },
+      "tags": { "path": "/data/post/tags" },
+      "site": { "path": "/data/site" }
+    }
+  },
+  "example": { "title": "Hello", "tags": ["a", "b"], "site": "Demo" }
+}
+```
+
+Promises returned from `load` are streamed as later lines of the response and are resolved in place. Nuxt's prerendered `_payload.json` files use the same format: `"format": "devalue"` decodes them to what the `nuxt` embedded kind gives for the page.
+
 ## 27. Gatsby page data
 
 ```json

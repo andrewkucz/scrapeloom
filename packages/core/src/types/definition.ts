@@ -162,9 +162,11 @@ export interface JsonSourceOptions {
    * Body format. `auto` (default) detects by `Content-Type` and falls back to
    * JSON. `ndjson` yields an array of lines; `jsonp` unwraps `callback(...)`;
    * `turbo-stream` decodes React Router 7 / Remix single-fetch `.data`
-   * responses; `remix-deferred` decodes Remix v1/v2 `defer()` responses.
+   * responses; `remix-deferred` decodes Remix v1/v2 `defer()` responses;
+   * `devalue` decodes Nuxt `_payload.json` and SvelteKit `__data.json`
+   * responses (SvelteKit's become `{ nodes, data }`).
    */
-  format?: "auto" | "json" | "ndjson" | "jsonp" | "turbo-stream" | "remix-deferred";
+  format?: "auto" | "json" | "ndjson" | "jsonp" | "turbo-stream" | "remix-deferred" | "devalue";
 }
 
 /** Options specific to `html` sources. */

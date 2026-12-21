@@ -483,7 +483,7 @@ function checkSource(
   if (type === "json" && source.format !== undefined) {
     checkEnum(
       source.format,
-      ["auto", "json", "ndjson", "jsonp", "turbo-stream", "remix-deferred"],
+      ["auto", "json", "ndjson", "jsonp", "turbo-stream", "remix-deferred", "devalue"],
       `${pointer}/format`,
       issue,
     );

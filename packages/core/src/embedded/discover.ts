@@ -1,7 +1,7 @@
 import type { CheerioAPI } from "cheerio/slim";
 import type { Element } from "domhandler";
 import { decodeAstroProps } from "../formats/astro.ts";
-import { decodeDevalue } from "../formats/devalue.ts";
+import { decodeDevalue, svelteKitPageData } from "../formats/devalue.ts";
 import { toPlainData } from "../formats/plain.ts";
 import { parseTextXScriptTurboStreamBody } from "../formats/turbo-stream.ts";
 import type { EmbeddedKind } from "../types/definition.ts";
@@ -331,16 +331,10 @@ function collectSvelteKit(script: string, result: DiscoveryResult): void {
       ? toPlainData((node as { data: unknown }).data)
       : null,
   );
-  const merged: Record<string, unknown> = {};
-  for (const data of nodeData) {
-    if (data && typeof data === "object" && !Array.isArray(data)) {
-      for (const [key, value] of Object.entries(data)) setOwn(merged, key, value);
-    }
-  }
   result.candidates.push({
     kind: "sveltekit",
     name: "kit.start",
-    value: { nodes: nodeData, data: merged },
+    value: svelteKitPageData(nodeData),
   });
 }
 

@@ -16,6 +16,7 @@ import { evaluateJsonata } from "../extract/jsonata.ts";
 import type { Scope } from "../extract/scope.ts";
 import { selectCandidates, selectRsc } from "../extract/select.ts";
 import { documentBaseUrl, isHttpUrl, linkTarget, resolveUrl } from "../extract/urls.ts";
+import { parseDevalueBody } from "../formats/devalue.ts";
 import { parseRemixDeferredBody } from "../formats/remix-deferred.ts";
 import { parseTextXScriptTurboStreamBody } from "../formats/turbo-stream.ts";
 import { toPlainData } from "../formats/plain.ts";
@@ -810,6 +811,7 @@ export function decodeJsonBody(
   if (resolved === "auto") {
     if (mediaType === "text/x-script") resolved = "turbo-stream";
     else if (mediaType === "text/remix-deferred") resolved = "remix-deferred";
+    else if (mediaType === "text/sveltekit-data") resolved = "devalue";
     else if (
       /^application\/(?:x-)?(?:nd|jsonl|jsonlines|json-seq)/.test(mediaType) ||
       mediaType === "application/jsonl"
@@ -829,6 +831,8 @@ export function decodeJsonBody(
       return toPlainData(parseTextXScriptTurboStreamBody(body));
     case "remix-deferred":
       return toPlainData(parseRemixDeferredBody(body));
+    case "devalue":
+      return parseDevalueBody(body);
     case "ndjson":
       return (
         body

@@ -1,6 +1,7 @@
 /**
  * Decoder for devalue's `stringify` / `unflatten` format (devalue 4–5), as used
- * by Nuxt 3's `<script id="__NUXT_DATA__">` and SvelteKit's data payloads.
+ * by Nuxt 3's `<script id="__NUXT_DATA__">` and `_payload.json`, and
+ * SvelteKit's `__data.json` data endpoint.
  * https://github.com/sveltejs/devalue
  *
  * The payload is a JSON array of values; the first entry is the root and
@@ -10,6 +11,7 @@
  * to their first argument — they are all reactivity/marker wrappers.
  */
 
+import { toPlainData } from "./plain.ts";
 import { setOwn } from "./safe.ts";
 
 const UNDEFINED = -1;
@@ -22,7 +24,10 @@ const NEGATIVE_ZERO = -6;
 /** Tags whose payload means "no value". */
 const EMPTY_TAGS = new Set(["EmptyRef", "EmptyShallowRef"]);
 
-export function decodeDevalue(parsed: unknown): unknown {
+/** Custom revivers by tag, called with the hydrated first argument (as devalue's `unflatten`). */
+export type DevalueRevivers = Record<string, (value: unknown) => unknown>;
+
+export function decodeDevalue(parsed: unknown, revivers?: DevalueRevivers): unknown {
   if (typeof parsed === "number") return special(parsed);
   if (!Array.isArray(parsed) || parsed.length === 0)
     throw new SyntaxError("Invalid devalue payload");
@@ -64,6 +69,8 @@ export function decodeDevalue(parsed: unknown): unknown {
       hydrated.set(index, result);
       return result;
     };
+    if (revivers && Object.hasOwn(revivers, tag))
+      return set(revivers[tag]!(args.length > 0 ? hydrate(args[0] as number) : undefined));
     switch (tag) {
       case "Date":
         return set(new Date(args[0] as string));
@@ -118,4 +125,119 @@ function special(index: number): unknown {
     default:
       throw new SyntaxError(`Invalid devalue special value ${index}`);
   }
+}
+
+/**
+ * Decodes a fetched devalue response into plain data:
+ *
+ * - a devalue array (Nuxt 3+ `_payload.json`, the same payload as
+ *   `__NUXT_DATA__`), with Nuxt reactivity wrappers unwrapped;
+ * - a SvelteKit `__data.json` envelope, `{ "type": "data", "nodes": [...] }`,
+ *   including the newline-delimited `text/sveltekit-data` form whose later
+ *   `{ "type": "chunk", "id", "data" | "error" }` lines settle streamed promises.
+ *   The result is `{ nodes, data }`, as the `sveltekit` embedded kind produces.
+ *
+ * @throws SyntaxError when the body is neither; Error for a SvelteKit redirect
+ *   or a failed `load`.
+ */
+export function parseDevalueBody(body: string): unknown {
+  let lines: unknown[];
+  try {
+    lines = [JSON.parse(body)];
+  } catch (error) {
+    // SvelteKit streams one JSON value per line; anything else is malformed.
+    const parts = body.split("\n").filter((line) => line.trim() !== "");
+    if (parts.length < 2) throw error;
+    lines = parts.map((line) => JSON.parse(line) as unknown);
+  }
+  const [first, ...rest] = lines;
+  if (lines.length === 1 && (Array.isArray(first) || typeof first === "number"))
+    return toPlainData(decodeDevalue(first));
+  if (first && typeof first === "object" && !Array.isArray(first)) {
+    const envelope = first as { type?: unknown };
+    if (envelope.type === "data" || envelope.type === "redirect" || envelope.type === "error")
+      return decodeSvelteKitData(envelope, rest);
+  }
+  throw new SyntaxError("Expected a devalue array or a SvelteKit data envelope");
+}
+
+interface SvelteKitChunk {
+  type: "chunk";
+  id: number;
+  data?: unknown;
+  error?: unknown;
+}
+
+function decodeSvelteKitData(envelope: { type?: unknown }, rest: unknown[]): unknown {
+  if (envelope.type === "redirect") {
+    const location = (envelope as { location?: unknown }).location;
+    throw new Error(`SvelteKit data request redirected to ${String(location)}`);
+  }
+  if (envelope.type === "error") throw svelteKitError(envelope);
+  const nodes = (envelope as { nodes?: unknown }).nodes;
+  if (!Array.isArray(nodes)) throw new SyntaxError('SvelteKit data envelope has no "nodes" array');
+
+  const chunks = new Map<number, SvelteKitChunk>();
+  for (const line of rest) {
+    const chunk = line as Partial<SvelteKitChunk> | null;
+    if (chunk?.type !== "chunk" || typeof chunk.id !== "number")
+      throw new SyntaxError("Invalid SvelteKit data chunk");
+    chunks.set(chunk.id, chunk as SvelteKitChunk);
+  }
+
+  // SvelteKit's `Promise` reducer encodes each pending promise as its numeric
+  // id; a later chunk line settles it. Unsettled promises become undefined.
+  const settled = new Map<number, unknown>();
+  const revivers: DevalueRevivers = {
+    Promise: (id) => {
+      if (typeof id !== "number") return undefined;
+      if (settled.has(id)) return settled.get(id);
+      settled.set(id, undefined); // A chunk never refers to its own promise.
+      const chunk = chunks.get(id);
+      let value: unknown;
+      if (chunk?.error !== undefined) {
+        const error = decodeDevalue(chunk.error, revivers);
+        value =
+          error && typeof error === "object" && !Array.isArray(error)
+            ? { name: "Error", ...error }
+            : { name: "Error", message: String(error) };
+      } else if (chunk) value = decodeDevalue(chunk.data, revivers);
+      settled.set(id, value);
+      return value;
+    },
+  };
+
+  const nodeData = nodes.map((node: unknown, index) => {
+    const { type, data } = (node ?? {}) as { type?: unknown; data?: unknown };
+    if (type === "error") throw svelteKitError(node as object, index);
+    if (type !== "data") return null;
+    return toPlainData(decodeDevalue(data, revivers)) ?? null;
+  });
+  return svelteKitPageData(nodeData);
+}
+
+function svelteKitError(envelope: object, node?: number): Error {
+  const { error, status } = envelope as { error?: { message?: unknown }; status?: unknown };
+  const message = typeof error?.message === "string" ? error.message : JSON.stringify(error);
+  return new Error(
+    `SvelteKit load failed${node === undefined ? "" : ` for node ${node}`}${typeof status === "number" ? ` (${status})` : ""}: ${message}`,
+  );
+}
+
+/**
+ * SvelteKit page data from each layout/page node's data (or `null`), in
+ * layout → page order: `{ nodes, data }`, where `data` merges the nodes with
+ * page data last, as SvelteKit's `$page.data` does.
+ */
+export function svelteKitPageData(nodes: unknown[]): {
+  nodes: unknown[];
+  data: Record<string, unknown>;
+} {
+  const merged: Record<string, unknown> = {};
+  for (const data of nodes) {
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      for (const [key, value] of Object.entries(data)) setOwn(merged, key, value);
+    }
+  }
+  return { nodes, data: merged };
 }
