@@ -50,7 +50,7 @@ See [docs/architecture.md](./docs/architecture.md) for how the engine is organiz
 
 ## Releases
 
-Maintainers release with `vp run release <patch|minor|major>`, which checks everything, bumps both packages to the same version, tags it, publishes to npm, and pushes. A GitHub Release with generated notes is created from the tag.
+Maintainers release with `vp run release <patch|minor|major>`, which requires an npm login (`vp pm login`), checks everything, bumps both packages to the same version, tags it, publishes to npm, and pushes. A GitHub Release with generated notes is created from the tag.
 
 ## License
 

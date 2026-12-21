@@ -6,7 +6,7 @@
  *   vp run release prerelease --preid beta
  *
  * Arguments are passed to bumpp (see bump.config.ts). Steps:
- * 1. Require a clean working tree.
+ * 1. Require a clean working tree and an npm login (`vp pm whoami`).
  * 2. Check, test, build and verify the packed packages (`release:check`).
  * 3. Bump both versions, commit "release vX.Y.Z" and tag vX.Y.Z (bumpp).
  * 4. Publish to npm. Prereleases go to the `next` dist-tag, not `latest`.
@@ -24,6 +24,16 @@ const output = (command: string, args: string[]) =>
 
 if (output("git", ["status", "--porcelain"])) {
   console.error("✗ Working tree is not clean. Commit or stash your changes first.");
+  process.exit(1);
+}
+
+// Check the npm login before anything is bumped or tagged, so a missing
+// login cannot leave a release commit and tag that exist only locally.
+try {
+  const user = output("vp", ["pm", "whoami"]);
+  console.log(`✓ Logged in to npm as ${user}`);
+} catch {
+  console.error("✗ Not logged in to npm. Run `vp pm login` first.");
   process.exit(1);
 }
 

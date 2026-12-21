@@ -23,6 +23,8 @@ export default defineConfig({
       release: { command: "vpx scripts/release.ts", cache: false },
       "release:dry": {
         command: [
+          // Publishing needs an npm login: fail before the slow checks, not after the bump.
+          "vp pm whoami",
           "vp run release:check",
           "vp pm publish -r --access public --dry-run --no-git-checks",
         ],
