@@ -633,13 +633,32 @@ function analyseHtml(
     if (seen.has(key)) continue;
     seen.add(key);
     const selector = embeddedSelector(candidate.kind, candidate.name);
-    // Several components with the same name (e.g. one per list row) are selected together.
-    if (candidate.kind === "livewire" && counts.get(key)! > 1) selector.all = true;
+    // Several components with the same name (e.g. one per list row), or several
+    // calls to one function (e.g. dataLayer pushes), are selected together.
+    if ((candidate.kind === "livewire" || candidate.kind === "call") && counts.get(key)! > 1)
+      selector.all = true;
+    if (candidate.kind === "call" && candidate.name) {
+      const values = discovery.candidates
+        .filter((other) => other.kind === "call" && other.name === candidate.name)
+        .map((other) => other.value);
+      const ecommerce = ecommerceProposal(candidate.name, values);
+      if (ecommerce) {
+        proposals.push({
+          title: ecommerce.title,
+          description: describe(ecommerce.data),
+          definition: draft(
+            `${name}-${slug(candidate.name)}-ecommerce`,
+            { type: "embedded-json", url, callee: candidate.name, match: ecommerce.match },
+            { path: ecommerce.path },
+          ),
+        });
+      }
+    }
     proposals.push({
       title: `${KIND_LABELS[candidate.kind] ?? candidate.kind}${candidate.name ? ` (${candidate.name})` : ""}`,
       description: describe(candidate.value),
       definition: draft(
-        `${name}-${slug(candidate.kind)}`,
+        `${name}-${slug(candidate.kind === "call" && candidate.name ? candidate.name : candidate.kind)}`,
         { type: "embedded-json", url, ...selector },
         candidate.kind === "next-data" ? { path: "/props/pageProps" } : {},
       ),
@@ -791,13 +810,59 @@ const KIND_LABELS: Record<string, string> = {
   livewire: "Livewire component",
   json: "JSON script",
   attribute: "JSON attribute",
+  call: "Script call arguments",
 };
+
+/**
+ * GA4 ecommerce data handed to analytics: `dataLayer.push({ event, ecommerce })`
+ * (Google Tag Manager) or `gtag("event", name, { items, ... })`. Selects the
+ * first such event by name.
+ */
+function ecommerceProposal(
+  callee: string,
+  values: readonly unknown[],
+): { title: string; match: string; path: string; data: unknown } | undefined {
+  const isObject = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === "object" && !Array.isArray(value);
+  if (callee === "dataLayer.push") {
+    const push = values.find((value) => isObject(value) && isObject(value.ecommerce)) as
+      | Record<string, unknown>
+      | undefined;
+    if (!push) return undefined;
+    const event = typeof push.event === "string" ? push.event : undefined;
+    return {
+      title: `Analytics ecommerce data (dataLayer.push${event ? ` ${event}` : ""})`,
+      match: event ? `event = ${JSON.stringify(event)}` : "$exists(ecommerce)",
+      path: "/ecommerce",
+      data: push.ecommerce,
+    };
+  }
+  if (callee === "gtag") {
+    const call = values.find(
+      (value) =>
+        Array.isArray(value) &&
+        value[0] === "event" &&
+        typeof value[1] === "string" &&
+        isObject(value[2]) &&
+        Array.isArray(value[2].items),
+    ) as [string, string, Record<string, unknown>] | undefined;
+    if (!call) return undefined;
+    return {
+      title: `Analytics ecommerce data (gtag ${call[1]})`,
+      match: `$[0] = "event" and $[1] = ${JSON.stringify(call[1])}`,
+      path: "/2",
+      data: call[2],
+    };
+  }
+  return undefined;
+}
 
 const TURBO_STREAM_MEDIA_TYPE = "text/vnd.turbo-stream.html";
 
 function embeddedSelector(kind: string, name: string | undefined): EmbeddedSelector {
   const selector: EmbeddedSelector = { kind: kind as EmbeddedSelector["kind"] & string };
   if (kind === "assignment" && name) return { variable: name };
+  if (kind === "call" && name) return { callee: name };
   if (kind === "livewire" && name) return { ...selector, match: `name = ${JSON.stringify(name)}` };
   if (kind === "json" && name && /^[A-Za-z][\w-]*$/.test(name))
     return { ...selector, selector: `script#${name}` };

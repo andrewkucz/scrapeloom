@@ -840,14 +840,15 @@ Output objects therefore always have a stable shape, unless you opt into `omit`.
 
 An embedded selector picks payloads from a page:
 
-| Option      | Description                                                                                                                                                                                                             |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`      | One kind or a list. All kinds by default.                                                                                                                                                                               |
-| `selector`  | A CSS selector restricting which elements are inspected.                                                                                                                                                                |
-| `attribute` | Reads JSON from this attribute (kind `attribute`). It implies the `attribute` kind when `kind` is not given.                                                                                                            |
-| `variable`  | JavaScript assignment targets, e.g. `"window.__INITIAL_STATE__"` (kind `assignment`). It implies the `assignment` kind when `kind` is not given. `window.`, `self.`, `globalThis.`, and `["..."]` forms are equivalent. |
-| `match`     | A JSONata predicate. Only candidates for which it is truthy are kept.                                                                                                                                                   |
-| `all`       | Return every matching candidate (an array) instead of the first.                                                                                                                                                        |
+| Option      | Description                                                                                                                                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`      | One kind or a list. All kinds by default.                                                                                                                                                                                   |
+| `selector`  | A CSS selector restricting which elements are inspected.                                                                                                                                                                    |
+| `attribute` | Reads JSON from this attribute (kind `attribute`). It implies the `attribute` kind when `kind` is not given.                                                                                                                |
+| `variable`  | JavaScript assignment targets, e.g. `"window.__INITIAL_STATE__"` (kind `assignment`). It implies the `assignment` kind when `kind` is not given. `window.`, `self.`, `globalThis.`, and `["..."]` forms are equivalent.     |
+| `callee`    | Functions whose call arguments to read, e.g. `"dataLayer.push"` (kind `call`). It implies the `call` kind when `kind` is not given; with `kind`, the list must include `call`. Callee forms are normalised like `variable`. |
+| `match`     | A JSONata predicate. Only candidates for which it is truthy are kept.                                                                                                                                                       |
+| `all`       | Return every matching candidate (an array) instead of the first.                                                                                                                                                            |
 
 | Kind           | Discovers                                                                                                                                                                                                                                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -868,8 +869,33 @@ An embedded selector picks payloads from a page:
 | `gatsby`       | `{ pagePath, pageDataUrl, compilationHash }` from `window.pagePath`. Gatsby keeps page data in `page-data.json`; `follow` the `pageDataUrl`.                                                                                                                                                                   |
 | `shopify`      | `ShopifyAnalytics.meta` (product, variants, page type, currency) and `ProductJson-*` / `data-product-json` scripts.                                                                                                                                                                                            |
 | `livewire`     | Laravel Livewire components: one candidate per component (`wire:snapshot` in Livewire 3, `wire:initial-data` in Livewire 2), as `{ name, id, version, parent, data, snapshot, effects }`, with Livewire 3 synthesized values decoded to plain JSON. The name is the component name. See [Livewire](#livewire). |
+| `call`         | Literal arguments of function calls in inline scripts, e.g. `dataLayer.push({...})`, anywhere in the script (inside functions and IIFEs too). The name is the normalised callee. See [Script calls](#script-calls). Reported **after every other kind**.                                                       |
 
 **Scripts are never executed.** JavaScript is parsed with acorn and only literal-shaped syntax is converted. That includes objects, arrays, strings, numbers, booleans, `null`, `undefined`, `NaN`, `Infinity`, `!0`/`!1`, unary `-`/`+`, string concatenation, template literals, `JSON.parse("<literal>")`, `new Date(<literal>)` (converted to an ISO string), `Object.freeze(...)`, and literal-only IIFEs such as `(function(a){return {x:a}})("v")`. Function values and non-literal expressions become `undefined` (dropped).
+
+### Script calls
+
+Many pages hand data to a function instead of assigning it: Google Tag Manager's `dataLayer.push({ event, ecommerce })`, GA4's `gtag("event", "view_item", {...})`, Drupal 7's `jQuery.extend(Drupal.settings, {...})`. A `call` candidate is one call expression whose callee is a plain dotted name:
+
+- **Value:** the argument when the call has exactly one, else the array of arguments. A non-literal argument (an identifier, a function, a computed value) is `null` in its position, so positions stay stable: `jQuery.extend(Drupal.settings, {...})` gives `[null, {...}]`. Inside a literal argument, non-literal values are dropped as usual. A call with no literal argument at all is skipped.
+- **With `callee`,** exactly those functions are read, whatever their arguments. `window.`, `self.`, `globalThis.`, and `["..."]` forms are equivalent (`window["dataLayer"].push` is `dataLayer.push`); other aliases are not (`$.extend` and `jQuery.extend` are different callees). Calls through computed names (`w[l].push(...)` in the GTM snippet) and `.call`/`.apply` are not resolved.
+- **Automatic discovery** (no `callee`) reads only `dataLayer.push`, `gtag`, and `jQuery.extend` / `$.extend` / `Object.assign` whose target is `Drupal.settings` or a state-like global (the names `assignment` discovers, e.g. `__APP__`), and only calls with an object or array argument. So `gtag("js", new Date())`, `require([...])`, and `self.__next_f.push(...)` (React Server Components, read by the [`rsc` source](#react-server-components)) are not candidates.
+- **Order:** `call` candidates come after every other kind, in document order, so a selector without `kind` picks the same first candidate it did before this kind existed. `"all": true` without `kind` does include them.
+
+```json
+{
+  "name": "datalayer-events",
+  "source": {
+    "type": "embedded-json",
+    "url": "https://shop.example/p/widget",
+    "callee": "dataLayer.push",
+    "match": "$exists(event)",
+    "all": true
+  },
+  "extract": { "jsonata": "[$.event]" },
+  "example": ["view_item"]
+}
+```
 
 All embedded values are normalized to plain JSON-friendly data: `Date` becomes an ISO string, `BigInt` a decimal string, `Map` an object, `Set` an array. Shared references stay shared, and cycles become `null`.
 

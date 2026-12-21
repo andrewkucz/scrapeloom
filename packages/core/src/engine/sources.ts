@@ -650,11 +650,13 @@ async function parseDocument(
     case "embedded-json": {
       const kinds = normalizeKinds(source.kind);
       const variables = typeof source.variable === "string" ? [source.variable] : source.variable;
+      const callees = typeof source.callee === "string" ? [source.callee] : source.callee;
       const options = {
         ...(kinds ? { kinds } : {}),
         ...(source.selector ? { selector: source.selector } : {}),
         ...(source.attribute ? { attribute: source.attribute } : {}),
         ...(variables ? { variables } : {}),
+        ...(callees ? { callees } : {}),
       };
       let values: unknown[];
       if (isJsonMedia(response.mediaType)) {

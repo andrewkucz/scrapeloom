@@ -394,7 +394,15 @@ export type EmbeddedKind =
    * Laravel Livewire components (`wire:snapshot` in v3, `wire:initial-data` in v2), one
    * candidate per component: `{ name, id, version, parent, data, snapshot, effects }`.
    */
-  | "livewire";
+  | "livewire"
+  /**
+   * Literal arguments of function calls in inline scripts, e.g. `dataLayer.push({...})`. The
+   * value is the argument when the call has one, else the arguments array (non-literal
+   * arguments are `null`). Automatic discovery reads only `dataLayer.push`, `gtag`, and
+   * `jQuery.extend`/`$.extend`/`Object.assign` into `Drupal.settings` or a state-like global,
+   * with object/array arguments; `callee` names the calls to read. Reported after every other kind.
+   */
+  | "call";
 
 /** Selects embedded structured data from a page. */
 export interface EmbeddedSelector {
@@ -409,6 +417,11 @@ export interface EmbeddedSelector {
    * Implies `kind: "assignment"` when set.
    */
   variable?: string | string[];
+  /**
+   * Functions whose literal call arguments to read, e.g. `"dataLayer.push"`.
+   * Implies `kind: "call"` when set.
+   */
+  callee?: string | string[];
   /** JSONata predicate evaluated against each candidate value; only truthy candidates are kept. */
   match?: string;
   /** Return every matching candidate (array) instead of the first. */

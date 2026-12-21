@@ -71,21 +71,94 @@ export function findScriptAssignments(
   script: string,
   accept: (name: string) => boolean,
 ): ScriptAssignment[] {
-  const program = parseProgram(script);
-  if (!program) return findAssignmentsByScanning(script, accept);
+  return scanScript(script, { assignment: accept }).assignments;
+}
 
-  const results: (ScriptAssignment & { start: number })[] = [];
+/** A call expression found in a script. */
+export interface ScriptCall {
+  /** Canonical callee with `window.`/`self.`/`globalThis.` removed, e.g. `dataLayer.push`. */
+  callee: string;
+  /** Converted arguments; a non-literal argument (identifier, function, ...) is `null`. */
+  args: unknown[];
+  /** Whether each argument was literal-convertible. */
+  literal: boolean[];
+}
+
+/** What {@link scanScript} looks for. */
+export interface ScanOptions {
+  /** Accepts canonical assignment targets; assignments are not collected when omitted. */
+  assignment?: (name: string) => boolean;
+  /**
+   * Accepts calls by canonical callee and the canonical dotted names of their
+   * arguments (`undefined` for arguments that are not plain names); calls are
+   * not collected when omitted. Arguments are converted only for accepted calls.
+   */
+  call?: (callee: string, argumentNames: readonly (string | undefined)[]) => boolean;
+}
+
+/**
+ * Finds assignments and calls in one parse of `script`. Assignments behave as
+ * in {@link findScriptAssignments}; calls are reported in source order, nested
+ * calls included (inside functions and IIFEs too). Calls are not found in
+ * scripts acorn cannot parse.
+ */
+export function scanScript(
+  script: string,
+  options: ScanOptions,
+): { assignments: ScriptAssignment[]; calls: ScriptCall[] } {
+  const acceptAssignment = options.assignment;
+  const acceptCall = options.call;
+  const program = parseProgram(script);
+  if (!program) {
+    return {
+      assignments: acceptAssignment ? findAssignmentsByScanning(script, acceptAssignment) : [],
+      calls: [],
+    };
+  }
+
+  const assignments: (ScriptAssignment & { start: number })[] = [];
+  const calls: (ScriptCall & { start: number })[] = [];
   walk(program, (node) => {
-    if (node.type === "AssignmentExpression" && node.operator === "=") {
-      const name = targetName(node.left);
-      if (name && accept(name)) pushConverted(results, name, node.right);
-    } else if (node.type === "VariableDeclarator" && node.init && node.id.type === "Identifier") {
-      const name = node.id.name as string;
-      if (accept(name)) pushConverted(results, name, node.init);
+    if (acceptAssignment) {
+      if (node.type === "AssignmentExpression" && node.operator === "=") {
+        const name = targetName(node.left);
+        if (name && acceptAssignment(name)) pushConverted(assignments, name, node.right);
+        return;
+      }
+      if (node.type === "VariableDeclarator" && node.init && node.id.type === "Identifier") {
+        const name = node.id.name as string;
+        if (acceptAssignment(name)) pushConverted(assignments, name, node.init);
+        return;
+      }
+    }
+    if (acceptCall && node.type === "CallExpression") {
+      const callee = targetName(node.callee);
+      if (!callee) return;
+      const argNodes = node.arguments as AnyNode[];
+      const names = argNodes.map((arg) =>
+        arg.type === "SpreadElement" ? undefined : targetName(arg),
+      );
+      if (!acceptCall(callee, names)) return;
+      const args: unknown[] = [];
+      const literal: boolean[] = [];
+      try {
+        for (const arg of argNodes) {
+          const value = arg.type === "SpreadElement" ? UNSUPPORTED : convert(arg, new Map());
+          literal.push(value !== UNSUPPORTED);
+          args.push(value === UNSUPPORTED || value === undefined ? null : value);
+        }
+      } catch {
+        // Pathological input (deep nesting, huge strings): skip this call.
+        return;
+      }
+      calls.push({ callee, args, literal, start: node.start });
     }
   });
-  // Report in source order.
-  return results.sort((a, b) => a.start - b.start).map(({ name, value }) => ({ name, value }));
+  const bySource = (a: { start: number }, b: { start: number }) => a.start - b.start;
+  return {
+    assignments: assignments.sort(bySource).map(({ name, value }) => ({ name, value })),
+    calls: calls.sort(bySource).map(({ callee, args, literal }) => ({ callee, args, literal })),
+  };
 }
 
 /** Finds string-literal arguments of calls to `callee` (e.g. `self.__next_f.push`). */

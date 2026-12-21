@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   discoverEmbeddedData,
+  inspect,
   run,
   runWithReport,
   ScraperSourceError,
   type ScraperDefinition,
+  validateDefinition,
 } from "../src/index.ts";
 import { fixtureFetch, html, text, failure } from "./helpers.ts";
 
@@ -287,5 +289,269 @@ describe("embedded data inside HTML extraction", () => {
       ["inertia", "app"],
       ["astro", "Counter"],
     ]);
+  });
+});
+
+const analyticsPage = `<!doctype html><html><head>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-TEST', { send_page_view: false });
+  gtag("event", "view_item", { currency: "USD", value: 19.99, items: [{ item_id: "W-1", item_name: "Widget" }] });
+</script>
+<script>
+  (function (w, d, s, l, i) {
+    w[l] = w[l] || [];
+    w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+  })(window, document, "script", "dataLayer", "GTM-TEST");
+</script>
+<script>
+  dataLayer.push({ ecommerce: null });
+  window.dataLayer.push({
+    event: "view_item",
+    ecommerce: { currency: "USD", value: 19.99, items: [{ item_id: "W-1", item_name: "Widget", price: 19.99 }] },
+    eventCallback: function () {},
+  });
+  window["dataLayer"].push({ event: "page_meta", pageType: "product", user: currentUser });
+  dataLayer.push(currentUser);
+</script>
+<script>jQuery.extend(Drupal.settings, { basePath: "/", pathPrefix: "", ajaxPageState: { theme: "bartik" } });</script>
+<script>Object.assign(window.__APP_CONFIG__, { locale: "en" }); Object.assign(target, { x: 1 }); $.extend(true, Drupal.settings, { extra: 1 });</script>
+<script>self.__next_f = self.__next_f || []; self.__next_f.push([1, "0:[\\"$\\",\\"div\\",null,{}]\\n"]);</script>
+<script>require(["app/main"], function (main) { main.start({ debug: false }); });</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Widget"}</script>
+<script>window.__INITIAL_STATE__ = { product: { id: 1 } };</script>
+</head><body></body></html>`;
+
+describe("call kind", () => {
+  const calls = fixtureFetch({
+    "https://site.test/analytics": html(analyticsPage),
+    "https://site.test/tracking.js": text(
+      'dataLayer.push({ event: "purchase", ecommerce: { transaction_id: "T1" } });',
+      "application/javascript",
+    ),
+  });
+  const callRun = (
+    selector: Omit<Extract<ScraperDefinition["source"], { type: "embedded-json" }>, "type" | "url">,
+    extract: ScraperDefinition["extract"] = {},
+    url = "https://site.test/analytics",
+  ) =>
+    run(
+      {
+        name: "calls",
+        source: { type: "embedded-json", url, ...selector },
+        extract,
+        example: null,
+      },
+      { fetch: calls.fetch },
+    );
+
+  test("automatic discovery reads only allowlisted callees, after every other kind", () => {
+    const candidates = discoverEmbeddedData(analyticsPage);
+    expect(candidates.map((candidate) => [candidate.kind, candidate.name])).toEqual([
+      ["json-ld", undefined],
+      ["assignment", "__INITIAL_STATE__"],
+      ["call", "gtag"],
+      ["call", "gtag"],
+      ["call", "dataLayer.push"],
+      ["call", "dataLayer.push"],
+      ["call", "dataLayer.push"],
+      ["call", "jQuery.extend"],
+      ["call", "Object.assign"],
+      ["call", "$.extend"],
+    ]);
+    // `gtag('js', new Date())` and `dataLayer.push(arguments)` carry no structured data;
+    // `w[l].push(...)` has no static callee; `require`, `main.start`, `__next_f.push`,
+    // and `Object.assign(target, ...)` are not allowlisted.
+    expect(candidates.filter((candidate) => candidate.kind === "call").map((c) => c.value)).toEqual(
+      [
+        ["config", "G-TEST", { send_page_view: false }],
+        [
+          "event",
+          "view_item",
+          {
+            currency: "USD",
+            value: 19.99,
+            items: [{ item_id: "W-1", item_name: "Widget" }],
+          },
+        ],
+        { ecommerce: null },
+        {
+          event: "view_item",
+          ecommerce: {
+            currency: "USD",
+            value: 19.99,
+            items: [{ item_id: "W-1", item_name: "Widget", price: 19.99 }],
+          },
+        },
+        { event: "page_meta", pageType: "product" },
+        [null, { basePath: "/", pathPrefix: "", ajaxPageState: { theme: "bartik" } }],
+        [null, { locale: "en" }],
+        [true, null, { extra: 1 }],
+      ],
+    );
+  });
+
+  test("adding the call kind does not change the first candidate", async () => {
+    expect(await callRun({})).toEqual({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "Widget",
+    });
+    const only = fixtureFetch({
+      "https://site.test/gtm": html(
+        `<script>dataLayer.push({event:"x"});</script><script>window.__STATE__ = {a: 1};</script>`,
+      ),
+    });
+    expect(
+      await run(
+        {
+          name: "first",
+          source: { type: "embedded-json", url: "https://site.test/gtm" },
+          extract: {},
+          example: null,
+        },
+        { fetch: only.fetch },
+      ),
+    ).toEqual({ a: 1 });
+  });
+
+  test("callee with all + match collects dataLayer events", async () => {
+    expect(
+      await callRun(
+        { callee: "dataLayer.push", match: "event = 'view_item'", all: true },
+        { jsonata: "$.ecommerce.items.item_id" },
+      ),
+    ).toEqual("W-1");
+    expect(await callRun({ callee: "dataLayer.push", all: true }, { jsonata: "$.event" })).toEqual([
+      "view_item",
+      "page_meta",
+    ]);
+    expect(
+      await callRun(
+        { callee: "dataLayer.push", match: "event = 'view_item'" },
+        { path: "/ecommerce/items/0/price" },
+      ),
+    ).toBe(19.99);
+  });
+
+  test("callee forms are equivalent and explicit callees read primitive arguments", async () => {
+    for (const callee of [
+      "dataLayer.push",
+      "window.dataLayer.push",
+      'window["dataLayer"].push',
+      "self.dataLayer.push",
+    ]) {
+      expect(await callRun({ callee, match: "event = 'page_meta'" }, { jsonata: "pageType" })).toBe(
+        "product",
+      );
+    }
+    // Explicit callees keep calls without structured arguments; non-literal arguments are null.
+    expect(
+      await callRun({ callee: "gtag", all: true }, { jsonata: "$map($, function($c) { $c[0] })" }),
+    ).toEqual(["js", "config", "event"]);
+    expect(await callRun({ callee: "gtag" })).toEqual(["js", null]);
+    // A call whose only arguments are non-literal is skipped.
+    expect(await callRun({ callee: "main.start" })).toEqual({ debug: false });
+  });
+
+  test("gtag events, Drupal 7 settings, and kind + callee lists", async () => {
+    expect(
+      await callRun(
+        { kind: "call", callee: ["gtag"], match: "$[1] = 'view_item'" },
+        { path: "/2/items/0/item_name" },
+      ),
+    ).toBe("Widget");
+    expect(
+      await callRun(
+        { callee: ["jQuery.extend", "$.extend"], all: true },
+        { jsonata: "$map($, function($c) { $c[-1] })" },
+      ),
+    ).toEqual([
+      { basePath: "/", pathPrefix: "", ajaxPageState: { theme: "bartik" } },
+      { extra: 1 },
+    ]);
+    expect(await callRun({ kind: "call", all: true }, { jsonata: "$count($)" })).toBe(8);
+  });
+
+  test("__next_f.push is only read when named explicitly", async () => {
+    const discovered = discoverEmbeddedData(analyticsPage, { kinds: ["call"] });
+    expect(discovered.some((candidate) => candidate.name?.includes("__next_f"))).toBe(false);
+    expect(await callRun({ callee: "self.__next_f.push" })).toEqual([1, '0:["$","div",null,{}]\n']);
+  });
+
+  test("JavaScript responses", async () => {
+    expect(
+      await callRun(
+        { callee: "dataLayer.push" },
+        { path: "/ecommerce/transaction_id" },
+        "https://site.test/tracking.js",
+      ),
+    ).toBe("T1");
+  });
+
+  test("validation of callee", () => {
+    const definition = (source: Record<string, unknown>) => ({
+      name: "d",
+      source: { type: "embedded-json", url: "https://x.test/", ...source },
+      extract: {},
+      example: null,
+    });
+    expect(validateDefinition(definition({ callee: "dataLayer.push" }))).toEqual([]);
+    expect(validateDefinition(definition({ kind: ["call", "json-ld"], callee: ["gtag"] }))).toEqual(
+      [],
+    );
+    expect(validateDefinition(definition({ callee: 1 })).map((issue) => issue.pointer)).toEqual([
+      "/source/callee",
+    ]);
+    expect(validateDefinition(definition({ callee: [] })).map((issue) => issue.pointer)).toEqual([
+      "/source/callee",
+    ]);
+    expect(
+      validateDefinition(definition({ kind: "assignment", callee: "gtag" })).map(
+        (issue) => issue.message,
+      ),
+    ).toEqual(['"callee" applies to the "call" kind; add "call" to "kind"']);
+    expect(
+      validateDefinition({
+        name: "d",
+        source: { type: "html", url: "https://x.test/" },
+        extract: { from: { embedded: { callee: "" } } },
+        example: null,
+      }).map((issue) => issue.pointer),
+    ).toEqual(["/extract/from/embedded/callee"]);
+  });
+
+  test("inspect() proposes the GA4 ecommerce data", async () => {
+    const report = await inspect("https://site.test/analytics", { fetch: calls.fetch });
+    expect(report.embedded).toContainEqual(
+      expect.objectContaining({
+        kind: "call",
+        name: "dataLayer.push",
+        selector: { callee: "dataLayer.push" },
+      }),
+    );
+    const ecommerce = report.suggestions.find(
+      (suggestion) => suggestion.title === "Analytics ecommerce data (dataLayer.push view_item)",
+    );
+    expect(ecommerce?.definition).toMatchObject({
+      name: "site-test-data-layer-push-ecommerce",
+      source: { callee: "dataLayer.push", match: 'event = "view_item"' },
+      extract: { path: "/ecommerce" },
+      example: { currency: "USD", items: [{ item_id: "W-1" }] },
+    });
+    const gtag = report.suggestions.find(
+      (suggestion) => suggestion.title === "Analytics ecommerce data (gtag view_item)",
+    );
+    expect(gtag?.definition).toMatchObject({
+      source: { callee: "gtag" },
+      extract: { path: "/2" },
+      example: { items: [{ item_id: "W-1" }] },
+    });
+    const pushes = report.suggestions.find(
+      (suggestion) => suggestion.title === "Script call arguments (dataLayer.push)",
+    );
+    expect(pushes?.definition.source).toMatchObject({ callee: "dataLayer.push", all: true });
   });
 });

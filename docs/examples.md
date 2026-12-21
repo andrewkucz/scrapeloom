@@ -56,6 +56,7 @@ const data = await run(definition, { inputs: {/* ... */} });
 - [43. Lazy Turbo Frames](#43-lazy-turbo-frames)
 - [44. Phoenix LiveView pages](#44-phoenix-liveview-pages)
 - [45. Stimulus values](#45-stimulus-values)
+- [46. Analytics data layers (`dataLayer.push`, `gtag`)](#46-analytics-data-layers-datalayerpush-gtag)
 
 ---
 
@@ -1694,3 +1695,42 @@ A LiveView's first response is a complete server render, so CSS is all you need:
 ```
 
 Stimulus controllers read typed values from `data-<controller>-<name>-value` attributes: `Array` and `Object` values are JSON, and `Number` and `Boolean` values are strings, so the `json`, `number`, and `boolean` transforms convert them.
+
+## 46. Analytics data layers (`dataLayer.push`, `gtag`)
+
+Shops hand product data to Google Tag Manager and GA4 by calling a function rather than assigning a variable: `dataLayer.push({ event: "view_item", ecommerce: { items: [...] } })`, often several times per page. The `call` kind reads the literal arguments of those calls; `callee` names the function.
+
+```json
+{
+  "name": "ga4-view-item",
+  "source": {
+    "type": "embedded-json",
+    "url": "https://shop.example/p/widget",
+    "callee": "dataLayer.push",
+    "match": "event = 'view_item'"
+  },
+  "extract": {
+    "fields": {
+      "currency": { "path": "/ecommerce/currency" },
+      "items": {
+        "path": "/ecommerce/items",
+        "all": true,
+        "fields": {
+          "id": { "path": "/item_id" },
+          "name": { "path": "/item_name" },
+          "price": { "path": "/price" }
+        }
+      }
+    }
+  },
+  "example": {
+    "currency": "USD",
+    "items": [{ "id": "W-1", "name": "Widget", "price": 19.99 }]
+  }
+}
+```
+
+- A call with one argument gives that argument; a call with several gives the arguments array, so `gtag("event", "view_item", {...})` is `["event", "view_item", {...}]` (`"callee": "gtag", "match": "$[1] = 'view_item'"`, then `{ "path": "/2/items" }`).
+- `"all": true` collects every matching push. `window.dataLayer.push` and `window["dataLayer"].push` are the same callee.
+- Drupal 7 merges its settings with `jQuery.extend(Drupal.settings, {...})`: `"callee": "jQuery.extend"` gives `[null, {...}]` (the target is not a literal), so read `{ "path": "/1" }`.
+- Without `callee`, automatic discovery reads only `dataLayer.push`, `gtag`, and `jQuery.extend` / `$.extend` / `Object.assign` into `Drupal.settings` or a state-like global. `inspect()` proposes GA4 ecommerce events it finds. See [Embedded data](./definitions.md#embedded-data).

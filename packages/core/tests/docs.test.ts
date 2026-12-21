@@ -355,6 +355,16 @@ describe("documentation examples", () => {
     }
   });
 
+  test("analytics data layer example", async () => {
+    const { fetch } = fixtureFetch({
+      "https://shop.example/p/widget": html(
+        `<script>window.dataLayer = window.dataLayer || []; dataLayer.push({ ecommerce: null });
+dataLayer.push({ event: "view_item", ecommerce: { currency: "USD", value: 19.99, items: [{ item_id: "W-1", item_name: "Widget", price: 19.99 }] } });</script>`,
+      ),
+    });
+    expect(await run(byName("ga4-view-item"), { fetch })).toEqual(byName("ga4-view-item").example);
+  });
+
   test("server-rendered UI examples: Livewire, Turbo, LiveView, Stimulus", async () => {
     const snapshot = {
       data: {

@@ -21,11 +21,15 @@ import { extractNextFlight } from "./rsc/next.ts";
 /**
  * Lists every embedded structured-data payload in an HTML document (JSON-LD,
  * JSON scripts, framework hydration state, JS assignments, ...), in document
- * order — useful for finding what an `embedded-json` source should select.
+ * order (`call` candidates last) — useful for finding what an `embedded-json`
+ * source should select.
  */
 export function discoverEmbeddedData(
   html: string,
-  options: Pick<DiscoveryOptions, "kinds" | "selector" | "attribute" | "variables"> = {},
+  options: Pick<
+    DiscoveryOptions,
+    "kinds" | "selector" | "attribute" | "variables" | "callees"
+  > = {},
 ): EmbeddedCandidate[] {
   return discoverEmbedded(loadHtml(html), options).candidates;
 }

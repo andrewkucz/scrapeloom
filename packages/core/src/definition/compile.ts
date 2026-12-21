@@ -119,7 +119,7 @@ const SOURCE_BASE_KEYS = ["type", "url", "variables", "request", "pagination"];
 const SOURCE_KEYS: Record<string, string[]> = {
   json: ["format"],
   html: [],
-  "embedded-json": ["kind", "selector", "attribute", "variable", "match", "all"],
+  "embedded-json": ["kind", "selector", "attribute", "variable", "callee", "match", "all"],
   rsc: ["mode", "select", "match", "all"],
   xml: [],
   text: [],
@@ -166,6 +166,7 @@ const EMBEDDED_KINDS = new Set([
   "gatsby",
   "shopify",
   "livewire",
+  "call",
 ]);
 const KIND_KEYS = [
   "css",
@@ -769,6 +770,14 @@ function checkEmbeddedSelector(
     if (!variables.every((v) => typeof v === "string" && v !== ""))
       issue(`${pointer}/variable`, '"variable" must be a string or array of strings');
   }
+  if (selector.callee !== undefined) {
+    const callees = Array.isArray(selector.callee) ? selector.callee : [selector.callee];
+    if (callees.length === 0 || !callees.every((c) => typeof c === "string" && c !== ""))
+      issue(`${pointer}/callee`, '"callee" must be a string or array of strings');
+    const kinds = selector.kind === undefined ? undefined : [selector.kind].flat();
+    if (kinds && !kinds.includes("call"))
+      issue(`${pointer}/callee`, '"callee" applies to the "call" kind; add "call" to "kind"');
+  }
   if (selector.match !== undefined) checkJsonataField(selector.match, `${pointer}/match`, issue);
   if (selector.all !== undefined && typeof selector.all !== "boolean")
     issue(`${pointer}/all`, '"all" must be a boolean');
@@ -983,7 +992,7 @@ function checkFrom(from: unknown, pointer: string, context: CheckContext): void 
   if (isObject(ref.embedded)) {
     checkKeys(
       ref.embedded as Record<string, unknown>,
-      new Set(["kind", "selector", "attribute", "variable", "match", "all"]),
+      new Set(["kind", "selector", "attribute", "variable", "callee", "match", "all"]),
       `${pointer}/embedded`,
       issue,
     );

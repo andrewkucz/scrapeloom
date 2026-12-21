@@ -726,6 +726,20 @@
           ],
           "description": "JavaScript assignment targets to read, e.g. `\"window.__INITIAL_STATE__\"`. Implies `kind: \"assignment\"` when set."
         },
+        "callee": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "Functions whose literal call arguments to read, e.g. `\"dataLayer.push\"`. Implies `kind: \"call\"` when set."
+        },
         "match": {
           "type": "string",
           "description": "JSONata predicate evaluated against each candidate value; only truthy candidates are kept."
@@ -760,7 +774,8 @@
         "angular",
         "gatsby",
         "shopify",
-        "livewire"
+        "livewire",
+        "call"
       ],
       "description": "Which embedded payload kinds to discover."
     },
@@ -2420,6 +2435,20 @@
           ],
           "description": "JavaScript assignment targets to read, e.g. `\"window.__INITIAL_STATE__\"`. Implies `kind: \"assignment\"` when set."
         },
+        "callee": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "Functions whose literal call arguments to read, e.g. `\"dataLayer.push\"`. Implies `kind: \"call\"` when set."
+        },
         "match": {
           "type": "string",
           "description": "JSONata predicate evaluated against each candidate value; only truthy candidates are kept."
@@ -3219,6 +3248,20 @@
             }
           ],
           "description": "JavaScript assignment targets to read, e.g. `\"window.__INITIAL_STATE__\"`. Implies `kind: \"assignment\"` when set."
+        },
+        "callee": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "Functions whose literal call arguments to read, e.g. `\"dataLayer.push\"`. Implies `kind: \"call\"` when set."
         },
         "match": {
           "type": "string",

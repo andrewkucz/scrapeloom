@@ -421,6 +421,7 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
   - `eval` and `new Function` are unsafe.
   - JSON5 and jsonrepair mis-handle minified literals; jsonrepair turns `!0` into `"!0"`.
   - Brace matching is brittle.
+- **Calls:** the `call` embedded kind reads the arguments of call expressions from the same parse as assignments (one acorn parse per script). Only the callee's static dotted name is matched and only the arguments are converted; the call itself is never performed, so `Object.assign(target, {...})` gives the source literal, not the merged object.
 - **Limitations:** values computed at runtime (function calls, non-literal identifiers) are unavailable and dropped.
 
 ## React Flight (React Server Components wire format)

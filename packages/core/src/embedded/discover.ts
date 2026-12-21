@@ -6,7 +6,7 @@ import { toPlainData } from "../formats/plain.ts";
 import { parseTextXScriptTurboStreamBody } from "../formats/turbo-stream.ts";
 import type { EmbeddedKind } from "../types/definition.ts";
 import { setOwn } from "../formats/safe.ts";
-import { findCallArguments, findScriptAssignments } from "./js-literal.ts";
+import { findCallArguments, findScriptAssignments, scanScript } from "./js-literal.ts";
 import { collectLivewire } from "./livewire.ts";
 import { parseJsonValue } from "./json-repair.ts";
 
@@ -39,6 +39,8 @@ export interface DiscoveryOptions {
   attribute?: string;
   /** Assignment targets to read (`assignment` kind). */
   variables?: readonly string[];
+  /** Callees whose literal arguments to read (`call` kind). */
+  callees?: readonly string[];
 }
 
 export const ALL_EMBEDDED_KINDS: readonly EmbeddedKind[] = [
@@ -59,6 +61,8 @@ export const ALL_EMBEDDED_KINDS: readonly EmbeddedKind[] = [
   "gatsby",
   "shopify",
   "livewire",
+  // Last: `call` candidates are reported after every other kind (see discoverEmbedded).
+  "call",
 ];
 
 const JSON_SCRIPT_TYPE = /^(?:application\/(?:[\w.+-]+\+)?json|text\/json)$/;
@@ -86,6 +90,17 @@ const IGNORED_NAMES = new Set([
   "__NEXT_P",
 ]);
 
+/**
+ * Callees read by automatic `call` discovery: analytics data layers and
+ * settings merged into a state global.
+ */
+const DATA_CALLEES = new Set(["dataLayer.push", "gtag"]);
+const MERGE_CALLEES = new Set(["jQuery.extend", "$.extend", "Object.assign"]);
+/** Merge targets read by automatic discovery besides state-like names (see STATE_NAME). */
+const SETTINGS_TARGETS = new Set(["Drupal.settings"]);
+/** Cheap pre-filter for automatic `call` discovery. */
+const CALL_HINT = /dataLayer|gtag|\.extend|Object\.assign/;
+
 const REACT_ROUTER_ENQUEUE = "window.__reactRouterContext.streamController.enqueue";
 
 /**
@@ -93,13 +108,12 @@ const REACT_ROUTER_ENQUEUE = "window.__reactRouterContext.streamController.enque
  * order. Never evaluates scripts.
  */
 export function discoverEmbedded($: CheerioAPI, options: DiscoveryOptions = {}): DiscoveryResult {
-  // `attribute` / `variable` imply their kind when no kinds are given explicitly.
-  const implied = options.attribute || options.variables?.length;
-  const kinds = new Set<EmbeddedKind>(options.kinds ?? (implied ? [] : ALL_EMBEDDED_KINDS));
-  if (options.attribute) kinds.add("attribute");
-  if (options.variables?.length) kinds.add("assignment");
-
+  const kinds = requestedKinds(options);
   const result: DiscoveryResult = { candidates: [], skipped: [] };
+  // `call` candidates are appended after all others, so a selector without
+  // `kind` keeps picking the same first candidate on pages that also push
+  // analytics data.
+  const calls: EmbeddedCandidate[] = [];
   const inScope = scopeFilter($, options.selector);
   const reactRouterStream: string[] = [];
   let reactRouterIndex = -1;
@@ -200,7 +214,7 @@ export function discoverEmbedded($: CheerioAPI, options: DiscoveryOptions = {}):
       collectShopify(content, result);
 
     const before = result.candidates.length;
-    collectAssignments(content, kinds, options.variables, result);
+    collectScript(content, kinds, options, result, calls);
     if (reactRouterIndex === -1) {
       reactRouterIndex = result.candidates.findIndex(
         (candidate, index) => index >= before && candidate.kind === "react-router",
@@ -244,39 +258,52 @@ export function discoverEmbedded($: CheerioAPI, options: DiscoveryOptions = {}):
     });
   }
 
+  result.candidates.push(...calls);
   return result;
 }
 
-/** Discovers assignments in a standalone JavaScript body (e.g. a `.js` response). */
+/** Discovers assignments and calls in a standalone JavaScript body (e.g. a `.js` response). */
 export function discoverEmbeddedInScript(
   script: string,
   options: DiscoveryOptions = {},
 ): DiscoveryResult {
-  // As in discoverEmbedded: `variable` implies the assignment kind when no kinds are given.
-  const implied = Boolean(options.variables?.length);
-  const kinds = new Set<EmbeddedKind>(options.kinds ?? (implied ? [] : ALL_EMBEDDED_KINDS));
-  if (implied) kinds.add("assignment");
+  const kinds = requestedKinds(options);
   const result: DiscoveryResult = { candidates: [], skipped: [] };
-  collectAssignments(script, kinds, options.variables, result);
+  const calls: EmbeddedCandidate[] = [];
+  collectScript(script, kinds, options, result, calls);
+  result.candidates.push(...calls);
   return result;
 }
 
-function collectAssignments(
+/** `attribute` / `variable` / `callee` imply their kind; without them or `kinds`, every kind. */
+function requestedKinds(options: DiscoveryOptions): Set<EmbeddedKind> {
+  const implied = options.attribute || options.variables?.length || options.callees?.length;
+  const kinds = new Set<EmbeddedKind>(options.kinds ?? (implied ? [] : ALL_EMBEDDED_KINDS));
+  if (options.attribute) kinds.add("attribute");
+  if (options.variables?.length) kinds.add("assignment");
+  if (options.callees?.length) kinds.add("call");
+  return kinds;
+}
+
+/** Collects assignments (into `result`) and calls (into `calls`) from one parse of a script. */
+function collectScript(
   script: string,
   kinds: ReadonlySet<EmbeddedKind>,
-  variables: readonly string[] | undefined,
+  options: DiscoveryOptions,
   result: DiscoveryResult,
+  calls: EmbeddedCandidate[],
 ): void {
-  const wanted = variables?.map(canonicalName);
+  const wanted = options.variables?.map(canonicalName);
   const auto = kinds.has("assignment") && !wanted?.length;
 
-  // Cheap pre-filter before parsing the script.
+  // Cheap pre-filters before parsing the script.
   const hints = [
     ...Object.keys(NAMED_ASSIGNMENTS).filter((name) => kinds.has(NAMED_ASSIGNMENTS[name]!)),
     ...(wanted?.map((name) => name.split(".").at(-1)!) ?? []),
   ];
-  if (!auto && !hints.some((hint) => script.includes(hint))) return;
-  if (auto && !/[=]/.test(script)) return;
+  const scanAssignments = auto ? /[=]/.test(script) : hints.some((hint) => script.includes(hint));
+  const callAccept = kinds.has("call") ? callFilter(script, options.callees) : undefined;
+  if (!scanAssignments && !callAccept) return;
 
   const accept = (name: string): boolean => {
     if (wanted?.length) return wanted.includes(name) || name in NAMED_ASSIGNMENTS;
@@ -285,7 +312,19 @@ function collectAssignments(
     return auto && !name.includes(".") && STATE_NAME.test(name);
   };
 
-  for (const assignment of findScriptAssignments(script, accept)) {
+  const scan = scanScript(script, {
+    ...(scanAssignments ? { assignment: accept } : {}),
+    ...(callAccept ? { call: callAccept.accept } : {}),
+  });
+  for (const call of scan.calls) {
+    if (!call.literal.some(Boolean)) continue;
+    const args = call.args.map(toPlainData);
+    // Automatic discovery only reports calls passing structured data.
+    if (callAccept!.auto && !args.some((arg) => arg !== null && typeof arg === "object")) continue;
+    calls.push({ kind: "call", name: call.callee, value: args.length === 1 ? args[0] : args });
+  }
+
+  for (const assignment of scan.assignments) {
     const named = NAMED_ASSIGNMENTS[assignment.name];
     const explicit = wanted?.includes(assignment.name) ?? false;
     const kind: EmbeddedKind = explicit ? "assignment" : (named ?? "assignment");
@@ -295,6 +334,38 @@ function collectAssignments(
     if (!explicit && (value === null || typeof value !== "object")) continue;
     result.candidates.push({ kind, name: assignment.name, value });
   }
+}
+
+/**
+ * Which calls to read: exactly `callees` when given, else the automatic
+ * allowlist (`dataLayer.push`, `gtag`, and `jQuery.extend` / `$.extend` /
+ * `Object.assign` into `Drupal.settings` or a state-like global). Returns
+ * `undefined` when the script cannot contain a wanted call.
+ */
+function callFilter(
+  script: string,
+  callees: readonly string[] | undefined,
+):
+  | { auto: boolean; accept: (callee: string, names: readonly (string | undefined)[]) => boolean }
+  | undefined {
+  if (callees?.length) {
+    const wanted = new Set(callees.map(canonicalName));
+    if (![...wanted].some((callee) => script.includes(callee.split(".").at(-1)!))) return undefined;
+    return { auto: false, accept: (callee) => wanted.has(callee) };
+  }
+  if (!CALL_HINT.test(script)) return undefined;
+  return {
+    auto: true,
+    accept: (callee, names) => {
+      if (DATA_CALLEES.has(callee)) return true;
+      if (!MERGE_CALLEES.has(callee)) return false;
+      // `jQuery.extend(true, target, ...)` deep-merges: the target is the second argument.
+      const target = callee.endsWith(".extend") ? (names[0] ?? names[1]) : names[0];
+      if (target === undefined) return false;
+      if (SETTINGS_TARGETS.has(target)) return true;
+      return !target.includes(".") && !IGNORED_NAMES.has(target) && STATE_NAME.test(target);
+    },
+  };
 }
 
 /**

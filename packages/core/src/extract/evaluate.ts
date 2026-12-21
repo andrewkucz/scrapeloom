@@ -463,11 +463,14 @@ async function resolveFrom(from: DataReference, context: unknown, scope: Scope):
       selector.kind === undefined ? undefined : ([] as EmbeddedKind[]).concat(selector.kind);
     const variables =
       selector.variable === undefined ? undefined : ([] as string[]).concat(selector.variable);
+    const callees =
+      selector.callee === undefined ? undefined : ([] as string[]).concat(selector.callee);
     const result = discoverEmbedded(doc.$, {
       ...(kinds ? { kinds } : {}),
       ...(selector.selector ? { selector: selector.selector } : {}),
       ...(selector.attribute ? { attribute: selector.attribute } : {}),
       ...(variables ? { variables } : {}),
+      ...(callees ? { callees } : {}),
     });
     return selectCandidates(
       result.candidates.map((candidate) => candidate.value),
