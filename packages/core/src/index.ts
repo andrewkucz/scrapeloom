@@ -39,6 +39,7 @@ export type {
   LiveViewDetection,
   LivewireDetection,
   PaginationCandidate,
+  RouteDataEndpoint,
   TableCandidate,
   TurboDetection,
 } from "./inspect/index.ts";

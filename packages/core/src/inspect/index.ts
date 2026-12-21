@@ -50,6 +50,7 @@ import {
   type LivewireDetection,
   type TurboDetection,
 } from "./frameworks.ts";
+import { discoverRouteData, type RouteDataEndpoint } from "./route-data.ts";
 import { describe, findJsonArrays, type JsonArrayCandidate, trimExample } from "./summarize.ts";
 
 export type {
@@ -59,6 +60,7 @@ export type {
   LiveViewDetection,
   LivewireDetection,
   PaginationCandidate,
+  RouteDataEndpoint,
   TableCandidate,
   TurboDetection,
 };
@@ -72,6 +74,15 @@ export interface InspectOptions {
   request?: RequestDefinition;
   /** Maximum number of suggestions. Default `8`. */
   limit?: number;
+  /**
+   * Fetch the route-data endpoints found in the page (`report.routeData`:
+   * Next.js data routes, Nuxt payloads, SvelteKit `__data.json`, ...) and
+   * propose definitions that read them, verified against those responses.
+   * One extra request per endpoint, with the same `fetch`, `fetchOptions`,
+   * and `request` settings; a failed request only leaves the endpoint
+   * without a suggestion. Default `false`: `inspect()` makes one request.
+   */
+  fetchRouteData?: boolean;
 }
 
 /** Content to analyse without fetching. */
@@ -136,6 +147,13 @@ export interface InspectReport {
   jsonArrays: JsonArrayCandidate[];
   /** Server-rendered UI frameworks (Livewire, Phoenix LiveView, Hotwire Turbo) found in the page. */
   frameworks: FrameworkDetection[];
+  /**
+   * Endpoints serving this page's data as a separate response (Next.js data
+   * routes, Nuxt `_payload.json`, SvelteKit `__data.json`, React Router
+   * `.data`, Remix `?_data=`, Gatsby `page-data.json`), derived from
+   * evidence in the page. Listed whether or not they were fetched.
+   */
+  routeData: RouteDataEndpoint[];
   /** Payloads that looked like data but could not be decoded. */
   skipped: string[];
 }
@@ -184,6 +202,7 @@ export async function inspect(
     pagination: [],
     jsonArrays: [],
     frameworks: [],
+    routeData: [],
     skipped: [],
   };
 
@@ -300,7 +319,8 @@ export async function inspect(
       });
   }
 
-  report.suggestions = await verify(proposals, fetched, options.limit ?? 8);
+  const endpoints = options.fetchRouteData ? await fetchRouteData(report.routeData, options) : [];
+  report.suggestions = await verify(proposals, fetched, endpoints, options.limit ?? 8);
   return report;
 }
 
@@ -322,18 +342,32 @@ interface Proposal {
   definition: ScraperDefinition;
   /** Added after the example is computed (it needs further requests). */
   pagination?: SourceDefinition["pagination"];
+  /** Reads this endpoint: verified against its response, and dropped when it was not fetched. */
+  routeData?: RouteDataEndpoint;
 }
 
 const NOT_ERROR_STATUSES = Array.from({ length: 300 }, (_, index) => index + 300);
 
-async function fetchPage(url: string, options: InspectOptions): Promise<FetchedPage> {
+async function fetchPage(
+  url: string,
+  options: InspectOptions,
+  accept?: string,
+): Promise<FetchedPage> {
+  const headers = options.request?.headers ?? {};
   const definition: ScraperDefinition = {
     name: "inspect",
     source: {
       type: "text",
       url: templateSafe(url),
       // Report blocks and error pages instead of failing on them.
-      request: { ...options.request, detectBotProtection: false, acceptStatus: NOT_ERROR_STATUSES },
+      request: {
+        ...options.request,
+        ...(accept && !Object.keys(headers).some((name) => name.toLowerCase() === "accept")
+          ? { headers: { ...headers, Accept: accept } }
+          : {}),
+        detectBotProtection: false,
+        acceptStatus: NOT_ERROR_STATUSES,
+      },
     },
     extract: { fields: { body: {}, response: { from: "response" } } },
     limits: { maxRequests: 1 },
@@ -361,6 +395,30 @@ async function fetchPage(url: string, options: InspectOptions): Promise<FetchedP
     body: result.body ?? "",
   };
 }
+
+/**
+ * Fetches each route-data endpoint (concurrently), recording its status in
+ * the report. Failures are recorded as `status: null`, never thrown.
+ */
+async function fetchRouteData(
+  endpoints: RouteDataEndpoint[],
+  options: InspectOptions,
+): Promise<FetchedPage[]> {
+  const pages = await Promise.all(
+    endpoints.map(async (endpoint) => {
+      try {
+        const page = await fetchPage(endpoint.url, options, ROUTE_DATA_ACCEPT);
+        endpoint.status = page.status;
+        return page.status < 400 ? page : undefined;
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  return pages.filter((page): page is FetchedPage => page !== undefined);
+}
+
+const ROUTE_DATA_ACCEPT = "application/json, */*;q=0.8";
 
 function contentPage(target: InspectContent): FetchedPage {
   const url = target.url ?? "https://example.com/";
@@ -441,6 +499,8 @@ function analyseHtml(
     selector: embeddedSelector(candidate.kind, candidate.name),
   }));
   report.frameworks = detectFrameworks($, discovery.candidates, baseUrl);
+  const routeData = discoverRouteData($, discovery.candidates, page.finalUrl, baseUrl);
+  report.routeData = routeData.map((proposal) => proposal.endpoint);
 
   // 1. JSON-LD, grouped by type.
   // Short type name → the raw `@type` strings it was written as (`Product`, `https://schema.org/Product`).
@@ -508,6 +568,20 @@ function analyseHtml(
         { type: "embedded-json", url, ...selector },
         candidate.kind === "next-data" ? { path: "/props/pageProps" } : {},
       ),
+    });
+  }
+
+  // 2b. The same data from the framework's route-data endpoint (verified only when fetched).
+  for (const proposal of routeData) {
+    proposals.push({
+      title: proposal.title,
+      description: proposal.description,
+      definition: draft(
+        `${name}-${slug(proposal.endpoint.framework)}-route-data`,
+        proposal.source,
+        proposal.extract,
+      ),
+      routeData: proposal.endpoint,
     });
   }
 
@@ -656,20 +730,31 @@ function draft(name: string, source: SourceDefinition, extract: Extractor): Scra
   return { name, source, extract, example: null };
 }
 
-/** Runs each proposal against the fetched content; keeps those that produce data. */
+/**
+ * Runs each proposal against the fetched content; keeps those that produce
+ * data. Route-data proposals run against the page plus their endpoint's
+ * response, and are dropped when the endpoint was not fetched.
+ */
 async function verify(
   proposals: Proposal[],
   page: FetchedPage,
+  endpoints: FetchedPage[],
   limit: number,
 ): Promise<InspectSuggestion[]> {
-  const fetch = replayFetch(page);
+  const fetch = replayFetch([page]);
   const suggestions: InspectSuggestion[] = [];
   const names = new Map<string, number>();
   for (const proposal of proposals) {
     if (suggestions.length >= limit) break;
     let output: unknown;
+    let proposalFetch = fetch;
+    if (proposal.routeData) {
+      const endpoint = endpoints.find((item) => item.url === proposal.routeData!.url);
+      if (!endpoint) continue;
+      proposalFetch = replayFetch([page, endpoint]);
+    }
     try {
-      output = await run(proposal.definition, { fetch });
+      output = await run(proposal.definition, { fetch: proposalFetch });
     } catch {
       continue;
     }
@@ -692,25 +777,29 @@ async function verify(
   return suggestions;
 }
 
-/** Serves the fetched page for its URL(s) and 404s everything else. */
-function replayFetch(page: FetchedPage): FetchLike {
-  const urls = new Set([page.url, page.finalUrl, templateSafe(page.url)]);
-  // The engine requests the normalized URL (percent-encoded spaces, non-ASCII, ...).
-  for (const url of Array.from(urls)) {
-    try {
-      urls.add(new URL(url).href);
-    } catch {
-      // Not absolute.
+/** Serves the fetched pages for their URL(s) and 404s everything else. */
+function replayFetch(pages: FetchedPage[]): FetchLike {
+  const byUrl = new Map<string, FetchedPage>();
+  for (const page of pages) {
+    const urls = new Set([page.url, page.finalUrl, templateSafe(page.url)]);
+    // The engine requests the normalized URL (percent-encoded spaces, non-ASCII, ...).
+    for (const url of Array.from(urls)) {
+      try {
+        urls.add(new URL(url).href);
+      } catch {
+        // Not absolute.
+      }
     }
+    for (const url of urls) if (!byUrl.has(url)) byUrl.set(url, page);
   }
-  const type = page.mediaType || "text/html";
   return async (url) => {
-    const known = urls.has(url);
-    const response = new Response(known ? page.body : "not found", {
-      status: known ? 200 : 404,
-      headers: { "content-type": known ? `${type}; charset=utf-8` : "text/plain" },
+    const page = byUrl.get(url);
+    const type = page?.mediaType || "text/html";
+    const response = new Response(page ? page.body : "not found", {
+      status: page ? 200 : 404,
+      headers: { "content-type": page ? `${type}; charset=utf-8` : "text/plain" },
     });
-    Object.defineProperty(response, "url", { value: known ? page.finalUrl : url });
+    Object.defineProperty(response, "url", { value: page ? page.finalUrl : url });
     return response;
   };
 }

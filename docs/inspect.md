@@ -37,6 +37,7 @@ const definition = report.suggestions[0]!.definition; // valid, runnable, with a
 | `tables`                            | Tables with their selectors, row counts, and column names.                                                                                                                                                                                                                                                 |
 | `pagination`                        | "Next page" links (`rel=next`, "Next ›" labels, `.next` classes), with an extractor and the URL each resolves to.                                                                                                                                                                                          |
 | `frameworks`                        | Server-rendered UI frameworks: Livewire (version, components with name, id, and parent, update endpoint), Phoenix LiveView (views, LiveComponent count, stream containers), and Hotwire Turbo (frames with their `src` and `loading`, stream actions, live stream sources). Each has a one-line `summary`. |
+| `routeData`                         | Endpoints that serve the page's data as a separate response (Next.js data routes, Nuxt `_payload.json`, SvelteKit `__data.json`, React Router `.data`, Remix `?_data=`, Gatsby `page-data.json`), as `{ framework, url, format, summary, status }`. See [Route-data endpoints](#route-data-endpoints).     |
 | `jsonArrays`                        | For JSON responses: arrays of objects, by JSON Pointer, with their item keys.                                                                                                                                                                                                                              |
 | `skipped`                           | Payloads that looked like data but could not be decoded.                                                                                                                                                                                                                                                   |
 | `suggestions`                       | Verified definitions, most useful first (structured data → framework state, including one per Livewire component name → Turbo Stream actions → RSC → lists → tables → metadata).                                                                                                                           |
@@ -91,14 +92,59 @@ const report = await inspect({
 
 ## Options
 
-| Option         | Description                                                                         |
-| -------------- | ----------------------------------------------------------------------------------- |
-| `fetch`        | A custom fetch (proxy, cache, fixtures).                                            |
-| `fetchOptions` | `RequestInit` merged into the request, as with `run()`.                             |
-| `request`      | Declarative request settings for the page fetch: `headers`, `timeout`, `retry`, ... |
-| `limit`        | Maximum suggestions (default `8`).                                                  |
+| Option           | Description                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `fetch`          | A custom fetch (proxy, cache, fixtures).                                                                                              |
+| `fetchOptions`   | `RequestInit` merged into the request, as with `run()`.                                                                               |
+| `request`        | Declarative request settings for the page fetch: `headers`, `timeout`, `retry`, ...                                                   |
+| `limit`          | Maximum suggestions (default `8`).                                                                                                    |
+| `fetchRouteData` | Also fetch the [route-data endpoints](#route-data-endpoints) in `routeData` and propose definitions that read them (default `false`). |
 
-`inspect()` makes exactly one request, the page itself. Suggestions are verified against that response; nothing else is fetched. For the same reason, Turbo Frames that load from a `src` are reported in `frameworks` rather than proposed; follow them as in [Lazy Turbo Frames](./examples.md#43-lazy-turbo-frames).
+By default `inspect()` makes exactly one request, the page itself. Suggestions are verified against that response; nothing else is fetched. For the same reason, Turbo Frames that load from a `src` are reported in `frameworks` rather than proposed; follow them as in [Lazy Turbo Frames](./examples.md#43-lazy-turbo-frames). `fetchRouteData: true` is the one exception: it adds one request per route-data endpoint.
+
+## Route-data endpoints
+
+SSR frameworks serve the data behind a page as a separate response, used for client-side navigation. It is often a cleaner target than the HTML, and the same URL pattern works for every page of the site. `inspect()` derives the endpoint for the inspected page and lists it in `routeData`, only when the page shows that the endpoint exists:
+
+| `framework`    | Endpoint                                                                                                        | Evidence in the page                                                                                                   | `format`       |
+| -------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `next`         | `[basePath]/_next/data/<buildId>[/<locale>]<path>.json[?query]` (`/index.json` for the root)                    | `__NEXT_DATA__` with `gssp` or `gsp` (`getServerSideProps` / `getStaticProps`); not for `autoExport` or fallback pages | `json`         |
+| `nuxt`         | `<path>/_payload.json?<hash>`                                                                                   | `__NUXT_DATA__`'s `data-src`, or a `preload`/`prefetch`/`modulepreload` link to this page's payload                    | `devalue`      |
+| `sveltekit`    | `<path without trailing slash>/__data.json[?query]` (`/__data.json` for the root)                               | server `load` data in the start script                                                                                 | `devalue`      |
+| `react-router` | `<path>.data[?query]` (`/_root.data` for the root, under the `basename`)                                        | `__reactRouterContext`, unless `isSpaMode`                                                                             | `turbo-stream` |
+| `remix`        | `?_data=<route id>` (the deepest route in `loaderData`), or `<path>.data` with the `v3_singleFetch` future flag | `__remixContext`                                                                                                       | `json`         |
+| `gatsby`       | `/page-data/<path>/page-data.json`                                                                              | `window.pagePath` (the `gatsby` embedded kind)                                                                         | `json`         |
+
+Nothing is guessed. A Nuxt page without a `data-src` or payload link has no `_payload.json` (only prerendered routes do), and a Next.js page whose path does not end with its route (a rewrite) is skipped, because its data route cannot be derived.
+
+Listing an endpoint does not fetch it, so `status` is `null`. With `fetchRouteData: true`, `inspect()` fetches each endpoint with the same `fetch`, `fetchOptions`, and `request` settings as the page (asking for JSON unless `request.headers` sets `Accept`), records its `status`, and proposes a definition that reads it. The proposal is verified like every other suggestion, against the endpoint's response, and appears right after the page's own framework data. An endpoint that fails (an error status, a network error, or a response the source cannot decode) gets no suggestion; it never fails `inspect()`.
+
+```ts
+const report = await inspect("https://shop.example/products/widget", { fetchRouteData: true });
+report.routeData;
+// [{ framework: "next", url: "https://shop.example/_next/data/x7Kd.../products/widget.json",
+//    format: "json", status: 200, summary: "Next.js data route (getServerSideProps): ..." }]
+```
+
+The Next.js build id changes on every deploy, so a definition with the data URL written out breaks at the next deploy. The suggestion fetches the page instead, reads the build id from its `__NEXT_DATA__`, and follows the data route:
+
+```json
+{
+  "name": "shop-example-next-route-data",
+  "source": { "type": "html", "url": "https://shop.example/products/widget" },
+  "extract": {
+    "follow": {
+      "type": "json",
+      "url": "https://shop.example/_next/data/{buildId}/products/widget.json",
+      "variables": { "buildId": { "from": "nextData", "path": "/buildId" } }
+    },
+    "extract": { "path": "/pageProps" }
+  },
+  "example": null
+}
+```
+
+To read sibling pages, keep the page fetch (any page of the site carries the build id, so a cheap one works) and make the path after `{buildId}` an input. The other frameworks' endpoints contain nothing deploy-specific (Nuxt's `?<hash>` query is a cache key), so their suggestions read the endpoint directly with a `json` source and the `format` from the table; the `devalue` and `turbo-stream` formats decode to the same shape as the matching [embedded kind](./definitions.md#embedded-data).
 
 ## How list detection works
 
