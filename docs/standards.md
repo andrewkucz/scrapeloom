@@ -37,6 +37,7 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 | JavaScript literals         | ECMAScript grammar (ESTree AST)                                                         | Adopted for safe literal parsing                         |
 | React Flight / RSC          | React's Flight wire format (unspecified)                                                | Adopted, de facto format                                 |
 | Server-rendered UI state    | Livewire snapshots, Hotwire Turbo Streams/Frames, Phoenix LiveView markup (unspecified) | Adopted, de facto formats (LiveView: detection only)     |
+| Query caches                | TanStack Query dehydrated state, v4–v5; tRPC, superjson (unspecified)                   | Adopted, de facto format (`dehydratedQueries` transform) |
 | Hypermedia JSON APIs        | JSON:API 1.1 (and 1.0)                                                                  | Adopted (`jsonApi` transform, link objects)              |
 | Linked-data collections     | ActivityStreams 2.0 collections (ActivityPub)                                           | Adopted for collections and paging (no AS2 vocabulary)   |
 | Discovery documents         | llms.txt (llmstxt.org proposal)                                                         | Adopted (`llmsTxt` transform)                            |
@@ -463,6 +464,22 @@ None of these has a specification beyond its framework's implementation and docu
 - **Hotwire Turbo Frames**: https://turbo.hotwired.dev/reference/frames. `<turbo-frame id src loading>`; frame requests carry a `Turbo-Frame: <id>` header, which turbo-rails uses to render only the frame.
 - **Phoenix LiveView** (0.18 – 1.x): https://hexdocs.pm/phoenix_live_view. Detected by `data-phx-main` / `data-phx-session` (views), `data-phx-parent-id`, `data-phx-sticky`, `data-phx-component` (LiveComponents), and `phx-update="stream"` (streams). `data-phx-session` / `data-phx-static` are signed `Phoenix.Token`s carrying Erlang terms for the server and are deliberately not decoded; updates are diffs over the LiveView channel protocol (WebSocket or long polling), which is not implemented.
 - **Stimulus values** (Stimulus 2–3): https://stimulus.hotwired.dev/reference/values. `data-<controller>-<name>-value` attributes; `Array`/`Object` values are JSON. Read with `attr` and the existing transforms; there is no dedicated support.
+
+## TanStack Query dehydrated state (de facto)
+
+- **Specification:** none. The format is whatever `dehydrate(queryClient)` returns, documented by its TypeScript types (`DehydratedState`) and the SSR guides at https://tanstack.com/query/latest/docs/framework/react/guides/ssr and https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr.
+- **Purpose:** reading the query cache that React Query (and Vue, Svelte, and Solid Query) apps prefetch on the server and serialize into the page: Next.js `pageProps.dehydratedState`, `<HydrationBoundary state>` props in RSC payloads, tRPC `trpcState`, Remix / React Router loader data, Nuxt payloads, and custom globals.
+- **Versions:**
+  - **v4** (`@tanstack/react-query` 4.x): `{ mutations, queries: [{ queryKey, queryHash, state }] }`, where `state` is the query state (`data`, `dataUpdatedAt`, `error`, `errorUpdatedAt`, `status: "loading" | "success" | "error"`, `fetchStatus`, ...). By default only successful queries are dehydrated.
+  - **v5**: the same shape with `status: "pending" | "success" | "error"`, plus, in later 5.x releases, `dehydratedAt` and (when `shouldDehydrateQuery` includes pending queries) a `promise` that streams the result. `serializeData` transforms data (and the promise's result) on the way out.
+  - **tRPC** (v10–v11): query keys are `[path[], { input?, type }]`. `createServerSideHelpers().dehydrate()` serializes the whole state with the configured transformer, usually [superjson](https://github.com/flightcontrolhq/superjson): `{ json, meta: { values, referentialEqualities?, v? } }`; v11 recommends `serializeData: superjson.serialize`, which wraps each query's data instead.
+- **Implementation:** the `dehydratedQueries` transform (`src/formats/tanstack-query.ts`) lists the queries as `{ key, hash, status, data, error, updatedAt }`, reporting v4's `loading` as `pending` so one filter works across versions. A missing `queryHash` is computed like TanStack Query's `hashKey` (JSON with sorted object keys). A promise resolved inside an RSC payload becomes the query's data (or error). `inspect()` searches embedded payloads, JSON documents, and RSC props (breadth-first, eight levels, 5,000 nodes) for a `queries` array of `{ queryKey, state }` objects and proposes the transform, once per payload.
+- **Deviations and limitations:**
+  - superjson is unwrapped, not deserialized: `meta` is ignored, so values keep their JSON form (dates are ISO strings, which is what ScrapeLoom outputs anyway; `Set`/`Map` are arrays; `BigInt` is a string), and referential equalities are not restored. A value is taken for a superjson wrapper only when its keys are exactly `json`, or `json` and an object `meta`.
+  - Other `serializeData` transformers (devalue strings, custom encodings) are passed through unchanged.
+  - Mutations, `fetchStatus`, `isInvalidated`, and failure counts are not part of the output; read the raw state for them. Infinite queries keep their `{ pages, pageParams }` data.
+  - React Query v3 (the `react-query` package) has the same shape and is read too, but it is not tested; its `idle` status is passed through as is.
+- **Why a transform:** the state appears inside many containers that ScrapeLoom already reads (embedded payloads, RSC props, JSON), so a value-level transform composes with all of them, like `jsonApi`. JSONata over the raw state works, but query keys are arrays and hashes are JSON strings, and superjson wrapping varies per app. A list (not an object keyed by hash) keeps the cache order and makes `$[key[0] = 'product']` filters natural.
 
 ---
 

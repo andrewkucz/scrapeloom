@@ -17,6 +17,7 @@ import {
   type FlightPayload,
 } from "../rsc/flight.ts";
 import { extractNextFlight } from "../rsc/next.ts";
+import { findDehydratedState, isDehydratedQuery } from "../formats/tanstack-query.ts";
 import { detectBotProtection, type BotProtectionDetection } from "../http/bot-protection.ts";
 import { mediaType as parseMediaType } from "../http/charset.ts";
 import { loadHtml } from "../html/load.ts";
@@ -239,10 +240,11 @@ export async function inspect(
     case "html":
       ({ links: htmlLinks, linkedAt } = analyseHtml(fetched, report, proposals, name, url));
       break;
-    case "rsc":
-      report.rsc = summarizeRsc(
-        safeFlight(() => normalizeFlight(decodeFlightChunks(fetched.body))),
-      );
+    case "rsc": {
+      const payload = safeFlight(() => normalizeFlight(decodeFlightChunks(fetched.body)));
+      report.rsc = summarizeRsc(payload);
+      const queries = payload && rscQueryProposal(payload, name, { url, mode: "standalone" });
+      if (queries) proposals.push(queries);
       proposals.push({
         title: "React Server Components payload",
         description: "The decoded Flight payload (root model, elements, props).",
@@ -253,6 +255,7 @@ export async function inspect(
         ),
       });
       break;
+    }
     case "json": {
       const value = JSON.parse(fetched.body.replace(/^﻿/, "")) as unknown;
       // Recognised formats first: JSON:API, ActivityStreams, Hydra, Web App Manifest.
@@ -262,6 +265,15 @@ export async function inspect(
           description: format.description,
           definition: draft(`${name}-${format.slug}`, { type: "json", url }, format.extract),
           ...(format.pagination ? { pagination: format.pagination } : {}),
+        });
+      }
+      // A TanStack Query dehydrated state (e.g. a Next.js data route's `pageProps.dehydratedState`).
+      const state = findDehydratedState(value);
+      if (state) {
+        proposals.push({
+          title: `TanStack Query cache (${countLabel(state.queries)})`,
+          description: QUERY_CACHE_DESCRIPTION,
+          definition: draft(`${name}-query-cache`, { type: "json", url }, queryCacheExtract(state)),
         });
       }
       report.jsonArrays = findJsonArrays(value);
@@ -654,8 +666,22 @@ function analyseHtml(
         });
       }
     }
+    const label = `${KIND_LABELS[candidate.kind] ?? candidate.kind}${candidate.name ? ` (${candidate.name})` : ""}`;
+    // A TanStack Query dehydrated state inside the payload (not for multi-value selections).
+    const state = selector.all ? undefined : findDehydratedState(candidate.value);
+    if (state) {
+      proposals.push({
+        title: `TanStack Query cache (${countLabel(state.queries)}, ${label})`,
+        description: QUERY_CACHE_DESCRIPTION,
+        definition: draft(
+          `${name}-query-cache`,
+          { type: "embedded-json", url, ...selector },
+          queryCacheExtract(state),
+        ),
+      });
+    }
     proposals.push({
-      title: `${KIND_LABELS[candidate.kind] ?? candidate.kind}${candidate.name ? ` (${candidate.name})` : ""}`,
+      title: label,
       description: describe(candidate.value),
       definition: draft(
         `${name}-${slug(candidate.kind === "call" && candidate.name ? candidate.name : candidate.kind)}`,
@@ -716,6 +742,8 @@ function analyseHtml(
   if (flight.payload) {
     const payload = safeFlight(() => normalizeFlight(decodeFlightChunks(flight.payload!)));
     report.rsc = summarizeRsc(payload);
+    const queries = payload && rscQueryProposal(payload, name, { url });
+    if (queries) proposals.push(queries);
     const match = payload ? richestPropsMatch(payload) : undefined;
     proposals.push({
       title: "React Server Component props",
@@ -858,6 +886,59 @@ function ecommerceProposal(
 }
 
 const TURBO_STREAM_MEDIA_TYPE = "text/vnd.turbo-stream.html";
+
+const QUERY_CACHE_DESCRIPTION =
+  "Queries prefetched on the server (TanStack Query dehydrated state), as { key, hash, status, data, error, updatedAt }.";
+
+function countLabel(queries: number): string {
+  return `${queries} quer${queries === 1 ? "y" : "ies"}`;
+}
+
+/** Reads the dehydrated state at `pointer` with the `dehydratedQueries` transform. */
+function queryCacheExtract(state: { pointer: string }): Extractor {
+  return state.pointer
+    ? { path: state.pointer, transform: "dehydratedQueries" }
+    : { transform: "dehydratedQueries" };
+}
+
+/**
+ * `<HydrationBoundary state={dehydrate(queryClient)}>` props in an RSC
+ * payload → a proposal reading their queries (all boundaries, flattened,
+ * when there are several).
+ */
+function rscQueryProposal(
+  payload: FlightPayload,
+  name: string,
+  source: { url: string; mode?: "standalone" },
+): Proposal | undefined {
+  let boundaries = 0;
+  let queries = 0;
+  for (const props of payload.props) {
+    const state = props.state as { queries?: unknown } | null | undefined;
+    const items = state && typeof state === "object" ? state.queries : undefined;
+    if (!Array.isArray(items) || items.length === 0 || !items.every(isDehydratedQuery)) continue;
+    boundaries++;
+    queries += items.length;
+  }
+  if (boundaries === 0) return undefined;
+  return {
+    title: `TanStack Query cache (${countLabel(queries)}, React Server Component props)`,
+    description: QUERY_CACHE_DESCRIPTION,
+    definition: draft(
+      `${name}-query-cache`,
+      {
+        type: "rsc",
+        ...source,
+        select: "props",
+        match: "$exists(state.queries)",
+        ...(boundaries > 1 ? { all: true } : {}),
+      },
+      boundaries > 1
+        ? { transform: ["dehydratedQueries", "flatten"] }
+        : { path: "/state", transform: "dehydratedQueries" },
+    ),
+  };
+}
 
 function embeddedSelector(kind: string, name: string | undefined): EmbeddedSelector {
   const selector: EmbeddedSelector = { kind: kind as EmbeddedSelector["kind"] & string };

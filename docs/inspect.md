@@ -41,7 +41,7 @@ const definition = report.suggestions[0]!.definition; // valid, runnable, with a
 | `linkedEndpoints`                   | Machine-readable endpoints the page links to with `<link>` elements or the `Link` response header (oEmbed, WordPress REST API, ActivityPub, Web App Manifest, other JSON alternates), as `{ kind, url, rel, type?, title?, sources, summary, status }`. See [Linked endpoints](#linked-endpoints).         |
 | `jsonArrays`                        | For JSON responses: arrays of objects, by JSON Pointer, with their item keys.                                                                                                                                                                                                                              |
 | `skipped`                           | Payloads that looked like data but could not be decoded.                                                                                                                                                                                                                                                   |
-| `suggestions`                       | Verified definitions, most useful first (structured data → framework state, including one per Livewire component name, then script calls with GA4 ecommerce events first → Turbo Stream actions → RSC → lists → tables → metadata).                                                                        |
+| `suggestions`                       | Verified definitions, most useful first (structured data → framework state, including one per Livewire component name and a TanStack Query cache ahead of the payload holding it, then script calls with GA4 ecommerce events first → Turbo Stream actions → RSC → lists → tables → metadata).             |
 
 ## Suggestions
 
@@ -55,13 +55,14 @@ Every suggestion is `{ title, description, definition }`. The definition:
 
 Some formats are recognised and get a suggestion of their own, ahead of the generic ones:
 
-| Format                             | Recognised by                                                                     | Suggestion                                                                                  |
-| ---------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| JSON:API                           | `application/vnd.api+json`, a `jsonapi` member, or resource objects in `data`     | `"transform": "jsonApi"`, with `next` pagination on `/links/next` when there is a next link |
-| ActivityStreams collection or page | the ActivityStreams `@context` or `application/activity+json`, with inline items  | `orderedItems` / `items`, with `next` pagination on `/next`                                 |
-| Hydra collection                   | `hydra:member` (or `member` with a JSON-LD `@context`)                            | the members, with `next` pagination on `hydra:view`'s next link                             |
-| Web App Manifest                   | `application/manifest+json`, or a `name`/`short_name` with `start_url` or `icons` | name, start URL, display, colors, and icons, with URLs resolved against the manifest        |
-| llms.txt                           | a URL ending in `llms.txt`, or Markdown with an H1 and H2 sections of links       | `"transform": "llmsTxt"`                                                                    |
+| Format                             | Recognised by                                                                           | Suggestion                                                                                  |
+| ---------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| JSON:API                           | `application/vnd.api+json`, a `jsonapi` member, or resource objects in `data`           | `"transform": "jsonApi"`, with `next` pagination on `/links/next` when there is a next link |
+| ActivityStreams collection or page | the ActivityStreams `@context` or `application/activity+json`, with inline items        | `orderedItems` / `items`, with `next` pagination on `/next`                                 |
+| Hydra collection                   | `hydra:member` (or `member` with a JSON-LD `@context`)                                  | the members, with `next` pagination on `hydra:view`'s next link                             |
+| Web App Manifest                   | `application/manifest+json`, or a `name`/`short_name` with `start_url` or `icons`       | name, start URL, display, colors, and icons, with URLs resolved against the manifest        |
+| llms.txt                           | a URL ending in `llms.txt`, or Markdown with an H1 and H2 sections of links             | `"transform": "llmsTxt"`                                                                    |
+| TanStack Query dehydrated state    | a `queries` array of `{ queryKey, state }` objects in embedded data, JSON, or RSC props | the state's path with `"transform": "dehydratedQueries"`, one per payload                   |
 
 Proposals that fail or produce nothing are dropped, so `suggestions` only lists things that work on this page. A typical workflow:
 

@@ -17,7 +17,7 @@ Contents:
 6. [Pagination](#pagination)
 7. [Extractors](#extractors): `css`, `xpath`, `jsonata`, `path`, `const`, `first`, `merge`, `if`, `pipe`, `follow`, `$ref`
 8. [Data references (`from`)](#data-references-from)
-9. [Transforms](#transforms): [JSON:API documents](#jsonapi-documents), [llms.txt files](#llmstxt-files)
+9. [Transforms](#transforms): [JSON:API documents](#jsonapi-documents), [llms.txt files](#llmstxt-files), [TanStack Query dehydrated state](#tanstack-query-dehydrated-state)
 10. [Missing values](#missing-values)
 11. [Embedded data](#embedded-data): [server-rendered UI frameworks](#server-rendered-ui-frameworks) (Livewire, Hotwire Turbo, Phoenix LiveView, Stimulus)
 12. [React Server Components](#react-server-components)
@@ -764,8 +764,9 @@ JSONata returns a single value when a path matches exactly one item. Use `all: t
 | `{ "jsonata": "$ * 100" }`                                                                  | Arbitrary JSONata over the value.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `"jsonApi"`                                                                                 | Denormalizes a [JSON:API document](#jsonapi-documents): its primary data as `{ id, type, ...attributes }` with relationships resolved from `included`.                                                                                                                                                                                                                                                                                                                                       |
 | `"llmsTxt"`                                                                                 | Parses an [llms.txt file](#llmstxt-files) into `{ title, summary, details, sections }`.                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `"dehydratedQueries"`                                                                       | Reads a [TanStack Query dehydrated state](#tanstack-query-dehydrated-state) (React Query, tRPC) into `[{ key, hash, status, data, error, updatedAt }]`, one item per query.                                                                                                                                                                                                                                                                                                                  |
 
-Parse steps (`number`, `integer`, `boolean`, `date`, `json`, `url`, `llmsTxt`) that cannot parse their input produce a **missing** value plus an `UNPARSABLE_VALUE` warning diagnostic, so `default`/`missing` apply. Type errors (for example `uppercase` on an object, or `jsonApi` on a value that is not a JSON:API document) and invalid regular expressions throw `ScraperExtractionError` with code `TRANSFORM_FAILED`.
+Parse steps (`number`, `integer`, `boolean`, `date`, `json`, `url`, `llmsTxt`) that cannot parse their input produce a **missing** value plus an `UNPARSABLE_VALUE` warning diagnostic, so `default`/`missing` apply. Type errors (for example `uppercase` on an object, or `jsonApi` / `dehydratedQueries` on a value that is not in their format) and invalid regular expressions throw `ScraperExtractionError` with code `TRANSFORM_FAILED`.
 
 ### JSON:API documents
 
@@ -821,6 +822,62 @@ Like other scalar steps, `jsonApi` maps over arrays, so it also works on a list 
 - Each H2 starts a section. Its list items with a Markdown link (`- [title](url): notes`) become `links`; relative URLs are resolved against the document. Other lines in a section are ignored, and headings inside code fences are not headings.
 - `optional` is `true` for the section named "Optional", whose links the spec marks as skippable when a shorter context is needed.
 - Text with neither an H1 nor an H2 is unparsable: the value is missing, with an `UNPARSABLE_VALUE` warning.
+
+### TanStack Query dehydrated state
+
+Sites that render [TanStack Query](https://tanstack.com/query) (React Query v4–v5, and Vue, Svelte, and Solid Query) on the server send the prefetched query cache to the browser as a _dehydrated state_, `{ "mutations": [...], "queries": [{ "queryKey", "queryHash", "state": { "data", "dataUpdatedAt", "error", "status", ... } }] }`. It turns up in Next.js `pageProps.dehydratedState`, in `<HydrationBoundary state={...}>` props in an RSC payload, in tRPC's `trpcState`, in Remix and React Router loader data, in Nuxt payloads (Vue Query), and in custom globals such as `window.__REACT_QUERY_STATE__`.
+
+`"transform": "dehydratedQueries"` turns it into a list with one item per query, in cache order:
+
+```json
+[
+  {
+    "key": ["product", "123"],
+    "hash": "[\"product\",\"123\"]",
+    "status": "success",
+    "data": { "id": "123", "name": "Widget", "price": 19.99 },
+    "error": null,
+    "updatedAt": "2024-06-10T06:13:20.000Z"
+  },
+  {
+    "key": ["reviews", { "id": "123", "page": 2 }],
+    "hash": "[\"reviews\",{\"id\":\"123\",\"page\":2}]",
+    "status": "pending",
+    "data": null,
+    "error": null,
+    "updatedAt": null
+  }
+]
+```
+
+- The input is the state itself, or an object whose `dehydratedState`, `trpcState`, or `state` member is the state, so `pageProps`, tRPC page props, and `<HydrationBoundary>` props work as they are. A single dehydrated query gives a single item, and the `queries` array, like any array, is mapped item by item. Anything else fails with `TRANSFORM_FAILED`. Mutations are ignored.
+- `key` is the query key as the application wrote it (an array). `hash` is `queryHash`: the key as JSON with object keys sorted, computed the same way when a state leaves it out.
+- Every query is kept, whatever its `status`: `"success"`, `"error"`, or `"pending"` (v4's `"loading"` is reported as `"pending"`). Filter with JSONata, for example `$[status = 'success']`. `data` and `error` are `null` when the query has none. `updatedAt` is `dataUpdatedAt` as ISO 8601, or `null` before the first fetch.
+- v5 can dehydrate pending queries with a `promise`. In an RSC payload, a promise the server resolved in the same response is its value: the query is reported as `"success"` with that data (or `"error"` when it was rejected). Unresolved promises, and promises serialized as JSON (`{}`), leave the query `"pending"`.
+- [superjson](https://github.com/flightcontrolhq/superjson) wrappers, `{ "json": ..., "meta": ... }` (tRPC's transformer, or `serializeData: superjson.serialize`), are unwrapped around the whole state, around a query's `data`, and around a resolved promise: the result is the `json` half. `meta` is not applied, so values keep their JSON form: dates are already ISO 8601 strings, `Set`s and `Map`s are arrays (a `Map` as `[key, value]` pairs), `BigInt`s are strings, and `undefined` is `null` or left out. Only objects whose keys are exactly `json`, or `json` and an object `meta`, are taken for wrappers.
+
+JSONata then picks queries by key. Here the product from a Next.js page:
+
+```json
+{
+  "name": "product-from-query-cache",
+  "source": {
+    "type": "embedded-json",
+    "url": "https://shop.example/products/123",
+    "kind": "next-data"
+  },
+  "extract": {
+    "path": "/props/pageProps/dehydratedState",
+    "transform": [
+      "dehydratedQueries",
+      { "jsonata": "$[key[0] = 'product' and status = 'success'].data" }
+    ]
+  },
+  "example": { "id": "123", "name": "Widget", "price": 19.99 }
+}
+```
+
+`key[0]` is the first element of the key. tRPC keys are `[["post", "byId"], { "input": { "id": 1 }, "type": "query" }]`; match those on `hash`, for example `$contains(hash, '[["post","byId"]')`. `inspect()` finds dehydrated states in embedded data, JSON documents, and RSC props, and proposes this transform.
 
 ## Missing values
 

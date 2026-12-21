@@ -882,7 +882,14 @@ export type SimpleTransform =
    * Parse an llms.txt file into `{ title, summary, details, sections: [{ name, optional,
    * links: [{ title, url, description }] }] }`. Relative URLs are resolved.
    */
-  | "llmsTxt";
+  | "llmsTxt"
+  /**
+   * Read a TanStack Query (React Query v4–v5, tRPC) dehydrated state — or an
+   * object whose `dehydratedState`, `trpcState`, or `state` member is one —
+   * into `[{ key, hash, status, data, error, updatedAt }]`, one item per query.
+   * superjson `{ json, meta }` wrappers are unwrapped.
+   */
+  | "dehydratedQueries";
 
 /** A single transform step. */
 export type Transform =

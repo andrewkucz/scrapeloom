@@ -3,6 +3,7 @@ import { parseJsonValue } from "../embedded/json-repair.ts";
 import { ScraperExtractionError } from "../errors/index.ts";
 import { denormalizeJsonApi, jsonApiProblem, MAX_JSONAPI_RESOURCES } from "../formats/jsonapi.ts";
 import { parseLlmsTxt } from "../formats/llms-txt.ts";
+import { dehydratedStateProblem, readDehydratedQueries } from "../formats/tanstack-query.ts";
 import { loadHtmlFragment } from "../html/load.ts";
 import type { Transform } from "../types/definition.ts";
 import { asText, collapseWhitespace, HtmlNode, isMissing, materialize } from "./context.ts";
@@ -236,6 +237,18 @@ async function scalarStep(value: unknown, step: Transform, scope: Scope): Promis
       }
       return resources;
     }
+    case "dehydratedQueries": {
+      const state = materialize(value);
+      const problem = dehydratedStateProblem(state);
+      if (problem) {
+        throw new ScraperExtractionError(
+          `Transform "dehydratedQueries" at ${scope.path}: ${problem}, received ${describe(value)}`,
+          "TRANSFORM_FAILED",
+          { scraper: scope.state.scraper, path: scope.path },
+        );
+      }
+      return readDehydratedQueries(state);
+    }
     case "llmsTxt":
       return parseLlmsTxt(requireText(), scope.doc.baseUrl) ?? unparsable(scope, name, value);
     case "map": {
@@ -308,6 +321,7 @@ export const TRANSFORM_NAMES: ReadonlySet<string> = new Set<string>([
   "jsonata",
   "jsonApi",
   "llmsTxt",
+  "dehydratedQueries",
 ]);
 
 const regexCache = new Map<string, RegExp>();

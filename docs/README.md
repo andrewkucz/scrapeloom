@@ -45,7 +45,7 @@ matchDefinitionUrl(definition, url)                                     → { in
 sources:     json · graphql · html · embedded-json · rsc · xml · feed · sitemap · csv · sse · ical · text
 extractors:  css · xpath · jsonata · path · const · first · merge · if/then/else · pipe · follow · $ref
 modifiers:   from · let · all · fields · extract · filter · transform · default · missing
-transforms:  … · json · url · jsonApi (JSON:API documents) · llmsTxt (llms.txt) · jsonata
+transforms:  … · json · url · jsonApi (JSON:API documents) · llmsTxt (llms.txt) · dehydratedQueries (TanStack Query) · jsonata
 links:       next pagination and follow accept URLs and link objects: { href } · { @id } · { id: absolute URL }
 from:        document · response · inputs · jsonLd · jsonScripts · embedded · nextData · rsc · metadata
              openGraph · openGraphObjects · microdata · microformats · rdfa · article · {embedded} · {rsc} · {source} · {var}

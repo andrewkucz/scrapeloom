@@ -1071,7 +1071,8 @@
         "reverse",
         "length",
         "jsonApi",
-        "llmsTxt"
+        "llmsTxt",
+        "dehydratedQueries"
       ],
       "description": "Transform steps that need no arguments."
     },

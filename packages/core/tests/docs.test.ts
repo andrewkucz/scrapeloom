@@ -3,7 +3,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { parse } from "yaml";
 import { run, type ScraperDefinition, validateDefinition } from "../src/index.ts";
 import { parseDefinition } from "../src/yaml/index.ts";
-import { fixtureFetch, html, json, text } from "./helpers.ts";
+import { fixtureFetch, html, json, nextFlightHtml, text } from "./helpers.ts";
 
 const docs = [
   "../../../docs/definitions.md",
@@ -548,6 +548,66 @@ dataLayer.push({ event: "view_item", ecommerce: { currency: "USD", value: 19.99,
     });
     const definition = byName("bookshop");
     expect(await run(definition, { fetch })).toEqual(definition.example);
+  });
+
+  test("product-from-query-cache and trpc-latest-posts read TanStack Query caches", async () => {
+    const query = (queryKey: unknown[], data: unknown, status = "success") => ({
+      queryKey,
+      queryHash: JSON.stringify(queryKey),
+      state: { data, dataUpdatedAt: data === undefined ? 0 : 1_718_000_000_000, status },
+    });
+    const nextData = {
+      props: {
+        pageProps: {
+          dehydratedState: {
+            mutations: [],
+            queries: [
+              query(["session"], { user: null }),
+              query(["product", "123"], { id: "123", name: "Widget", price: 19.99 }),
+              query(["reviews", { id: "123" }], undefined, "pending"),
+            ],
+          },
+        },
+      },
+      page: "/products/[id]",
+    };
+    const posts = {
+      json: {
+        items: [
+          { id: 2, title: "Second post", createdAt: "2024-06-11T09:00:00.000Z" },
+          { id: 1, title: "Hello", createdAt: "2024-06-10T09:00:00.000Z" },
+        ],
+        nextCursor: null,
+      },
+      meta: { values: { "items.0.createdAt": ["Date"], "items.1.createdAt": ["Date"] }, v: 1 },
+    };
+    const boundary = {
+      state: {
+        mutations: [],
+        queries: [
+          query([["post", "list"], { input: { limit: 2 }, type: "query" }], posts),
+          query([["user", "me"], { type: "query" }], undefined, "error"),
+        ],
+      },
+      children: "Posts",
+    };
+    const { fetch } = fixtureFetch({
+      "https://shop.example/products/123": html(
+        `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(nextData)}</script>`,
+      ),
+      "https://blog.example/": html(
+        nextFlightHtml(
+          [
+            '1:I[100,["1","static/chunks/app/page.js"],"HydrationBoundary"]\n',
+            `0:["$","main",null,{"children":["$","$L1",null,${JSON.stringify(boundary)}]}]\n`,
+          ].join(""),
+        ),
+      ),
+    });
+    for (const name of ["product-from-query-cache", "trpc-latest-posts"]) {
+      const definition = byName(name);
+      expect(await run(definition, { fetch })).toEqual(definition.example);
+    }
   });
 
   test("docs-for-llms and app-icons read discovery documents", async () => {

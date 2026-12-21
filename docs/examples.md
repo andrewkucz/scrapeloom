@@ -57,6 +57,7 @@ const data = await run(definition, { inputs: {/* ... */} });
 - [44. Phoenix LiveView pages](#44-phoenix-liveview-pages)
 - [45. Stimulus values](#45-stimulus-values)
 - [46. Analytics data layers (`dataLayer.push`, `gtag`)](#46-analytics-data-layers-datalayerpush-gtag)
+- [47. TanStack Query and tRPC caches](#47-tanstack-query-and-trpc-caches)
 
 ---
 
@@ -1734,3 +1735,48 @@ Shops hand product data to Google Tag Manager and GA4 by calling a function rath
 - `"all": true` collects every matching push. `window.dataLayer.push` and `window["dataLayer"].push` are the same callee.
 - Drupal 7 merges its settings with `jQuery.extend(Drupal.settings, {...})`: `"callee": "jQuery.extend"` gives `[null, {...}]` (the target is not a literal), so read `{ "path": "/1" }`.
 - Without `callee`, automatic discovery reads only `dataLayer.push`, `gtag`, and `jQuery.extend` / `$.extend` / `Object.assign` into `Drupal.settings` or a state-like global. `inspect()` proposes GA4 ecommerce events it finds. See [Embedded data](./definitions.md#embedded-data).
+
+## 47. TanStack Query and tRPC caches
+
+Apps built on TanStack Query (React Query) prefetch their API calls on the server and send the results along in the page as a dehydrated query cache. With the App Router it sits in the props of `<HydrationBoundary state={dehydrate(queryClient)}>`; with tRPC each query key starts with the procedure path, `[["post", "list"], { "input": {...}, "type": "query" }]`, and the data is often wrapped by superjson as `{ "json": ..., "meta": ... }`. The `dehydratedQueries` transform lists the queries and unwraps superjson, and JSONata picks the one you need by its hash:
+
+```json
+{
+  "name": "trpc-latest-posts",
+  "source": {
+    "type": "rsc",
+    "url": "https://blog.example/",
+    "select": "props",
+    "match": "$exists(state.queries)"
+  },
+  "extract": {
+    "pipe": [
+      {
+        "path": "/state",
+        "transform": [
+          "dehydratedQueries",
+          {
+            "jsonata": "$[$contains(hash, '[[\"post\",\"list\"]') and status = 'success'].data.items"
+          }
+        ]
+      },
+      {
+        "all": true,
+        "fields": {
+          "id": { "path": "/id" },
+          "title": { "path": "/title" },
+          "published": { "path": "/createdAt" }
+        }
+      }
+    ]
+  },
+  "example": [
+    { "id": 2, "title": "Second post", "published": "2024-06-11T09:00:00.000Z" },
+    { "id": 1, "title": "Hello", "published": "2024-06-10T09:00:00.000Z" }
+  ]
+}
+```
+
+- Each query becomes `{ key, hash, status, data, error, updatedAt }`. Pending and failed queries are listed too, so filter on `status`. See [TanStack Query dehydrated state](./definitions.md#tanstack-query-dehydrated-state).
+- With the Pages Router the state is in `__NEXT_DATA__`: an `embedded-json` source with `"kind": "next-data"` and `"path": "/props/pageProps/dehydratedState"` (tRPC: `/props/pageProps/trpcState`). Other frameworks keep it in loader data, a Nuxt payload, or a global such as `window.__REACT_QUERY_STATE__`; `inspect()` finds it and proposes the path.
+- superjson already writes dates as ISO 8601 strings, so `createdAt` needs no `date` transform.
