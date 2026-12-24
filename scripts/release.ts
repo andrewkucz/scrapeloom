@@ -1,5 +1,5 @@
 /**
- * Releases @scrapeloom/core and @scrapeloom/definitions together.
+ * Releases @scrapeloom/core, @scrapeloom/definitions and @scrapeloom/cli together.
  *
  *   vp run release                # bumpp asks which version
  *   vp run release patch          # or minor, major, prerelease, 1.2.3, ...
@@ -8,7 +8,7 @@
  * Arguments are passed to bumpp (see bump.config.ts). Steps:
  * 1. Require a clean working tree and an npm login (`vp pm whoami`).
  * 2. Check, test, build and verify the packed packages (`release:check`).
- * 3. Bump both versions, commit "release vX.Y.Z" and tag vX.Y.Z (bumpp).
+ * 3. Bump every version, commit "release vX.Y.Z" and tag vX.Y.Z (bumpp).
  * 4. Publish to npm. Prereleases go to the `next` dist-tag, not `latest`.
  * 5. Push the commit and tag.
  */

@@ -1,0 +1,63 @@
+{
+  "name": "@scrapeloom/cli",
+  "version": "1.3.0",
+  "description": "The ScrapeLoom command line: run, validate, health-check, test, and inspect declarative scraper definitions from files, inline JSON/YAML, stdin, or the curated catalog.",
+  "keywords": [
+    "cli",
+    "declarative",
+    "json-ld",
+    "jsonata",
+    "scrapeloom",
+    "scraper",
+    "scraping",
+    "web-scraping"
+  ],
+  "homepage": "https://github.com/andrewkucz/scrapeloom/tree/main/packages/cli#readme",
+  "bugs": {
+    "url": "https://github.com/andrewkucz/scrapeloom/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Andrew Kuczynski",
+    "url": "https://github.com/andrewkucz"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewkucz/scrapeloom.git",
+    "directory": "packages/cli"
+  },
+  "bin": {
+    "scrapeloom": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test",
+    "check": "vp check",
+    "prepublishOnly": "vp run build",
+    "verify:package": "node scripts/verify-package.mjs"
+  },
+  "dependencies": {
+    "@scrapeloom/core": "workspace:^",
+    "@scrapeloom/definitions": "workspace:^",
+    "yaml": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

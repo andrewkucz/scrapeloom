@@ -13,7 +13,7 @@ Describe **where data lives** and **what you want**, as a JSON document; ScrapeL
 - **Page metadata**: Open Graph (flat or grouped), Twitter Cards, microdata, RDFa Lite, microformats2, Dublin Core, links, and readable article text.
 - **Hypermedia APIs and discovery documents**: JSON:API compound documents joined into nested objects (`"transform": "jsonApi"`), ActivityStreams/ActivityPub collections, Hydra, and HAL, whose link objects pagination and `follow` understand; llms.txt files (`"transform": "llmsTxt"`) and web app manifests.
 
-Plus tools for writing and maintaining scrapers: **`inspect()`** proposes definitions verified against a page, **`runWithReport()`** reports per-field coverage and traces, **`checkScraper()`** tells you whether a definition still works against the live site, and **`@scrapeloom/core/testing`** tests definitions against their `example` with recorded fixtures.
+Plus tools for writing and maintaining scrapers: **`inspect()`** proposes definitions verified against a page, **`runWithReport()`** reports per-field coverage and traces, **`checkScraper()`** tells you whether a definition still works against the live site, and **`@scrapeloom/core/testing`** tests definitions against their `example` with recorded fixtures. All of them are also available from a terminal with **[`@scrapeloom/cli`](https://github.com/andrewkucz/scrapeloom/blob/main/docs/cli.md)** (`scrapeloom run`, `inspect`, `check`, `test`, ...).
 
 Built on standards: **RFC 6570** URI templates (Level 4, the full official test suite passes), **JSON Schema** 2020-12 inputs and outputs, **Standard Schema** output validation (Zod, Valibot, ArkType, ...), **JSONata**, **CSS selectors**, **RFC 6901** JSON Pointers, and the **Fetch API**.
 
@@ -212,6 +212,7 @@ try {
 - [Run reports, coverage, and tracing](https://github.com/andrewkucz/scrapeloom/blob/main/docs/reports.md)
 - [Testing definitions](https://github.com/andrewkucz/scrapeloom/blob/main/docs/testing.md)
 - [Health checks](https://github.com/andrewkucz/scrapeloom/blob/main/docs/health-checks.md)
+- [Command line (`@scrapeloom/cli`)](https://github.com/andrewkucz/scrapeloom/blob/main/docs/cli.md)
 - [Curated definitions (`@scrapeloom/definitions`)](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md)
 - [Architecture](https://github.com/andrewkucz/scrapeloom/blob/main/docs/architecture.md)
 - [Standards](https://github.com/andrewkucz/scrapeloom/blob/main/docs/standards.md)

@@ -13,6 +13,7 @@ const docs = [
   "../../../docs/reports.md",
   "../../../docs/testing.md",
   "../../../docs/health-checks.md",
+  "../../../docs/cli.md",
   "../README.md",
   "../../../README.md",
 ].map((path) => ({

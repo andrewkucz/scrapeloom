@@ -444,6 +444,28 @@ importers:
         specifier: 'catalog:'
         version: 1.7.0(@types/node@26.6.6)(@vitest/ui@5.1.0)(jiti@2.7.0)(playwright@1.66.1)(typescript@7.0.2)(yaml@2.9.1)
 
+  packages/cli:
+    dependencies:
+      '@scrapeloom/core':
+        specifier: workspace:^
+        version: link:../core
+      '@scrapeloom/definitions':
+        specifier: workspace:^
+        version: link:../definitions
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.7.0(@types/node@26.6.6)(@vitest/ui@5.1.0)(jiti@2.7.0)(playwright@1.66.1)(typescript@7.0.2)(yaml@2.9.1)
+
   packages/core:
     dependencies:
       '@cfworker/json-schema':

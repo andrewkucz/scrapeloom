@@ -3,6 +3,7 @@
 [![CI](https://github.com/andrewkucz/scrapeloom/actions/workflows/ci.yml/badge.svg)](https://github.com/andrewkucz/scrapeloom/actions/workflows/ci.yml)
 [![@scrapeloom/core on npm](https://img.shields.io/npm/v/@scrapeloom/core?label=%40scrapeloom%2Fcore)](https://www.npmjs.com/package/@scrapeloom/core)
 [![@scrapeloom/definitions on npm](https://img.shields.io/npm/v/@scrapeloom/definitions?label=%40scrapeloom%2Fdefinitions)](https://www.npmjs.com/package/@scrapeloom/definitions)
+[![@scrapeloom/cli on npm](https://img.shields.io/npm/v/@scrapeloom/cli?label=%40scrapeloom%2Fcli)](https://www.npmjs.com/package/@scrapeloom/cli)
 [![MIT license](https://img.shields.io/github/license/andrewkucz/scrapeloom)](./LICENSE)
 
 **ScrapeLoom** is a standards-first toolkit for declarative web data extraction. You describe a scraper as a JSON document; the engine fetches, parses, extracts, and validates.
@@ -13,8 +14,9 @@ This repository is the ScrapeLoom monorepo:
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **[`@scrapeloom/core`](./packages/core)**               | The declarative scraping engine, plus `inspect()` for exploring pages and `@scrapeloom/core/testing` for snapshot tests. Self-contained, with no hosted service or account.                                                                                  |
 | **[`@scrapeloom/definitions`](./packages/definitions)** | 23 curated, tested definitions: page metadata, articles, products, recipes, events, jobs, feeds, calendars, sitemaps, oEmbed, web app manifests, llms.txt, Shopify, WordPress, JSON:API, ActivityPub, and public APIs (GitHub, npm, Hacker News, Wikipedia). |
+| **[`@scrapeloom/cli`](./packages/cli)**                 | The `scrapeloom` command: run, validate, health-check, test, and convert definitions from files, inline JSON/YAML, stdin, or the catalog; inspect pages; and use every standalone utility. See the [CLI guide](./docs/cli.md).                               |
 
-ScrapeLoom is also the intended brand for future tools such as a CLI, browser rendering, an SDK, and a hosted platform. Those don't exist yet, and core does not depend on them.
+ScrapeLoom is also the intended brand for future tools such as browser rendering, an SDK, and a hosted platform. Those don't exist yet, and core does not depend on them.
 
 ```ts
 import { run } from "@scrapeloom/core";
@@ -95,6 +97,7 @@ Start with the [documentation index](./docs/README.md). Highlights:
 | [docs/reports.md](./docs/reports.md)                               | `runWithReport()`: coverage, tracing, diagnostics                  |
 | [docs/testing.md](./docs/testing.md)                               | Snapshot testing, fixture recording and replay                     |
 | [docs/health-checks.md](./docs/health-checks.md)                   | `checkScraper()`: live health checks and statuses                  |
+| [docs/cli.md](./docs/cli.md)                                       | The `scrapeloom` command line: every command and option            |
 | [packages/definitions/README.md](./packages/definitions/README.md) | The curated definitions catalog                                    |
 | [docs/architecture.md](./docs/architecture.md)                     | Modules, pipeline, dependencies, security model, tradeoffs         |
 | [docs/standards.md](./docs/standards.md)                           | Every standard considered or adopted, and how                      |
@@ -105,6 +108,7 @@ Start with the [documentation index](./docs/README.md). Highlights:
 ```text
 packages/core/          @scrapeloom/core (src, tests, generated JSON Schema, scripts)
 packages/definitions/   @scrapeloom/definitions (definitions/*.json, fixtures, tests)
+packages/cli/           @scrapeloom/cli, the `scrapeloom` command (src/commands, tests)
 apps/playground/ Local web app: inspect pages, edit/run/health-check definitions, browse the catalog
 apps/website/    Vite starter app from the scaffold
 docs/            Project documentation
@@ -128,6 +132,10 @@ cd ../definitions
 vp test                    # every curated definition against its fixtures (exact examples)
 vp run update:examples     # regenerate examples from fixtures after a deliberate change
 vp run verify:package      # pack both packages and verify them as a consumer
+cd ../cli
+vp test                    # the CLI, run in-process against fixtures
+vpx src/cli.ts --help      # run the CLI from its sources
+vp run verify:package      # pack the CLI with core and definitions, install it, and run the binary
 ```
 
 ## Contributing

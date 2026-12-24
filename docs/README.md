@@ -5,6 +5,7 @@
 1. **[`@scrapeloom/core` README](../packages/core/README.md)**: install, quick start, and the API at a glance.
 2. **[Examples](./examples.md)**: 38 tested examples, from a single JSON API call to RSC pages, crawls, GraphQL, JSON:API, and ActivityPub.
 3. **[Inspecting pages](./inspect.md)**: point `inspect()` at a URL and start from a definition that already works.
+4. **[Command line](./cli.md)**: do all of the above from a terminal with `scrapeloom`, using definition files, inline JSON or YAML, or the catalog.
 
 ## Guides
 
@@ -15,6 +16,7 @@
 | [Run reports, coverage, and tracing](./reports.md)       | understand why a field is `null`, monitor scraper health, read diagnostics                                 |
 | [Testing definitions](./testing.md)                      | snapshot-test definitions against their `example`, and record and replay fixtures                          |
 | [Health checks](./health-checks.md)                      | check that a definition still works against the live site, from a canary, a cron job, or a health endpoint |
+| [Command line](./cli.md)                                 | run, validate, check, test, and inspect from a shell script, a terminal, or CI                             |
 | [Curated definitions](../packages/definitions/README.md) | reuse ready-made definitions (metadata, products, recipes, feeds, Shopify, GitHub, JSON:API, ...)          |
 
 ## Reference
@@ -41,6 +43,12 @@ matchDefinitionUrl(definition, url)                                     → { in
   recordFetch(fetch?) · replayFetch(fixtures) · saveFixtures(path, fixtures) · loadFixtures(path)
 @scrapeloom/core/yaml (optional peer dependency: yaml):
   parseDefinition(text, { format?: "json" | "yaml" })                  → ScraperDefinition (validated)
+
+CLI (@scrapeloom/cli):
+  scrapeloom run <definition> [-i key=value] [--url u] [--example] [--report] [--fixtures f | --record f]
+  scrapeloom validate|check|test|convert <definition>   · inspect <url|file|-> [-s n] [--save dir]
+  scrapeloom definitions · find <url> · match <definition> <url> · template · link-header · schema
+  embedded · metadata · flight · bot-check <url|file|->    · <definition> = file | {json} | yaml | - | name
 
 sources:     json · graphql · html · embedded-json · rsc · xml · feed · sitemap · csv · sse · ical · text
 extractors:  css · xpath · jsonata · path · const · first · merge · if/then/else · pipe · follow · $ref
