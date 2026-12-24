@@ -27,8 +27,8 @@
     "required": ["owner", "repo"]
   },
   "exampleInputs": {
-    "owner": "octo-org",
-    "repo": "hello-world"
+    "owner": "cli",
+    "repo": "cli"
   },
   "request": {
     "headers": {
@@ -230,28 +230,28 @@
     "additionalProperties": false
   },
   "example": {
-    "name": "hello-world",
-    "fullName": "octo-org/hello-world",
-    "description": "My first repository",
-    "url": "https://github.com/octo-org/hello-world",
-    "homepage": "https://hello.example",
-    "stars": 1420,
-    "forks": 87,
-    "openIssues": 12,
-    "watchers": 40,
-    "language": "TypeScript",
+    "name": "cli",
+    "fullName": "cli/cli",
+    "description": "GitHub’s official command line tool",
+    "url": "https://github.com/cli/cli",
+    "homepage": "https://cli.github.com",
+    "stars": 47763,
+    "forks": 9487,
+    "openIssues": 1181,
+    "watchers": 1251,
+    "language": "Go",
     "license": "MIT",
-    "topics": ["demo", "typescript"],
-    "defaultBranch": "main",
+    "topics": ["cli", "git", "github-api-v4", "golang"],
+    "defaultBranch": "trunk",
     "archived": false,
     "private": false,
-    "createdAt": "2021-01-26T19:01:12Z",
-    "pushedAt": "2024-05-11T18:20:00Z",
+    "createdAt": "2019-10-03T15:24:53Z",
+    "pushedAt": "2026-12-23T17:26:44Z",
     "latestRelease": {
-      "tag": "v2.1.0",
-      "name": "2.1.0",
-      "publishedAt": "2024-05-01T10:00:00Z",
-      "url": "https://github.com/octo-org/hello-world/releases/tag/v2.1.0"
+      "tag": "v2.108.0",
+      "name": "GitHub CLI 2.108.0",
+      "publishedAt": "2026-12-16T21:45:37Z",
+      "url": "https://github.com/cli/cli/releases/tag/v2.108.0"
     }
   }
 }

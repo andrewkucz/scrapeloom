@@ -45,6 +45,25 @@ describe("hypermedia definitions", () => {
     expect(accept).toEqual(["application/vnd.api+json", "application/vnd.api+json"]);
   });
 
+  test("jsonapi-collection follows link-object next links and accepts bracketed URLs", async () => {
+    const fixtures = await loadFixtures(
+      new URL("./fixtures/jsonapi-collection.json", import.meta.url).pathname,
+    );
+    const data = (await run(jsonapiCollection, {
+      inputs: { url: "https://cms.example/jsonapi/articles?include=author,tags&sort=-created" },
+      fetch: replayFetch(fixtures),
+    })) as { id: string; author: { name: string } }[];
+    expect(data.map((article) => article.id)).toEqual(["3", "2", "1"]);
+    expect(data[0]?.author.name).toBe("Lena Park");
+    // JSON:API query parameters are bracketed (page[size], fields[type]), which strict `uri` rejects.
+    await expect(
+      run(jsonapiCollection, {
+        inputs: { url: "https://cms.example/jsonapi/articles?page[size]=2" },
+        fetch: async () => new Response(JSON.stringify({ data: [{ type: "articles", id: "9" }] })),
+      }),
+    ).resolves.toEqual([{ id: "9", type: "articles" }]);
+  });
+
   test("activitypub-outbox: inline items, an embedded first page, and the Accept header", async () => {
     const actor = (outbox: string) =>
       JSON.stringify({

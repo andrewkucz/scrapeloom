@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
   "name": "jsonapi-collection",
   "description": "Every resource from any JSON:API (jsonapi.org) endpoint, following links.next pages (string or link-object links): each resource as { id, type, ...attributes }, with relationships replaced by the included resources (or { id, type } identifiers when not included). Put include, fields, filter, sort, and page parameters in the URL.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "metadata": {
     "category": "api",
     "tags": ["json-api", "jsonapi", "api", "hypermedia", "pagination"]
@@ -12,7 +12,6 @@
     "properties": {
       "url": {
         "type": "string",
-        "format": "uri",
         "pattern": "^https?://",
         "description": "A JSON:API collection (or resource) URL, e.g. https://api.example/articles?include=author&page[size]=50."
       }
@@ -20,7 +19,7 @@
     "required": ["url"]
   },
   "exampleInputs": {
-    "url": "https://cms.example/jsonapi/articles?include=author,tags&sort=-created"
+    "url": "https://kitsu.app/api/edge/anime?filter[slug]=cowboy-bebop,cowboy-bebop-tengoku-no-tobira&page[limit]=1&include=mappings&fields[anime]=slug,canonicalTitle,subtype,startDate,episodeCount,mappings&fields[mappings]=externalSite,externalId"
   },
   "request": {
     "headers": {
@@ -58,70 +57,130 @@
   },
   "example": [
     {
-      "id": "3",
-      "type": "articles",
-      "title": "Edge runtimes in practice",
-      "created": "2024-05-12T09:00:00Z",
-      "wordCount": 1840,
-      "author": {
-        "id": "7",
-        "type": "people",
-        "name": "Lena Park",
-        "twitter": "lenapark"
-      },
-      "tags": [
+      "id": "1",
+      "type": "anime",
+      "slug": "cowboy-bebop",
+      "canonicalTitle": "Cowboy Bebop",
+      "subtype": "TV",
+      "startDate": "1998-04-03",
+      "episodeCount": 26,
+      "mappings": [
         {
-          "id": "edge",
-          "type": "tags",
-          "label": "Edge"
+          "id": "64108",
+          "type": "mappings",
+          "externalSite": "myanimelist/anime",
+          "externalId": "1",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/64108"
+          }
         },
         {
-          "id": "ops",
-          "type": "tags",
-          "label": "Operations"
+          "id": "66893",
+          "type": "mappings",
+          "externalSite": "hulu",
+          "externalId": "50019061",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/66893"
+          }
+        },
+        {
+          "id": "68338",
+          "type": "mappings",
+          "externalSite": "aozora",
+          "externalId": "t9UTv55e2Q",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/68338"
+          }
+        },
+        {
+          "id": "68339",
+          "type": "mappings",
+          "externalSite": "trakt",
+          "externalId": "30857",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/68339"
+          }
+        },
+        {
+          "id": "68341",
+          "type": "mappings",
+          "externalSite": "thetvdb",
+          "externalId": "76885",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/68341"
+          }
+        },
+        {
+          "id": "254652",
+          "type": "mappings",
+          "externalSite": "anilist/anime",
+          "externalId": "1",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/254652"
+          }
+        },
+        {
+          "id": "292777",
+          "type": "mappings",
+          "externalSite": "anidb",
+          "externalId": "23",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/292777"
+          }
         }
       ],
       "links": {
-        "self": "https://cms.example/jsonapi/articles/3"
+        "self": "https://kitsu.app/api/edge/anime/1"
       }
     },
     {
       "id": "2",
-      "type": "articles",
-      "title": "Declarative scrapers",
-      "created": "2024-05-02T09:00:00Z",
-      "wordCount": 960,
-      "author": {
-        "id": "9",
-        "type": "people",
-        "name": "Omar Haddad",
-        "twitter": null
-      },
-      "tags": [],
-      "links": {
-        "self": "https://cms.example/jsonapi/articles/2"
-      }
-    },
-    {
-      "id": "1",
-      "type": "articles",
-      "title": "Hello, JSON:API",
-      "created": "2024-04-20T09:00:00Z",
-      "wordCount": 410,
-      "author": {
-        "id": "7",
-        "type": "people",
-        "name": "Lena Park",
-        "twitter": "lenapark"
-      },
-      "tags": [
+      "type": "anime",
+      "slug": "cowboy-bebop-tengoku-no-tobira",
+      "canonicalTitle": "Cowboy Bebop: Knockin' on Heaven's Door",
+      "subtype": "movie",
+      "startDate": "2001-09-01",
+      "episodeCount": 1,
+      "mappings": [
         {
-          "id": "api",
-          "type": "tags"
+          "id": "609",
+          "type": "mappings",
+          "externalSite": "myanimelist/anime",
+          "externalId": "5",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/609"
+          }
+        },
+        {
+          "id": "56284",
+          "type": "mappings",
+          "externalSite": "anidb",
+          "externalId": "219",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/56284"
+          }
+        },
+        {
+          "id": "68342",
+          "type": "mappings",
+          "externalSite": "aozora",
+          "externalId": "wC7Q6Km90c",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/68342"
+          }
+        },
+        {
+          "id": "256467",
+          "type": "mappings",
+          "externalSite": "anilist/anime",
+          "externalId": "5",
+          "links": {
+            "self": "https://kitsu.app/api/edge/mappings/256467"
+          }
         }
       ],
       "links": {
-        "self": "https://cms.example/jsonapi/articles/1"
+        "self": "https://kitsu.app/api/edge/anime/2"
       }
     }
   ]

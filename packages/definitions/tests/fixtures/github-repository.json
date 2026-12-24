@@ -4,6 +4,32 @@
     {
       "request": {
         "method": "GET",
+        "url": "https://api.github.com/repos/cli/cli"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\n \"id\": 212613049,\n \"name\": \"cli\",\n \"full_name\": \"cli/cli\",\n \"private\": false,\n \"html_url\": \"https://github.com/cli/cli\",\n \"description\": \"GitHub’s official command line tool\",\n \"fork\": false,\n \"homepage\": \"https://cli.github.com\",\n \"language\": \"Go\",\n \"stargazers_count\": 47763,\n \"watchers_count\": 47763,\n \"forks_count\": 9487,\n \"open_issues_count\": 1181,\n \"subscribers_count\": 1251,\n \"license\": {\n  \"key\": \"mit\",\n  \"spdx_id\": \"MIT\",\n  \"name\": \"MIT License\"\n },\n \"topics\": [\n  \"cli\",\n  \"git\",\n  \"github-api-v4\",\n  \"golang\"\n ],\n \"default_branch\": \"trunk\",\n \"archived\": false,\n \"created_at\": \"2019-10-03T15:24:53Z\",\n \"updated_at\": \"2026-12-24T02:08:11Z\",\n \"pushed_at\": \"2026-12-23T17:26:44Z\"\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/cli/cli/releases/latest"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\n \"html_url\": \"https://github.com/cli/cli/releases/tag/v2.108.0\",\n \"id\": 485503277,\n \"tag_name\": \"v2.108.0\",\n \"name\": \"GitHub CLI 2.108.0\",\n \"draft\": false,\n \"prerelease\": false,\n \"created_at\": \"2026-12-16T20:34:57Z\",\n \"published_at\": \"2026-12-16T21:45:37Z\"\n}"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
         "url": "https://api.github.com/repos/octo-org/hello-world"
       },
       "response": {
