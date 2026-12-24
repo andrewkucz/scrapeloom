@@ -75,7 +75,15 @@ try {
   console.log("✓ installed");
 
   const bin = join(app, "node_modules", ".bin", "scrapeloom");
-  const scrapeloom = (...args) => sh(bin, args, app);
+  // CI runners set FORCE_COLOR; plain output keeps the text checks below exact.
+  const { FORCE_COLOR: _, ...plainEnv } = process.env;
+  const scrapeloom = (...args) =>
+    execFileSync(bin, args, {
+      cwd: app,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "inherit"],
+      env: { ...plainEnv, NO_COLOR: "1" },
+    });
 
   if (!scrapeloom("--help").includes("Usage: scrapeloom <command>")) fail("--help");
   if (scrapeloom("--version").trim() !== manifest.version) fail("--version");
