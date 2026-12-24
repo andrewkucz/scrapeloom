@@ -8,6 +8,8 @@ const KIND_LABELS: Record<PayloadKind, string> = {
   rsc: "RSC",
   metadata: "Metadata",
   response: "Responses",
+  network: "Network",
+  rendered: "Rendered DOM",
 };
 const KINDS = Object.keys(KIND_LABELS) as PayloadKind[];
 

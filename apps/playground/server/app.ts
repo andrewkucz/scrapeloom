@@ -4,7 +4,8 @@ import { compress } from "hono/compress";
 import { z } from "zod";
 import { checkDefinition, listCatalog, runDefinition, validate } from "./definitions.ts";
 import { serializeError } from "./errors.ts";
-import { inspectPage } from "./inspect.ts";
+import { inspectPage, normalizeUrl } from "./inspect.ts";
+import { captureNetwork } from "./network.ts";
 
 /** Every scrape stops after this long, or when the browser cancels the request. */
 const TIMEOUT_MS = 60_000;
@@ -14,6 +15,25 @@ function deadline(request: Request): AbortSignal {
 }
 
 const headers = z.record(z.string().min(1), z.string()).default({});
+const pageRequest = z
+  .object({
+    method: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z]+$/)
+      .transform((method) => method.toUpperCase())
+      .default("GET"),
+    body: z.string().max(1_000_000).optional(),
+    contentType: z.string().trim().max(200).optional(),
+  })
+  .optional();
+const target = {
+  url: z.string().trim().min(1),
+  headers,
+  request: pageRequest,
+  fetchEndpoints: z.boolean().default(false),
+  limit: z.number().int().min(1).max(30).default(12),
+};
 const definitionText = {
   text: z.string().max(1_000_000),
   format: z.enum(["json", "yaml"]).default("json"),
@@ -22,20 +42,31 @@ const definitionText = {
 const api = new Hono()
   .use(compress())
   // Scrape outcomes (including failures) are 200s with `ok`; only malformed requests are 4xx.
+  .post("/inspect", zValidator("json", z.object(target)), async (c) => {
+    try {
+      const result = await inspectPage(c.req.valid("json"), deadline(c.req.raw));
+      return c.json({ ok: true as const, ...result });
+    } catch (error) {
+      return c.json({ ok: false as const, error: serializeError(error) });
+    }
+  })
   .post(
-    "/inspect",
+    "/network",
     zValidator(
       "json",
       z.object({
-        url: z.string().trim().min(1),
-        headers,
-        fetchEndpoints: z.boolean().default(false),
-        limit: z.number().int().min(1).max(30).default(12),
+        ...target,
+        scroll: z.boolean().default(true),
+        blockTrackers: z.boolean().default(true),
       }),
     ),
     async (c) => {
+      const request = c.req.valid("json");
       try {
-        const result = await inspectPage(c.req.valid("json"), deadline(c.req.raw));
+        const result = await captureNetwork(
+          { ...request, url: normalizeUrl(request.url) },
+          deadline(c.req.raw),
+        );
         return c.json({ ok: true as const, ...result });
       } catch (error) {
         return c.json({ ok: false as const, error: serializeError(error) });

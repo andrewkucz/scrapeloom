@@ -17,7 +17,7 @@ function sourceType(definition: InspectSuggestion["definition"]): string {
   return source?.type ?? "source";
 }
 
-function SuggestionCard({
+export function SuggestionCard({
   suggestion,
   onOpen,
 }: {

@@ -30,6 +30,7 @@
     "codemirror": "catalog:",
     "hono": "catalog:",
     "linkedom": "catalog:",
+    "playwright": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "yaml": "catalog:",

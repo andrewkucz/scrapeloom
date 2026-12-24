@@ -28,9 +28,10 @@ export function serializeError(error: unknown): SerializedError {
   }
   if (error instanceof Error) {
     const timeout = error.name === "TimeoutError" || error.name === "AbortError";
+    const code = (error as { code?: unknown }).code;
     return {
       name: error.name,
-      code: timeout ? "TIMEOUT" : "UNKNOWN",
+      code: timeout ? "TIMEOUT" : typeof code === "string" ? code : "UNKNOWN",
       message: timeout ? "The playground stopped waiting after 60 seconds." : error.message,
     };
   }

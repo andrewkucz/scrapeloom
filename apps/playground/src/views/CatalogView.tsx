@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import type { CatalogDefinition, SerializedError } from "../../server/types.ts";
 import { checkDefinition, errorDetails, fetchCatalog } from "../api.ts";
 import type { OpenInStudio } from "../App.tsx";
-import { Dialog, Empty, ErrorBox, formatMs, StatusBadge } from "../components/common.tsx";
+import { Dialog, Empty, ErrorBox, formatMs, plural, StatusBadge } from "../components/common.tsx";
 import { HealthPanel } from "../components/RunResults.tsx";
 
 type CheckState =
@@ -14,6 +14,25 @@ type CheckState =
 
 /** Live checks hit real sites; keep a few in flight at once. */
 const CONCURRENCY = 3;
+
+/**
+ * The reserved host (RFC 2606 `.example`) in a definition's example inputs,
+ * if any. Generic definitions document themselves with fixtures on such
+ * hosts, so a live check could only report them unreachable.
+ */
+function placeholderHost(definition: unknown): string | null {
+  const inputs = (definition as { exampleInputs?: Record<string, unknown> }).exampleInputs ?? {};
+  for (const value of Object.values(inputs)) {
+    if (typeof value !== "string") continue;
+    try {
+      const host = new URL(value.replace(/^webcal:/, "https:")).hostname;
+      if (host === "example" || host.endsWith(".example")) return host;
+    } catch {
+      // Not a URL.
+    }
+  }
+  return null;
+}
 
 export function CatalogView({ onOpen }: { onOpen: (open: OpenInStudio) => void }) {
   const catalog = useQuery({
@@ -61,11 +80,16 @@ export function CatalogView({ onOpen }: { onOpen: (open: OpenInStudio) => void }
     }
   };
 
+  const checkable = useMemo(
+    () => visible.filter((entry) => placeholderHost(entry.definition) === null),
+    [visible],
+  );
+
   const checkAll = async () => {
     if (runningAll.current) return;
     runningAll.current = true;
     setCheckingAll(true);
-    const queue = [...visible];
+    const queue = [...checkable];
     const worker = async () => {
       for (let entry = queue.shift(); entry; entry = queue.shift()) await checkOne(entry);
     };
@@ -93,18 +117,19 @@ export function CatalogView({ onOpen }: { onOpen: (open: OpenInStudio) => void }
           <p className="muted">
             <code>@scrapeloom/definitions</code>: plain JSON definitions with inputs, output schemas
             and examples, tested against recorded fixtures. Health checks run them live against
-            their <code>exampleInputs</code>.
+            their <code>exampleInputs</code>; generic definitions whose examples use a reserved{" "}
+            <code>.example</code> host are fixture-only: open them in the Studio and run them on a
+            real URL.
           </p>
         </div>
         <button
           type="button"
           className="primary"
-          disabled={checkingAll || visible.length === 0}
+          disabled={checkingAll || checkable.length === 0}
           onClick={() => void checkAll()}
+          title="Live-checks every definition with real example inputs"
         >
-          {checkingAll
-            ? "Checking…"
-            : `Check ${visible.length === catalog.data?.length ? "all" : visible.length}`}
+          {checkingAll ? "Checking…" : `Check ${plural(checkable.length, "definition")}`}
         </button>
       </div>
 
@@ -156,6 +181,7 @@ export function CatalogView({ onOpen }: { onOpen: (open: OpenInStudio) => void }
       <div className="card-grid">
         {visible.map((entry) => {
           const check = checks[entry.name];
+          const placeholder = placeholderHost(entry.definition);
           return (
             <article className="card definition-card" key={entry.name}>
               <header>
@@ -193,6 +219,14 @@ export function CatalogView({ onOpen }: { onOpen: (open: OpenInStudio) => void }
                     {input.required ? "" : "?"}
                   </code>
                 ))}
+                {placeholder && (
+                  <span
+                    className="code-pill"
+                    title={`Its example inputs use the reserved host ${placeholder}: it is tested against recorded fixtures, not live.`}
+                  >
+                    fixture example
+                  </span>
+                )}
                 {entry.requires.map((r) => (
                   <span key={r} className="code-pill warn" title="Optional peer dependency">
                     needs {r}
@@ -216,7 +250,12 @@ export function CatalogView({ onOpen }: { onOpen: (open: OpenInStudio) => void }
                 <button
                   type="button"
                   className="small"
-                  disabled={check?.state === "pending"}
+                  disabled={check?.state === "pending" || placeholder !== null}
+                  title={
+                    placeholder
+                      ? `The example inputs point at ${placeholder}, which does not exist`
+                      : undefined
+                  }
                   onClick={() => void checkOne(entry)}
                 >
                   Health check

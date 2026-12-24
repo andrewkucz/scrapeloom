@@ -1,14 +1,63 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
-import type { InspectRequest } from "../../server/types.ts";
-import { errorDetails, inspectUrl } from "../api.ts";
+import { useMemo, useState, type FormEvent } from "react";
+import type {
+  InspectRequest,
+  NetworkRequest,
+  NetworkResult,
+  Payload,
+  RequestSpec,
+} from "../../server/types.ts";
+import { captureNetwork, errorDetails, inspectUrl } from "../api.ts";
 import type { OpenInStudio } from "../App.tsx";
 import { ErrorBox, formatMs, HeadersEditor, headersRecord, plural } from "../components/common.tsx";
 import { Detected, Suggestions } from "../components/InspectReport.tsx";
+import { NetworkPanel } from "../components/NetworkPanel.tsx";
 import { PayloadExplorer } from "../components/PayloadExplorer.tsx";
 import { useStoredState } from "../lib/storage.ts";
 
-type Tab = "suggestions" | "detected" | "payloads";
+type Tab = "suggestions" | "detected" | "network" | "payloads";
+
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+const BODYLESS = new Set(["GET", "HEAD"]);
+const CONTENT_TYPES = [
+  ["", "Auto (JSON when it parses)"],
+  ["application/json", "application/json"],
+  ["application/x-www-form-urlencoded", "application/x-www-form-urlencoded"],
+  ["text/plain", "text/plain"],
+  ["application/xml", "application/xml"],
+] as const;
+
+function lineCount(text: string): number {
+  let n = 1;
+  for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) n++;
+  return n;
+}
+
+/** Captured responses and the rendered DOM, for the payload search. */
+function networkPayloads(result: NetworkResult | undefined): Payload[] {
+  if (!result) return [];
+  const payloads: Payload[] = result.calls.map((call) => ({
+    id: call.id,
+    kind: "network",
+    label: `${call.method} ${call.status} · ${call.graphql?.operationName ?? call.kind}`,
+    detail: call.url,
+    language: call.language,
+    text: call.text,
+    lines: lineCount(call.text),
+  }));
+  if (result.rendered) {
+    payloads.push({
+      id: "rendered-0",
+      kind: "rendered",
+      label: "Rendered DOM",
+      detail: result.rendered.truncated ? "after scripts ran (truncated)" : "after scripts ran",
+      language: "html",
+      text: result.rendered.html,
+      lines: lineCount(result.rendered.html),
+    });
+  }
+  return payloads;
+}
 
 const EXAMPLES = [
   "https://news.ycombinator.com/",
@@ -32,7 +81,14 @@ export function InspectView({
   const [fetchEndpoints, setFetchEndpoints] = useStoredState("playground:fetchEndpoints", true);
   const [limit, setLimit] = useStoredState("playground:limit", 12);
   const [recent, setRecent] = useStoredState<string[]>("playground:recent", []);
+  const [method, setMethod] = useStoredState("playground:method", "GET");
+  const [body, setBody] = useStoredState("playground:body", "");
+  const [contentType, setContentType] = useStoredState("playground:contentType", "");
+  const [autoCapture, setAutoCapture] = useStoredState("playground:autoCapture", false);
+  const [scroll, setScroll] = useStoredState("playground:scroll", true);
+  const [blockTrackers, setBlockTrackers] = useStoredState("playground:blockTrackers", true);
   const [tab, setTab] = useState<Tab>("suggestions");
+  const [last, setLast] = useState<InspectRequest | null>(null);
 
   const inspect = useMutation({
     mutationFn: (request: InspectRequest) => inspectUrl(request),
@@ -40,10 +96,36 @@ export function InspectView({
       setRecent((prev) => [request.url, ...prev.filter((u) => u !== request.url)].slice(0, 10));
     },
   });
+  const capture = useMutation({
+    mutationFn: (request: NetworkRequest) => captureNetwork(request),
+  });
+
+  const hasBody = !BODYLESS.has(method);
+  const requestSpec: RequestSpec | undefined =
+    method === "GET"
+      ? undefined
+      : {
+          method,
+          ...(hasBody && body ? { body } : {}),
+          ...(hasBody && body && contentType ? { contentType } : {}),
+        };
+
+  const startCapture = (request: InspectRequest) =>
+    capture.mutate({ ...request, scroll, blockTrackers });
 
   const run = (url: string) => {
     setInput(url);
-    inspect.mutate({ url, headers: headersRecord(headers), fetchEndpoints, limit });
+    const request: InspectRequest = {
+      url,
+      headers: headersRecord(headers),
+      ...(requestSpec ? { request: requestSpec } : {}),
+      fetchEndpoints,
+      limit,
+    };
+    setLast(request);
+    capture.reset();
+    inspect.mutate(request);
+    if (autoCapture) startCapture(request);
   };
 
   const submit = (e: FormEvent) => {
@@ -53,11 +135,26 @@ export function InspectView({
 
   const data = inspect.data;
   const report = data?.report;
-  const activeOptions = headers.length + (fetchEndpoints ? 1 : 0);
+  const activeOptions =
+    headers.length + (fetchEndpoints ? 1 : 0) + (autoCapture ? 1 : 0) + (hasBody && body ? 1 : 0);
+  const payloads = useMemo(
+    () => [...(data?.payloads ?? []), ...networkPayloads(capture.data)],
+    [data, capture.data],
+  );
 
   return (
     <div className="inspect">
       <form className="url-form" onSubmit={submit}>
+        <select
+          className="method-select"
+          value={method}
+          onChange={(e) => setMethod(e.target.value)}
+          aria-label="Request method"
+        >
+          {METHODS.map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
         <input
           type="text"
           inputMode="url"
@@ -80,6 +177,35 @@ export function InspectView({
         </button>
       </form>
 
+      {hasBody && (
+        <section className="options panel request-body">
+          <div className="row">
+            <strong>{method} body</strong>
+            <select
+              value={contentType}
+              onChange={(e) => setContentType(e.target.value)}
+              aria-label="Body content type"
+            >
+              {CONTENT_TYPES.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <span className="muted small-text">
+              JSON and form bodies become structured <code>request.body</code> in suggestions.
+            </span>
+          </div>
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={'{ "query": "lamps", "page": 1 }'}
+            spellCheck={false}
+            aria-label="Request body"
+          />
+        </section>
+      )}
+
       {showOptions && (
         <section className="options panel">
           <div className="option-grid">
@@ -94,6 +220,20 @@ export function InspectView({
                 <span className="muted">
                   Also request route-data and linked endpoints (oEmbed, WordPress, ActivityPub,
                   manifest; at most 5) and verify suggestions against them.
+                </span>
+              </span>
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={autoCapture}
+                onChange={(e) => setAutoCapture(e.target.checked)}
+              />
+              <span>
+                <strong>Capture network in a browser</strong>
+                <span className="muted">
+                  Also load the page in headless Chromium and record the API calls it makes (the
+                  Network tab). Takes a few seconds more.
                 </span>
               </span>
             </label>
@@ -153,7 +293,8 @@ export function InspectView({
               [
                 ["suggestions", "Suggestions", report.suggestions.length + data.matches.length],
                 ["detected", "Detected", null],
-                ["payloads", "Payloads", data.payloads.length],
+                ["network", "Network", capture.data ? capture.data.calls.length : null],
+                ["payloads", "Payloads", payloads.length],
               ] as const
             ).map(([key, label, count]) => (
               <button
@@ -177,7 +318,18 @@ export function InspectView({
             />
           )}
           {tab === "detected" && <Detected report={report} />}
-          {tab === "payloads" && <PayloadExplorer payloads={data.payloads} />}
+          {tab === "network" && (
+            <NetworkPanel
+              capture={capture}
+              onCapture={() => last && startCapture(last)}
+              scroll={scroll}
+              onScrollChange={setScroll}
+              blockTrackers={blockTrackers}
+              onBlockTrackersChange={setBlockTrackers}
+              onOpen={onOpen}
+            />
+          )}
+          {tab === "payloads" && <PayloadExplorer payloads={payloads} />}
         </>
       )}
 
@@ -188,7 +340,8 @@ export function InspectView({
             <code>inspect()</code> fetches the URL once, detects embedded framework state, JSON-LD,
             microdata, Open Graph, React Server Components, lists, tables, pagination, feeds and
             data endpoints, and proposes definitions that were <em>run against the page</em>, so
-            every example is real output.
+            every example is real output. The Network tab loads the page in a browser to find the
+            API calls behind it.
           </p>
           <div className="example-links">
             {(recent.length > 0 ? recent : EXAMPLES).map((url) => (
@@ -205,7 +358,11 @@ export function InspectView({
         </div>
       )}
 
-      {inspect.isPending && <div className="placeholder">Fetching and inspecting {input}…</div>}
+      {inspect.isPending && (
+        <div className="placeholder">
+          {method === "GET" ? "Fetching" : `Sending ${method} to`} and inspecting {input}…
+        </div>
+      )}
     </div>
   );
 }

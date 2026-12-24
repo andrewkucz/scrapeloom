@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import api from "./app.ts";
+import { closeBrowser } from "./network.ts";
 
 const port = Number(process.env.PORT ?? 3000);
 // The API fetches any URL it is given and has no authentication, so only
@@ -18,5 +19,8 @@ const server = serve({ fetch: app.fetch, port, hostname }, (info) => {
 });
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
-  process.once(signal, () => server.close(() => process.exit(0)));
+  process.once(signal, () => {
+    void closeBrowser();
+    server.close(() => process.exit(0));
+  });
 }

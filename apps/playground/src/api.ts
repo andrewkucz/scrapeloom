@@ -5,6 +5,8 @@ import type {
   DefinitionText,
   InspectRequest,
   InspectResult,
+  NetworkRequest,
+  NetworkResult,
   Outcome,
   RunRequest,
   RunResult,
@@ -42,6 +44,9 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
 
 export const inspectUrl = (request: InspectRequest, signal?: AbortSignal) =>
   post<InspectResult>("inspect", request, signal);
+
+export const captureNetwork = (request: NetworkRequest, signal?: AbortSignal) =>
+  post<NetworkResult>("network", request, signal);
 
 export const validateDefinition = (request: DefinitionText, signal?: AbortSignal) =>
   post<ValidateResult>("validate", request, signal);

@@ -7,6 +7,7 @@ import {
 } from "@scrapeloom/core";
 import { findDefinitions } from "@scrapeloom/definitions";
 import { capturingFetch } from "./capture.ts";
+import { requestSettings } from "./request.ts";
 import { describe, formatBody, makePayload, toPrettyJson } from "./format.ts";
 import type {
   CapturedResponse,
@@ -191,7 +192,7 @@ export async function inspectPage(
   const report = await inspect(url, {
     fetch: capture.fetch,
     fetchOptions: { signal },
-    request: { headers: request.headers },
+    request: { headers: request.headers, ...requestSettings(request.request) },
     limit: request.limit,
     fetchEndpoints: request.fetchEndpoints,
   });
