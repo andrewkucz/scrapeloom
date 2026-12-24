@@ -98,11 +98,23 @@ const report = await inspect({
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fetch`          | A custom fetch (proxy, cache, fixtures).                                                                                                                                                                                                  |
 | `fetchOptions`   | `RequestInit` merged into the request, as with `run()`.                                                                                                                                                                                   |
-| `request`        | Declarative request settings for the page fetch: `headers`, `timeout`, `retry`, ...                                                                                                                                                       |
+| `request`        | Declarative request settings for the page fetch: `method`, `body`, `headers`, `timeout`, `retry`, ... See [Non-GET pages](#non-get-pages).                                                                                                |
 | `limit`          | Maximum suggestions (default `8`).                                                                                                                                                                                                        |
 | `fetchEndpoints` | Also fetch the endpoints in `routeData` and `linkedEndpoints` (at most 5 requests) and propose definitions that read them (default `false`). See [Route-data endpoints](#route-data-endpoints) and [Linked endpoints](#linked-endpoints). |
 
 By default `inspect()` makes exactly one request, the page itself. Suggestions are verified against that response; nothing else is fetched. For the same reason, Turbo Frames that load from a `src` are reported in `frameworks` rather than proposed; follow them as in [Lazy Turbo Frames](./examples.md#43-lazy-turbo-frames). `fetchEndpoints: true` is the one exception: it adds one request per [route-data](#route-data-endpoints) or [linked](#linked-endpoints) endpoint, **at most 5** in all. Route-data endpoints come first, then linked endpoints in the order listed; each URL is requested once, and endpoints beyond the cap keep `status: null` and are named in `skipped`.
+
+### Non-GET pages
+
+Search forms, RPC-style APIs, and GraphQL-over-POST endpoints answer only to a `POST` (or another method). Pass the method and body in `request` (or a raw `fetchOptions.body`) and `inspect()` sends them with the page request. The suggestions that read the page itself carry them in `source.request` (a raw string body becomes a `text` body with the request's `Content-Type`), so they repeat the same request when they run. Endpoint requests made by `fetchEndpoints` are always plain `GET`s.
+
+```ts
+const report = await inspect("https://api.example/search", {
+  request: { method: "POST", body: { type: "json", value: { query: "lamps", page: 1 } } },
+});
+report.suggestions[0]?.definition.source.request;
+// { method: "POST", body: { type: "json", value: { query: "lamps", page: 1 } } }
+```
 
 ## Route-data endpoints
 
@@ -119,7 +131,7 @@ SSR frameworks serve the data behind a page as a separate response, used for cli
 
 Nothing is guessed. A Nuxt page without a `data-src` or payload link has no `_payload.json` (only prerendered routes do), and a Next.js page whose path does not end with its route (a rewrite) is skipped, because its data route cannot be derived.
 
-Listing an endpoint does not fetch it, so `status` is `null`. With `fetchEndpoints: true`, `inspect()` fetches each endpoint with the same `fetch`, `fetchOptions`, and `request` settings as the page (asking for JSON unless `request.headers` sets `Accept`), records its `status`, and proposes a definition that reads it. The proposal is verified like every other suggestion, against the endpoint's response, and appears right after the page's own framework data. An endpoint that fails (an error status, a network error, or a response the source cannot decode) gets no suggestion; it never fails `inspect()`.
+Listing an endpoint does not fetch it, so `status` is `null`. With `fetchEndpoints: true`, `inspect()` fetches each endpoint with the same `fetch`, `fetchOptions`, and `request` settings as the page, but always as a `GET` without a body (asking for JSON unless `request.headers` sets `Accept`), records its `status`, and proposes a definition that reads it. The proposal is verified like every other suggestion, against the endpoint's response, and appears right after the page's own framework data. An endpoint that fails (an error status, a network error, or a response the source cannot decode) gets no suggestion; it never fails `inspect()`.
 
 ```ts
 const report = await inspect("https://shop.example/products/widget", { fetchEndpoints: true });
@@ -163,7 +175,7 @@ Pages advertise other representations of their data: an oEmbed endpoint, the Wor
 
 Each entry is `{ kind, url, rel, type?, title?, sources, summary, status }`. `sources` says where the link was found (`["html"]`, `["header"]`, or both), and header links about another resource (an `anchor`) are ignored. Feeds stay in `feeds`.
 
-As with route data, listing an endpoint does not fetch it. With `fetchEndpoints: true`, each fetchable endpoint is requested once, with the same `fetch`, `fetchOptions`, and `request` settings as the page and an `Accept` header for its kind (unless `request.headers` sets one), and its `status` is recorded (for `wordpress-api`, the posts collection's). The suggestion reads the endpoint directly with a `json` source and is verified against its response; it is placed after the page's embedded and route data. A failed request gets no suggestion and never fails `inspect()`: ActivityPub servers in authorized-fetch mode answer unsigned requests with `401`, providers without oEmbed for a page answer `404`, and non-JSON responses are skipped.
+As with route data, listing an endpoint does not fetch it. With `fetchEndpoints: true`, each fetchable endpoint is requested once, as a `GET` with the same `fetch`, `fetchOptions`, and `request` settings as the page and an `Accept` header for its kind (unless `request.headers` sets one), and its `status` is recorded (for `wordpress-api`, the posts collection's). The suggestion reads the endpoint directly with a `json` source and is verified against its response; it is placed after the page's embedded and route data. A failed request gets no suggestion and never fails `inspect()`: ActivityPub servers in authorized-fetch mode answer unsigned requests with `401`, providers without oEmbed for a page answer `404`, and non-JSON responses are skipped.
 
 The oEmbed suggestion's URL carries the page URL in its query, so it reads one page. To read any page of a provider, start from the matching curated definition in `@scrapeloom/definitions`, which the suggestion's description names: `oembed` and `web-app-manifest` discover the endpoint from the page, `wordpress-posts` takes the site URL, and `activitypub-outbox` follows an actor's outbox.
 

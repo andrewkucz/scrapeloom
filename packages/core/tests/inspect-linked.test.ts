@@ -476,4 +476,55 @@ describe("inspect: linked endpoints", () => {
       pagination: { type: "next", next: { from: "response" } },
     });
   });
+
+  test("a POST page: suggestions keep the method and body, endpoints are plain GETs", async () => {
+    const { fetch, calls } = fixtureFetch(wordpressRoutes);
+    const report = await inspect(`${WP}/hello-world/`, {
+      fetch,
+      fetchEndpoints: true,
+      limit: 20,
+      request: { method: "post", body: { type: "form", value: { q: "hello" } } },
+    });
+    const pageCall = calls.find((call) => call.url === `${WP}/hello-world/`)!;
+    expect(pageCall.init?.method).toBe("POST");
+    expect(pageCall.body).toBe("q=hello");
+    for (const call of calls.filter((call) => call !== pageCall)) {
+      expect(call.init?.method ?? "GET").toBe("GET");
+      expect(call.body).toBeUndefined();
+    }
+    const pageSuggestions = report.suggestions.filter(
+      (item) => item.definition.source.url === `${WP}/hello-world/`,
+    );
+    expect(pageSuggestions.length).toBeGreaterThan(0);
+    for (const item of pageSuggestions) {
+      expect(item.definition.source.request).toMatchObject({
+        method: "POST",
+        body: { type: "form", value: { q: "hello" } },
+      });
+      expect(validateDefinition(item.definition)).toEqual([]);
+    }
+    const endpointSuggestions = report.suggestions.filter(
+      (item) => item.definition.source.url !== `${WP}/hello-world/`,
+    );
+    expect(endpointSuggestions.length).toBeGreaterThan(0);
+    for (const item of endpointSuggestions) {
+      expect(item.definition.source.request?.method).toBeUndefined();
+    }
+  });
+
+  test("a raw fetchOptions body is carried as a text body", async () => {
+    const { fetch } = fixtureFetch({ "https://api.example/search": json({ items: [{ id: 1 }] }) });
+    const report = await inspect("https://api.example/search", {
+      fetch,
+      fetchOptions: {
+        method: "POST",
+        body: '{"q":"x"}',
+        headers: { "Content-Type": "application/json" },
+      },
+    });
+    expect(report.suggestions[0]?.definition.source.request).toEqual({
+      method: "POST",
+      body: { type: "text", value: '{"q":"x"}', contentType: "application/json" },
+    });
+  });
 });

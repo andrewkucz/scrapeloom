@@ -82,7 +82,12 @@ export interface InspectOptions {
   fetch?: FetchLike;
   /** `RequestInit` merged into the request, as with `run()`. */
   fetchOptions?: RequestInit;
-  /** Declarative request settings (headers, timeout, retry) for fetching the page. */
+  /**
+   * Declarative request settings (method, body, headers, timeout, retry) for
+   * fetching the page. A non-GET `method` and its `body` are carried into the
+   * suggestions that read the page itself; endpoint requests (`fetchEndpoints`)
+   * are always GETs without a body.
+   */
   request?: RequestDefinition;
   /** Maximum number of suggestions. Default `8`. */
   limit?: number;
@@ -378,6 +383,14 @@ export async function inspect(
     });
   }
   proposals.splice(linkedAt ?? proposals.length, 0, ...linked);
+  const pageRequest = pageRequestOf(options);
+  if (pageRequest) {
+    for (const proposal of proposals) {
+      if (proposal.endpoint === undefined && proposal.definition.source.url === url) {
+        proposal.definition = withPageRequest(proposal.definition, pageRequest);
+      }
+    }
+  }
   report.suggestions = await verify(proposals, fetched, endpoints, options.limit ?? 8);
   return report;
 }
@@ -493,7 +506,7 @@ async function fetchEndpoints(
   await Promise.all(
     [...requests].map(async ([url, { accept, endpoints }]) => {
       try {
-        const page = await fetchPage(url, options, accept);
+        const page = await fetchPage(url, endpointOptions(options), accept);
         for (const endpoint of endpoints) endpoint.status = page.status;
         if (page.status < 400) pages.set(url, page);
       } catch {
@@ -505,6 +518,43 @@ async function fetchEndpoints(
 }
 
 const ROUTE_DATA_ACCEPT = "application/json, */*;q=0.8";
+
+/** The page's method and body, when it was not a plain GET (to carry into suggestions). */
+function pageRequestOf(
+  options: InspectOptions,
+): Pick<RequestDefinition, "method" | "body"> | undefined {
+  const method = (options.request?.method ?? options.fetchOptions?.method)?.toUpperCase();
+  if (!method || method === "GET") return undefined;
+  let body = options.request?.body;
+  const raw = options.fetchOptions?.body;
+  if (!body && typeof raw === "string") {
+    const contentType = new Headers(options.fetchOptions?.headers).get("content-type");
+    body = { type: "text", value: raw, ...(contentType ? { contentType } : {}) };
+  }
+  return { method, ...(body ? { body } : {}) };
+}
+
+function withPageRequest(
+  definition: ScraperDefinition,
+  request: Pick<RequestDefinition, "method" | "body">,
+): ScraperDefinition {
+  const source = definition.source as SourceDefinition & { request?: RequestDefinition };
+  return {
+    ...definition,
+    source: { ...source, request: { ...request, ...source.request } } as SourceDefinition,
+  };
+}
+
+/** Endpoint requests are GETs: the page's method and body are not sent to them. */
+function endpointOptions(options: InspectOptions): InspectOptions {
+  const { method: _method, body: _body, ...request } = options.request ?? {};
+  const { method: _initMethod, body: _initBody, ...fetchOptions } = options.fetchOptions ?? {};
+  return {
+    ...options,
+    ...(options.request ? { request } : {}),
+    ...(options.fetchOptions ? { fetchOptions } : {}),
+  };
+}
 
 function contentPage(target: InspectContent): FetchedPage {
   const url = target.url ?? "https://example.com/";
