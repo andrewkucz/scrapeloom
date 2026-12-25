@@ -11,7 +11,7 @@ export interface Capture {
 }
 
 /**
- * A `fetch` that records every response it returns, so the playground can
+ * A `fetch` that records every response it returns, so Scrape Weaver can
  * show the bytes ScrapeLoom saw without making a second request.
  */
 export function capturingFetch(): Capture {

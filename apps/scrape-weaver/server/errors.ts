@@ -32,7 +32,7 @@ export function serializeError(error: unknown): SerializedError {
     return {
       name: error.name,
       code: timeout ? "TIMEOUT" : typeof code === "string" ? code : "UNKNOWN",
-      message: timeout ? "The playground stopped waiting after 60 seconds." : error.message,
+      message: timeout ? "Scrape Weaver stopped waiting after 60 seconds." : error.message,
     };
   }
   return { name: "Error", code: "UNKNOWN", message: String(error) };

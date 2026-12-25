@@ -1,23 +1,28 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { DefinitionFormat } from "../server/types.ts";
+import { Brand } from "./components/Brand.tsx";
+import { UserMenu } from "./components/UserMenu.tsx";
+import type { SessionUser } from "./lib/auth.ts";
 import { EMPTY_DEFINITION, toText } from "./lib/definitionText.ts";
+import { Link, navigate, useLocation } from "./lib/router.tsx";
 import { useStoredState } from "./lib/storage.ts";
 import { CatalogView } from "./views/CatalogView.tsx";
 import { InspectView } from "./views/InspectView.tsx";
 import { StudioView, type StudioDraft, type StudioPreset } from "./views/StudioView.tsx";
 
-const ROUTES = ["inspect", "studio", "catalog"] as const;
-type Route = (typeof ROUTES)[number];
+export const VIEWS = ["inspect", "studio", "catalog"] as const;
+export type View = (typeof VIEWS)[number];
 
-const ROUTE_LABELS: Record<Route, { label: string; hint: string }> = {
+const VIEW_LABELS: Record<View, { label: string; hint: string }> = {
   inspect: { label: "Inspect", hint: "See everything ScrapeLoom can extract from a URL" },
   studio: { label: "Studio", hint: "Edit, run, trace and health-check a definition" },
   catalog: { label: "Catalog", hint: "Browse and check the curated definitions" },
 };
 
-function routeFromHash(): Route {
-  const name = window.location.hash.replace(/^#\/?/, "").split("?")[0];
-  return (ROUTES as readonly string[]).includes(name ?? "") ? (name as Route) : "inspect";
+/** `/app/<view>`; anything else under `/app` is the Inspect view. */
+export function viewFromPath(pathname: string): View {
+  const name = pathname.split("/")[2] ?? "";
+  return (VIEWS as readonly string[]).includes(name) ? (name as View) : "inspect";
 }
 
 /** Everything another view can hand to the studio. */
@@ -27,24 +32,18 @@ export interface OpenInStudio {
   inputs?: Record<string, unknown>;
 }
 
-export function App() {
-  const [route, setRoute] = useState<Route>(routeFromHash);
+/**
+ * The signed-in workbench. Its `localStorage` keys keep the `playground:`
+ * prefix from before the rename, so existing drafts and libraries carry over.
+ */
+export function Workbench({ user }: { user: SessionUser }) {
+  const view = viewFromPath(useLocation().pathname);
   const [draft, setDraft] = useStoredState<StudioDraft>("playground:draft", {
     text: toText(EMPTY_DEFINITION, "json"),
     format: "json",
   });
   const [preset, setPreset] = useState<StudioPreset | null>(null);
   const [headers, setHeaders] = useStoredState<[string, string][]>("playground:headers", []);
-
-  useEffect(() => {
-    const onHash = () => setRoute(routeFromHash());
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
-
-  const navigate = (next: Route) => {
-    window.location.hash = `/${next}`;
-  };
 
   const openInStudio = useCallback(
     ({ definition, url, inputs }: OpenInStudio) => {
@@ -53,7 +52,7 @@ export function App() {
         return { text: toText(definition, format), format };
       });
       setPreset({ url, inputs, nonce: Date.now() });
-      window.location.hash = "/studio";
+      navigate("/app/studio");
     },
     [setDraft],
   );
@@ -61,44 +60,40 @@ export function App() {
   return (
     <div className="app">
       <header className="top">
-        <a className="brand" href="#/inspect" aria-label="ScrapeLoom playground">
-          <img src="/favicon.svg" alt="" width="22" height="22" />
-          <span>
-            scrape<strong>loom</strong>
-          </span>
-          <span className="brand-tag">playground</span>
-        </a>
+        <Brand to="/app" tag="workbench" />
         <nav className="tabs" aria-label="Views">
-          {ROUTES.map((name) => (
-            <button
+          {VIEWS.map((name) => (
+            <Link
               key={name}
-              type="button"
-              className={route === name ? "tab active" : "tab"}
-              aria-current={route === name ? "page" : undefined}
-              title={ROUTE_LABELS[name].hint}
-              onClick={() => navigate(name)}
+              to={`/app/${name}`}
+              className={view === name ? "tab active" : "tab"}
+              aria-current={view === name ? "page" : undefined}
+              title={VIEW_LABELS[name].hint}
             >
-              {ROUTE_LABELS[name].label}
-            </button>
+              {VIEW_LABELS[name].label}
+            </Link>
           ))}
         </nav>
-        <a
-          className="github-link"
-          href="https://github.com/andrewkucz/scrapeloom"
-          target="_blank"
-          rel="noreferrer"
-          title="ScrapeLoom on GitHub"
-        >
-          Docs ↗
-        </a>
+        <div className="top-end">
+          <a
+            className="github-link"
+            href="https://github.com/andrewkucz/scrapeloom"
+            target="_blank"
+            rel="noreferrer"
+            title="ScrapeLoom on GitHub"
+          >
+            Docs ↗
+          </a>
+          <UserMenu user={user} />
+        </div>
       </header>
 
       <main className="main">
         {/* Views stay mounted so switching tabs keeps their results. */}
-        <div hidden={route !== "inspect"} className="view">
+        <div hidden={view !== "inspect"} className="view">
           <InspectView headers={headers} onHeadersChange={setHeaders} onOpen={openInStudio} />
         </div>
-        <div hidden={route !== "studio"} className="view">
+        <div hidden={view !== "studio"} className="view">
           <StudioView
             draft={draft}
             onDraftChange={setDraft}
@@ -107,7 +102,7 @@ export function App() {
             onHeadersChange={setHeaders}
           />
         </div>
-        <div hidden={route !== "catalog"} className="view">
+        <div hidden={view !== "catalog"} className="view">
           <CatalogView onOpen={openInStudio} />
         </div>
       </main>

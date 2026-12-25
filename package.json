@@ -21,7 +21,7 @@
     "ready": "vp check && vp run -r test && vp run -r build",
     "release:check": "vp run ready && vp run -r verify:package",
     "dev": "vp run website#dev",
-    "playground": "vp run playground#dev",
+    "weaver": "vp run scrape-weaver#dev",
     "prepare": "vp config"
   },
   "devDependencies": {

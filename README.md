@@ -109,9 +109,9 @@ Start with the [documentation index](./docs/README.md). Highlights:
 packages/core/          @scrapeloom/core (src, tests, generated JSON Schema, scripts)
 packages/definitions/   @scrapeloom/definitions (definitions/*.json, fixtures, tests)
 packages/cli/           @scrapeloom/cli, the `scrapeloom` command (src/commands, tests)
-apps/playground/ Local web app: inspect pages, edit/run/health-check definitions, browse the catalog
-apps/website/    Vite starter app from the scaffold
-docs/            Project documentation
+apps/scrape-weaver/     Scrape Weaver, the signed-in web app: inspect pages, edit/run/health-check definitions, browse the catalog
+apps/website/           Vite starter app from the scaffold
+docs/                   Project documentation
 ```
 
 ## Development
@@ -122,7 +122,7 @@ This monorepo uses [Vite+](https://viteplus.dev) (`vp`) with pnpm workspaces and
 vp install                 # install dependencies
 vp check                   # format, lint, and type-check everything
 vp run ready               # check + test + build every workspace
-vp run playground          # the playground app (apps/playground) on the workspace sources
+vp run weaver              # Scrape Weaver (apps/scrape-weaver) on the workspace sources
 cd packages/core
 vp test                    # run the core test suite
 vp pack                    # build dist/ (ESM + .d.mts)

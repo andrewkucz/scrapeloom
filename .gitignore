@@ -37,3 +37,7 @@ dist-ssr
 
 # Stray declaration files emitted next to sources (published types come from dist/)
 packages/*/src/**/*.d.ts
+
+# Scrape Weaver's local database and access list
+apps/scrape-weaver/data/
+apps/scrape-weaver/allowed-emails.txt

@@ -9,7 +9,7 @@ import type {
   RunResult,
 } from "../../server/types.ts";
 import { errorDetails, runDefinition } from "../api.ts";
-import type { OpenInStudio } from "../App.tsx";
+import type { OpenInStudio } from "../Workbench.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import {
   CopyButton,

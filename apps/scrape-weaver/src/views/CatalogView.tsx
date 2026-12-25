@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import type { CatalogDefinition, SerializedError } from "../../server/types.ts";
 import { checkDefinition, errorDetails, fetchCatalog } from "../api.ts";
-import type { OpenInStudio } from "../App.tsx";
+import type { OpenInStudio } from "../Workbench.tsx";
 import { Dialog, Empty, ErrorBox, formatMs, plural, StatusBadge } from "../components/common.tsx";
 import { HealthPanel } from "../components/RunResults.tsx";
 

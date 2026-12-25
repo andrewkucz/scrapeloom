@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import type { CuratedMatch } from "../../server/types.ts";
 import { fetchCatalog } from "../api.ts";
-import type { OpenInStudio } from "../App.tsx";
+import type { OpenInStudio } from "../Workbench.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { CopyButton, Dialog, Empty, formatNumber, plural } from "./common.tsx";
 

@@ -1,7 +1,10 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
+import { createMiddleware } from "hono/factory";
 import { z } from "zod";
+import { isEmailAllowed } from "./allowlist.ts";
+import { auth, ensureAuthSchema, NOT_ALLOWED_MESSAGE } from "./auth.ts";
 import { checkDefinition, listCatalog, runDefinition, validate } from "./definitions.ts";
 import { serializeError } from "./errors.ts";
 import { inspectPage, normalizeUrl } from "./inspect.ts";
@@ -123,6 +126,38 @@ const api = new Hono()
   )
   .get("/catalog", (c) => c.json({ definitions: listCatalog() }));
 
-const app = new Hono().route("/api", api);
+/** Every API route but `/api/auth/*` needs a signed-in user who is still on the access list. */
+const requireUser = createMiddleware(async (c, next) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) {
+    return c.json(
+      {
+        ok: false as const,
+        error: { name: "AuthError", code: "UNAUTHENTICATED", message: "Sign in to continue." },
+      },
+      401,
+    );
+  }
+  // Checked on every request, so removing an address locks it out at once.
+  if (!isEmailAllowed(session.user.email)) {
+    return c.json(
+      {
+        ok: false as const,
+        error: { name: "AuthError", code: "NOT_ALLOWED", message: NOT_ALLOWED_MESSAGE },
+      },
+      403,
+    );
+  }
+  await next();
+});
+
+const app = new Hono()
+  .use("/api/*", async (_c, next) => {
+    await ensureAuthSchema();
+    await next();
+  })
+  .on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw))
+  .use("/api/*", requireUser)
+  .route("/api", api);
 
 export default app;

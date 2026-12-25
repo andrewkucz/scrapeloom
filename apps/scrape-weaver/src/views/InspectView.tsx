@@ -8,7 +8,7 @@ import type {
   RequestSpec,
 } from "../../server/types.ts";
 import { captureNetwork, errorDetails, inspectUrl } from "../api.ts";
-import type { OpenInStudio } from "../App.tsx";
+import type { OpenInStudio } from "../Workbench.tsx";
 import { ErrorBox, formatMs, HeadersEditor, headersRecord, plural } from "../components/common.tsx";
 import { Detected, Suggestions } from "../components/InspectReport.tsx";
 import { NetworkPanel } from "../components/NetworkPanel.tsx";

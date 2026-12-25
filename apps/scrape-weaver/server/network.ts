@@ -77,7 +77,7 @@ async function launch(): Promise<SharedBrowser> {
     } catch {
       throw new NetworkCaptureError(
         "BROWSER_UNAVAILABLE",
-        'Could not launch a browser. Run "vp exec playwright install chromium" in apps/playground.',
+        'Could not launch a browser. Run "vp exec playwright install chromium" in apps/scrape-weaver.',
         { cause: bundled },
       );
     }

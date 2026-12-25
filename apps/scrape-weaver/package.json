@@ -1,12 +1,12 @@
 {
-  "name": "playground",
+  "name": "scrape-weaver",
   "version": "0.0.0",
   "private": true,
-  "description": "ScrapeLoom playground: inspect pages, edit and run definitions with reports and health checks, and browse the curated catalog.",
+  "description": "Scrape Weaver: a signed-in web app for ScrapeLoom. Inspect pages, edit and run definitions with reports and health checks, and browse the curated catalog.",
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "start": "NODE_ENV=production node server/index.ts",
+    "test": "vp test",
     "preview": "vp run build && vp run start"
   },
   "dependencies": {
@@ -27,6 +27,7 @@
     "@scrapeloom/core": "workspace:^",
     "@scrapeloom/definitions": "workspace:^",
     "@tanstack/react-query": "catalog:",
+    "better-auth": "catalog:",
     "codemirror": "catalog:",
     "hono": "catalog:",
     "linkedom": "catalog:",

@@ -1,9 +1,15 @@
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import devServer from "@hono/vite-dev-server";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 
-// The playground runs against the workspace *sources*, so edits to core or the
+// The dev server runs the API in this process, so give it the app's `.env`
+// (auth secret, access list). Variables already set in the shell win.
+const envFile = fileURLToPath(new URL(".env", import.meta.url));
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+
+// Scrape Weaver runs against the workspace *sources*, so edits to core or the
 // curated definitions show up on the next request without a rebuild.
 const workspace = (path: string) =>
   fileURLToPath(new URL(`../../packages/${path}`, import.meta.url));
@@ -28,6 +34,12 @@ export default defineConfig({
   },
   run: {
     tasks: {
+      // The production server. Never cached: caching would replay it, and an
+      // uncached task also sees the shell's environment (secret, access list).
+      start: {
+        command: "NODE_ENV=production node --env-file-if-exists=.env server/index.ts",
+        cache: false,
+      },
       // `vp run start` (production) imports the packages' built dist/, so build them first.
       build: {
         command: "tsc && vp build",
