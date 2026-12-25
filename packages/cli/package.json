@@ -1,6 +1,6 @@
 {
   "name": "@scrapeloom/cli",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "The ScrapeLoom command line: run, validate, health-check, test, and inspect declarative scraper definitions from files, inline JSON/YAML, stdin, or the curated catalog.",
   "keywords": [
     "cli",
