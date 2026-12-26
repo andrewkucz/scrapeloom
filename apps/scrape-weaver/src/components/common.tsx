@@ -152,12 +152,15 @@ export function Dialog({
   title,
   subtitle,
   actions,
+  size = "large",
   onClose,
   children,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
+  /** `large` fills most of the screen (editors, results); `form` fits its content. */
+  size?: "large" | "form";
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -172,7 +175,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={size === "form" ? "dialog dialog-form" : "dialog"}
       // Escape: let React unmount the dialog rather than closing it natively.
       onCancel={(e) => {
         e.preventDefault();

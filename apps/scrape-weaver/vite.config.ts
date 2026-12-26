@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import devServer from "@hono/vite-dev-server";
 import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite-plus";
 import { defineConfig } from "vite-plus";
 
 // The dev server runs the API in this process, so give it the app's `.env`
@@ -14,18 +15,62 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const workspace = (path: string) =>
   fileURLToPath(new URL(`../../packages/${path}`, import.meta.url));
 
+/** Where bridges connect (`BRIDGE_PATH` in `@scrapeloom/sites`). */
+const BRIDGE_PATH = "/api/bridge/connect";
+
+/**
+ * Accepts bridge WebSockets in `vp dev`, like `server/index.ts` does in production. Only the
+ * bridge's path is handled; Vite's HMR socket (protocol `vite-hmr`) is left alone.
+ */
+function bridgeSocket(): Plugin {
+  return {
+    name: "scrape-weaver:bridge-socket",
+    configureServer(server) {
+      server.httpServer?.on("upgrade", (req, socket, head) => {
+        if ((req.url ?? "").split("?")[0] !== BRIDGE_PATH) return;
+        server
+          .ssrLoadModule("/server/bridge/socket.ts")
+          .then((mod) =>
+            (mod as typeof import("./server/bridge/socket.ts")).handleBridgeUpgrade(
+              req,
+              socket,
+              head,
+            ),
+          )
+          .catch((error: unknown) => {
+            console.error("[bridge] Upgrade failed", error);
+            socket.destroy();
+          });
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
     // Serves the Hono API from the Vite dev server; everything outside /api goes to Vite.
     devServer({ entry: "server/app.ts", exclude: [/^(?!\/api(\/|$)).*/] }),
+    bridgeSocket(),
   ],
   resolve: {
     alias: [
       { find: /^@scrapeloom\/core\/yaml$/, replacement: workspace("core/src/yaml/index.ts") },
       { find: /^@scrapeloom\/core$/, replacement: workspace("core/src/index.ts") },
       { find: /^@scrapeloom\/definitions$/, replacement: workspace("definitions/src/index.ts") },
+      { find: /^@scrapeloom\/sites$/, replacement: workspace("sites/src/index.ts") },
+      { find: /^@scrapeloom\/client$/, replacement: workspace("client/src/index.ts") },
     ],
+  },
+  test: {
+    // Each test file gets its own in-memory database and a throwaway secrets key.
+    env: {
+      SCRAPE_WEAVER_DATABASE: ":memory:",
+      SCRAPE_WEAVER_SECRET_KEY: "dGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXktdGVzdC0=",
+      BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret",
+      BETTER_AUTH_URL: "https://weaver.test",
+      SCRAPE_WEAVER_ALLOWED_EMAILS: "@example.com",
+    },
   },
   build: {
     // CodeMirror (with the HTML mode's embedded JS/CSS parsers) and `yaml` make up most

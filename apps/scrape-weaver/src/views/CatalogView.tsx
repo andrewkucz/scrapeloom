@@ -2,7 +2,7 @@ import type { ScraperCheckResult } from "@scrapeloom/core";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import type { CatalogDefinition, SerializedError } from "../../server/types.ts";
-import { checkDefinition, errorDetails, fetchCatalog } from "../api.ts";
+import { errorDetails, fetchCatalog, runJob } from "../api.ts";
 import type { OpenInStudio } from "../Workbench.tsx";
 import { Dialog, Empty, ErrorBox, formatMs, plural, StatusBadge } from "../components/common.tsx";
 import { HealthPanel } from "../components/RunResults.tsx";
@@ -12,7 +12,10 @@ type CheckState =
   | { state: "done"; result: ScraperCheckResult }
   | { state: "error"; error: SerializedError };
 
-/** Live checks hit real sites; keep a few in flight at once. */
+/**
+ * Live checks hit real sites. The server queues and limits them; a few at a
+ * time from here stays under the per-user cap on waiting jobs.
+ */
 const CONCURRENCY = 3;
 
 /**
@@ -65,7 +68,7 @@ export function CatalogView({ onOpen }: { onOpen: (open: OpenInStudio) => void }
   const checkOne = async (entry: CatalogDefinition) => {
     setChecks((prev) => ({ ...prev, [entry.name]: { state: "pending" } }));
     try {
-      const { result } = await checkDefinition({
+      const { result } = await runJob("check", {
         text: JSON.stringify(entry.definition),
         format: "json",
         mode: "shape",

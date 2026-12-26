@@ -26,7 +26,9 @@
     "paths": {
       "@scrapeloom/core": ["../../packages/core/src/index.ts"],
       "@scrapeloom/core/yaml": ["../../packages/core/src/yaml/index.ts"],
-      "@scrapeloom/definitions": ["../../packages/definitions/src/index.ts"]
+      "@scrapeloom/definitions": ["../../packages/definitions/src/index.ts"],
+      "@scrapeloom/sites": ["../../packages/sites/src/index.ts"],
+      "@scrapeloom/client": ["../../packages/client/src/index.ts"]
     }
   },
   "include": ["src", "server", "tests", "vite.config.ts"]

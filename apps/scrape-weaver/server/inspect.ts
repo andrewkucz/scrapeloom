@@ -7,6 +7,7 @@ import {
 } from "@scrapeloom/core";
 import { findDefinitions } from "@scrapeloom/definitions";
 import { capturingFetch } from "./capture.ts";
+import { egressFetch } from "./egress.ts";
 import { requestSettings } from "./request.ts";
 import { describe, formatBody, makePayload, toPrettyJson } from "./format.ts";
 import type {
@@ -154,7 +155,7 @@ function evidence(name: string, report: InspectReport, types: Set<string>): stri
  * Curated definitions for the URL: site-specific ones whose `urlPattern` or
  * source template matches, then generic ones the page shows evidence for.
  */
-function curatedMatches(url: string, report: InspectReport): CuratedMatch[] {
+export function curatedMatches(url: string, report: InspectReport): CuratedMatch[] {
   let found;
   try {
     found = findDefinitions(url);
@@ -188,7 +189,7 @@ export async function inspectPage(
 ): Promise<InspectResult> {
   const started = performance.now();
   const url = normalizeUrl(request.url);
-  const capture = capturingFetch();
+  const capture = capturingFetch(egressFetch({ signal }));
   const report = await inspect(url, {
     fetch: capture.fetch,
     fetchOptions: { signal },

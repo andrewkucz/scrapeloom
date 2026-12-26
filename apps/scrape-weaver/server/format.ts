@@ -83,3 +83,19 @@ export function formatBody(
   if (type.includes("xml") || /^\s*<\?xml/.test(body)) return { text: body, language: "xml" };
   return { text: body, language: "text" };
 }
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Keeps examples small: long arrays and strings are cut. */
+export function trimExample(value: unknown, depth = 0): unknown {
+  if (Array.isArray(value)) return value.slice(0, 3).map((item) => trimExample(item, depth + 1));
+  if (typeof value === "string") return value.length > 300 ? `${value.slice(0, 300)}…` : value;
+  if (!isObject(value)) return value ?? null;
+  if (depth > 6) return "…";
+  return Object.fromEntries(
+    Object.entries(value)
+      .slice(0, 40)
+      .map(([key, item]) => [key, trimExample(item, depth + 1)]),
+  );
+}

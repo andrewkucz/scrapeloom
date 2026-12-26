@@ -1,20 +1,17 @@
 import type {
   CatalogDefinition,
-  CheckRequest,
-  CheckResult,
+  ClientJobKind,
   DefinitionText,
-  InspectRequest,
-  InspectResult,
-  NetworkRequest,
-  NetworkResult,
+  JobEvent,
+  JobIO,
+  JobSnapshot,
   Outcome,
-  RunRequest,
-  RunResult,
   SerializedError,
   ValidateResult,
 } from "../server/types.ts";
 import { signOut } from "./lib/auth.ts";
 import { navigate } from "./lib/router.tsx";
+import { readServerEvents } from "./lib/sse.ts";
 
 /** A scrape that failed, with ScrapeLoom's structured error. */
 export class ApiError extends Error {
@@ -35,7 +32,7 @@ async function handleAuthFailure(res: Response): Promise<void> {
     .clone()
     .json()
     .catch(() => null)) as Outcome<unknown> | null;
-  if (outcome && !outcome.ok) {
+  if (outcome && !outcome.ok && outcome.error.name === "AuthError") {
     const next = window.location.pathname + window.location.search;
     await signOut().catch(() => {});
     navigate(`/sign-in?expired=1&next=${encodeURIComponent(next)}`, { replace: true });
@@ -43,40 +40,120 @@ async function handleAuthFailure(res: Response): Promise<void> {
   }
 }
 
-async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+/** Calls the API and unwraps `{ ok, ... }`; failures (any status) become `ApiError`. */
+export async function request<T>(
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const res = await fetch(`/api/${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    method,
+    ...(body !== undefined
+      ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
+      : {}),
     signal,
   });
   await handleAuthFailure(res);
-  if (!res.ok) {
-    throw new ApiError({
-      name: "HttpError",
-      code: `HTTP_${res.status}`,
-      message: (await res.text().catch(() => "")) || `Request failed with status ${res.status}`,
-    });
+  const outcome = (await res.json().catch(() => null)) as Outcome<T> | null;
+  if (outcome && typeof outcome === "object" && "ok" in outcome) {
+    if (!outcome.ok) throw new ApiError(outcome.error);
+    return outcome;
   }
-  const outcome = (await res.json()) as Outcome<T>;
-  if (!outcome.ok) throw new ApiError(outcome.error);
-  return outcome;
+  throw new ApiError({
+    name: "HttpError",
+    code: `HTTP_${res.status}`,
+    message: `Request failed with status ${res.status}`,
+  });
 }
 
-export const inspectUrl = (request: InspectRequest, signal?: AbortSignal) =>
-  post<InspectResult>("inspect", request, signal);
+const post = <T>(path: string, body: unknown, signal?: AbortSignal) =>
+  request<T>("POST", path, body, signal);
 
-export const captureNetwork = (request: NetworkRequest, signal?: AbortSignal) =>
-  post<NetworkResult>("network", request, signal);
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      },
+      { once: true },
+    );
+  });
+
+/** Follows a job's event stream until it settles; null when the stream ended first. */
+async function follow(
+  id: string,
+  signal: AbortSignal | undefined,
+  onEvent: ((event: JobEvent) => void) | undefined,
+): Promise<Outcome<object> | null> {
+  const res = await fetch(`/api/jobs/${id}/events`, {
+    headers: { accept: "text/event-stream" },
+    signal,
+  });
+  await handleAuthFailure(res);
+  if (res.status === 404) {
+    throw new ApiError({
+      name: "JobError",
+      code: "NOT_FOUND",
+      message: "The job is gone (the server restarted, or it finished long ago).",
+    });
+  }
+  if (!res.ok || !res.body) return null;
+  for await (const message of readServerEvents(res.body)) {
+    const event = JSON.parse(message.data) as JobEvent;
+    onEvent?.(event);
+    if (event.type === "done") return event.outcome;
+  }
+  return null;
+}
+
+/**
+ * Submits a job and waits for its result, reporting queue position and
+ * progress through `onEvent`. Aborting the signal cancels the job on the
+ * server. A dropped stream is reopened (the job keeps running meanwhile).
+ */
+export async function runJob<K extends ClientJobKind>(
+  kind: K,
+  input: JobIO[K]["input"],
+  { signal, onEvent }: { signal?: AbortSignal; onEvent?: (event: JobEvent) => void } = {},
+): Promise<JobIO[K]["result"]> {
+  const { job } = await post<{ job: JobSnapshot }>("jobs", { kind, input }, signal);
+  onEvent?.({ type: "job", job });
+  const cancel = () => {
+    void fetch(`/api/jobs/${job.id}`, { method: "DELETE", keepalive: true }).catch(() => {});
+  };
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    for (let attempt = 0; ; attempt++) {
+      let outcome: Outcome<object> | null = null;
+      try {
+        outcome = await follow(job.id, signal, onEvent);
+      } catch (error) {
+        if (signal?.aborted || error instanceof ApiError || attempt >= 5) throw error;
+      }
+      if (outcome) {
+        if (!outcome.ok) throw new ApiError(outcome.error);
+        return outcome as unknown as JobIO[K]["result"];
+      }
+      if (attempt >= 5) {
+        throw new ApiError({
+          name: "JobError",
+          code: "DISCONNECTED",
+          message: "Lost the connection to the server while waiting for the result.",
+        });
+      }
+      await sleep(400 * (attempt + 1), signal);
+    }
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
+}
 
 export const validateDefinition = (request: DefinitionText, signal?: AbortSignal) =>
   post<ValidateResult>("validate", request, signal);
-
-export const runDefinition = (request: RunRequest, signal?: AbortSignal) =>
-  post<RunResult>("run", request, signal);
-
-export const checkDefinition = (request: CheckRequest, signal?: AbortSignal) =>
-  post<CheckResult>("check", request, signal);
 
 export async function fetchCatalog(signal?: AbortSignal): Promise<CatalogDefinition[]> {
   const res = await fetch("/api/catalog", { signal });
@@ -89,4 +166,10 @@ export function errorDetails(error: unknown): SerializedError {
   if (error instanceof ApiError) return error.details;
   if (error instanceof Error) return { name: error.name, code: "UNKNOWN", message: error.message };
   return { name: "Error", code: "UNKNOWN", message: String(error) };
+}
+
+/** True for the error a cancelled job (or an aborted request) ends with. */
+export function isCancellation(error: unknown): boolean {
+  if (error instanceof ApiError) return error.details.code === "CANCELLED";
+  return error instanceof DOMException && error.name === "AbortError";
 }

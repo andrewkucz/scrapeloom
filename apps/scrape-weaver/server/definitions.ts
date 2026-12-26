@@ -1,6 +1,7 @@
 import { checkScraper, runWithReport, ScraperDefinitionError } from "@scrapeloom/core";
 import { parseDefinition } from "@scrapeloom/core/yaml";
 import { catalog, getDefinition } from "@scrapeloom/definitions";
+import { egressFetch } from "./egress.ts";
 import type {
   CatalogDefinition,
   CheckRequest,
@@ -33,6 +34,7 @@ export async function runDefinition(request: RunRequest, signal: AbortSignal): P
     ...(request.inputs ? { inputs: request.inputs } : {}),
     ...(request.url ? { url: request.url } : {}),
     trace: request.trace,
+    fetch: egressFetch({ signal }),
     fetchOptions: fetchOptions(request.headers, signal),
   });
   return { report };
@@ -50,6 +52,7 @@ export async function checkDefinition(
     timeout: 45_000,
     signal,
     includeData: true,
+    fetch: egressFetch({ signal }),
     fetchOptions: Object.keys(request.headers).length > 0 ? { headers: request.headers } : {},
   });
   return { result };

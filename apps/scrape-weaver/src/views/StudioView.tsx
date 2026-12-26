@@ -1,11 +1,19 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
-import type { DefinitionFormat } from "../../server/types.ts";
-import { checkDefinition, errorDetails, runDefinition, validateDefinition } from "../api.ts";
+import { useQuery } from "@tanstack/react-query";
+import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from "react";
+import type { DefinitionFormat, ScraperDetail } from "../../server/types.ts";
+import { ApiError, errorDetails, isCancellation, validateDefinition } from "../api.ts";
+import { LibraryDialog } from "../components/LibraryDialog.tsx";
+import { SaveDialog } from "../components/SaveDialog.tsx";
+import { Link } from "../lib/router.tsx";
+import {
+  createScraper,
+  getScraper,
+  updateScraper,
+  useInvalidateScrapers,
+} from "../lib/scrapers.ts";
 import { CodeEditor, type EditorIssue } from "../components/CodeEditor.tsx";
 import {
   CopyButton,
-  Dialog,
   Empty,
   ErrorBox,
   formatMs,
@@ -39,10 +47,39 @@ import {
 } from "../lib/definitionText.ts";
 import { useStoredState } from "../lib/storage.ts";
 import { useDebounced } from "../lib/useDebounced.ts";
+import { useJob } from "../lib/useJob.ts";
+import { JobStatus } from "../components/JobStatus.tsx";
 
 export interface StudioDraft {
   text: string;
   format: DefinitionFormat;
+  /** The saved scraper this draft came from, and the text as last saved. */
+  scraper?: {
+    id: string;
+    title: string;
+    description: string;
+    revision: number;
+    mine: boolean;
+    savedText: string;
+    savedFormat: DefinitionFormat;
+  };
+}
+
+/** A draft that edits a saved scraper. */
+export function draftFromScraper(scraper: ScraperDetail): StudioDraft {
+  return {
+    text: scraper.text,
+    format: scraper.format,
+    scraper: {
+      id: scraper.id,
+      title: scraper.title,
+      description: scraper.description,
+      revision: scraper.revision,
+      mine: scraper.mine,
+      savedText: scraper.text,
+      savedFormat: scraper.format,
+    },
+  };
 }
 
 /** Inputs handed over by another view, applied once per `nonce`. */
@@ -50,13 +87,6 @@ export interface StudioPreset {
   url?: string;
   inputs?: Record<string, unknown>;
   nonce: number;
-}
-
-interface SavedDefinition {
-  name: string;
-  text: string;
-  format: DefinitionFormat;
-  savedAt: string;
 }
 
 type ResultTab = "output" | "fields" | "trace" | "diagnostics" | "requests" | "health";
@@ -79,13 +109,13 @@ export function StudioView({
   onHeadersChange,
 }: {
   draft: StudioDraft;
-  onDraftChange: (draft: StudioDraft) => void;
+  onDraftChange: Dispatch<SetStateAction<StudioDraft>>;
   preset: StudioPreset | null;
   headers: [string, string][];
   onHeadersChange: (rows: [string, string][]) => void;
 }) {
   const { text, format } = draft;
-  const setText = (next: string) => onDraftChange({ text: next, format });
+  const setText = (next: string) => onDraftChange((current) => ({ ...current, text: next }));
 
   // --- Parsing and validation -------------------------------------------------
   const loose = useMemo(() => {
@@ -155,28 +185,24 @@ export function StudioView({
   const [showHeaders, setShowHeaders] = useState(false);
   const [tab, setTab] = useState<ResultTab>("output");
 
-  const run = useMutation({
-    mutationFn: () =>
-      runDefinition({
-        text,
-        format,
-        ...(mode === "url" ? { url } : { inputs: fromValues(definition?.inputs, values) }),
-        headers: headersRecord(headers),
-        trace,
-      }),
-    onSuccess: () => setTab((t) => (t === "health" ? "output" : t)),
-  });
-  const check = useMutation({
-    mutationFn: () =>
-      checkDefinition({
-        text,
-        format,
-        mode: checkMode,
-        ...(minCoverage !== "" ? { minCoverage: Number(minCoverage) } : {}),
-        headers: headersRecord(headers),
-      }),
-    onSuccess: () => setTab("health"),
-  });
+  const run = useJob("run", { onSuccess: () => setTab((t) => (t === "health" ? "output" : t)) });
+  const check = useJob("check", { onSuccess: () => setTab("health") });
+  const startRun = () =>
+    run.mutate({
+      text,
+      format,
+      ...(mode === "url" ? { url } : { inputs: fromValues(definition?.inputs, values) }),
+      headers: headersRecord(headers),
+      trace,
+    });
+  const startCheck = () =>
+    check.mutate({
+      text,
+      format,
+      mode: checkMode,
+      ...(minCoverage !== "" ? { minCoverage: Number(minCoverage) } : {}),
+      headers: headersRecord(headers),
+    });
 
   const saveAsExample = () => {
     const data = run.data?.report.data;
@@ -192,19 +218,55 @@ export function StudioView({
   // --- Format and library -----------------------------------------------------
   const switchFormat = (to: DefinitionFormat) => {
     const converted = convert(text, format, to);
-    if (converted !== undefined) onDraftChange({ text: converted, format: to });
+    if (converted !== undefined) {
+      onDraftChange((current) => ({ ...current, text: converted, format: to }));
+    }
   };
-  const [library, setLibrary] = useStoredState<SavedDefinition[]>("playground:library", []);
+
+  // --- Saving to the account ------------------------------------------------
   const [showLibrary, setShowLibrary] = useState(false);
-  const saveToLibrary = () => {
-    const key = name ?? "untitled";
-    setLibrary((prev) => [
-      { name: key, text, format, savedAt: new Date().toISOString() },
-      ...prev.filter((d) => d.name !== key),
-    ]);
+  const [saveAsNew, setSaveAsNew] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<unknown>(null);
+  const invalidateScrapers = useInvalidateScrapers();
+  const linked = draft.scraper?.mine ? draft.scraper : undefined;
+  const unsaved = !linked || linked.savedText !== text || linked.savedFormat !== format;
+
+  /** Records what was saved, keeping anything typed while the request was out. */
+  const markSaved = (saved: ScraperDetail, savedText: string, savedFormat: DefinitionFormat) => {
+    const next = draftFromScraper(saved).scraper!;
+    onDraftChange((current) => ({ ...current, scraper: { ...next, savedText, savedFormat } }));
+    void invalidateScrapers();
   };
-  const savedVersion = library.find((d) => d.name === (name ?? "untitled"));
-  const unsaved = !savedVersion || savedVersion.text !== text;
+
+  const save = async ({ force = false } = {}) => {
+    if (!linked) {
+      setSaveAsNew(true);
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const saved = await updateScraper(linked.id, {
+        text,
+        format,
+        ...(force ? {} : { baseRevision: linked.revision }),
+      });
+      markSaved(saved, text, format);
+    } catch (error) {
+      setSaveError(error);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const conflict = saveError instanceof ApiError && saveError.details.code === "CONFLICT";
+
+  const openSaved = async (id: string) => {
+    const scraper = await getScraper(id);
+    onDraftChange(draftFromScraper(scraper));
+    setShowLibrary(false);
+    setSaveError(null);
+  };
 
   const parameterized = useMemo(() => parameterizeUrl(text, format), [text, format]);
 
@@ -243,9 +305,19 @@ export function StudioView({
             ))}
           </div>
           <span className="definition-name">
-            <code>{name ?? "untitled"}</code>
+            {draft.scraper ? (
+              <Link to={`/app/scrapers/${draft.scraper.id}`} title="Open the scraper's page">
+                {draft.scraper.title}
+              </Link>
+            ) : (
+              <code>{name ?? "untitled"}</code>
+            )}
+            {linked && <span className="muted small-text"> r{linked.revision}</span>}
             {unsaved && (
-              <span className="muted" title="Not saved to the library">
+              <span
+                className="muted"
+                title={linked ? "Changes not saved yet" : "Not saved to your scrapers"}
+              >
                 {" "}
                 •
               </span>
@@ -267,11 +339,26 @@ export function StudioView({
               Make URL an input
             </button>
           )}
-          <button type="button" className="small" onClick={saveToLibrary}>
-            Save
+          <button
+            type="button"
+            className={unsaved && linked ? "small primary" : "small"}
+            onClick={() => void save()}
+            disabled={saving || (linked !== undefined && !unsaved)}
+            title={
+              linked
+                ? `Save revision ${linked.revision + 1} of "${linked.title}"`
+                : "Save to your scrapers"
+            }
+          >
+            {saving ? "Saving…" : linked ? "Save" : "Save…"}
           </button>
+          {linked && (
+            <button type="button" className="small" onClick={() => setSaveAsNew(true)}>
+              Save as new…
+            </button>
+          )}
           <button type="button" className="small" onClick={() => setShowLibrary(true)}>
-            Library {library.length > 0 && <span className="chip-count">{library.length}</span>}
+            Open…
           </button>
           <button
             type="button"
@@ -282,6 +369,28 @@ export function StudioView({
           </button>
           <CopyButton text={text} />
         </div>
+        {saveError !== null && (
+          <div className="warning-box save-error">
+            {conflict ? (
+              <>
+                <span>{errorDetails(saveError).message}</span>
+                <button type="button" className="small" onClick={() => void save({ force: true })}>
+                  Save over it
+                </button>
+                <button type="button" className="small" onClick={() => setSaveAsNew(true)}>
+                  Save as new…
+                </button>
+              </>
+            ) : (
+              <span>
+                <strong>Not saved:</strong> {errorDetails(saveError).message}
+              </span>
+            )}
+            <button type="button" className="ghost small" onClick={() => setSaveError(null)}>
+              Dismiss
+            </button>
+          </div>
+        )}
         <CodeEditor
           className="definition-editor"
           value={text}
@@ -382,7 +491,7 @@ export function StudioView({
               type="button"
               className="primary"
               disabled={run.isPending}
-              onClick={() => run.mutate()}
+              onClick={startRun}
               title="runWithReport(): output plus coverage, trace, diagnostics and the request log"
             >
               {run.isPending ? "Running…" : "▶ Run"}
@@ -391,7 +500,7 @@ export function StudioView({
               <button
                 type="button"
                 disabled={check.isPending}
-                onClick={() => check.mutate()}
+                onClick={startCheck}
                 title="checkScraper(): run with the definition's example inputs and compare against its example"
               >
                 {check.isPending ? "Checking…" : "Health check"}
@@ -449,7 +558,13 @@ export function StudioView({
 
           <div className="results-body">
             {tab === "health" ? (
-              check.isError ? (
+              check.isPending ? (
+                <JobStatus
+                  progress={check.progress}
+                  running="Running the health check against the live site…"
+                  onCancel={check.cancel}
+                />
+              ) : check.isError && !isCancellation(check.error) ? (
                 <ErrorBox error={errorDetails(check.error)} title="Check failed" />
               ) : check.data ? (
                 <HealthPanel result={check.data.result} />
@@ -462,13 +577,13 @@ export function StudioView({
                   <code>unreachable</code> or <code>invalid</code>.
                 </Empty>
               )
-            ) : run.isError ? (
+            ) : run.isPending ? (
+              <JobStatus progress={run.progress} running="Running…" onCancel={run.cancel} />
+            ) : run.isError && !isCancellation(run.error) ? (
               <ErrorBox error={errorDetails(run.error)} title="Run failed" />
             ) : !report ? (
               <Empty>
-                {run.isPending
-                  ? "Running…"
-                  : "Run the definition to see its output, field coverage and a trace of every field."}
+                Run the definition to see its output, field coverage and a trace of every field.
               </Empty>
             ) : tab === "output" ? (
               <OutputPanel data={report.data} onUseAsExample={saveAsExample} />
@@ -486,44 +601,28 @@ export function StudioView({
       </section>
 
       {showLibrary && (
-        <Dialog
-          title="Library"
-          subtitle="Definitions saved in this browser"
+        <LibraryDialog
+          onOpen={(scraper) => void openSaved(scraper.id)}
           onClose={() => setShowLibrary(false)}
-        >
-          {library.length === 0 ? (
-            <Empty>Nothing saved yet. Use Save to keep the current definition here.</Empty>
-          ) : (
-            <ul className="library">
-              {library.map((saved) => (
-                <li key={saved.name}>
-                  <button
-                    type="button"
-                    className="library-open"
-                    onClick={() => {
-                      onDraftChange({ text: saved.text, format: saved.format });
-                      setShowLibrary(false);
-                    }}
-                  >
-                    <code>{saved.name}</code>
-                    <span className="code-pill">{saved.format}</span>
-                    <span className="muted small-text">
-                      {new Date(saved.savedAt).toLocaleString()}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="ghost small"
-                    aria-label={`Delete ${saved.name}`}
-                    onClick={() => setLibrary((prev) => prev.filter((d) => d.name !== saved.name))}
-                  >
-                    Delete
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Dialog>
+        />
+      )}
+      {saveAsNew && (
+        <SaveDialog
+          initial={{
+            title: draft.scraper && !linked ? draft.scraper.title : (name ?? ""),
+            description: draft.scraper?.description ?? definition?.description ?? "",
+            visibility: "private",
+          }}
+          definition={loose}
+          heading={linked ? "Save as a new scraper" : "Save to your scrapers"}
+          onSave={async (details) => {
+            const saved = await createScraper({ text, format, ...details });
+            markSaved(saved, text, format);
+            setSaveAsNew(false);
+            setSaveError(null);
+          }}
+          onClose={() => setSaveAsNew(false)}
+        />
       )}
     </div>
   );

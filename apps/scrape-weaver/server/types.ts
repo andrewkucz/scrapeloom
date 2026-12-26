@@ -145,6 +145,8 @@ export interface NetworkRequest extends InspectRequest {
   scroll: boolean;
   /** Abort requests to known ad, analytics, and identity-sync hosts. */
   blockTrackers: boolean;
+  /** Also render the HTML the browser received with JavaScript off, to compare. */
+  compareStatic: boolean;
 }
 
 /** What a captured response holds, by content type (and request body, for GraphQL). */
@@ -192,14 +194,60 @@ export interface NetworkCall {
   suggestions: InspectSuggestion[];
 }
 
+export interface PageShot {
+  /** `data:image/jpeg` */
+  src: string;
+  width: number;
+  height: number;
+  /** The page is taller than the image. */
+  truncated: boolean;
+  /** The page's full height, in CSS pixels. */
+  pageHeight: number;
+}
+
+export interface PageDocument {
+  url: string;
+  status: number;
+  contentType: string;
+  title: string;
+  bytes: number;
+}
+
+/**
+ * - `static`: the content is in the HTML the server sends.
+ * - `partial`: scripts add a good part of it.
+ * - `needs-js`: scripts build the page; the HTML has little content.
+ * - `blocked`: a bot check or block page answered.
+ * - `error`: the page answered with an error status.
+ */
+export type PageVerdictKind = "static" | "partial" | "needs-js" | "blocked" | "error";
+
+export interface PageVerdict {
+  kind: PageVerdictKind;
+  message: string;
+  /** Share of the visible text that is there without JavaScript (0 to 1). */
+  staticShare: number | null;
+}
+
 export interface NetworkResult {
   url: string;
   durationMs: number;
   /** False when the page was still busy at the time limit. */
   reachedIdle: boolean;
   totalRequests: number;
-  /** Viewport screenshot (`data:image/jpeg`), once loading finished. */
-  screenshot: string | null;
+  /** Full-page screenshot once loading finished (cut off on very long pages). */
+  screenshot: PageShot | null;
+  /** The page's own document, as the browser received it (after redirects). */
+  document: PageDocument | null;
+  /** Characters of visible text once scripts ran. */
+  textLength: number | null;
+  /**
+   * The received document rendered again with JavaScript off: roughly what
+   * extracting from the HTML (no browser) works with. Null unless `compareStatic`.
+   */
+  staticRender: { screenshot: PageShot | null; textLength: number } | null;
+  /** Whether the content needs JavaScript, from the two renders. */
+  verdict: PageVerdict | null;
   calls: NetworkCall[];
   /** Data responses past the capture limit. */
   dropped: number;
@@ -207,4 +255,260 @@ export interface NetworkResult {
   blocked: number;
   /** The DOM after scripts ran, for searching (capped). */
   rendered: { html: string; truncated: boolean } | null;
+}
+
+// ---------------------------------------------------------------------------
+// Jobs
+// ---------------------------------------------------------------------------
+
+/** What a job does. Each kind has its own input and result shape (see `JobIO`). */
+export type JobKind =
+  | "inspect"
+  | "network"
+  | "run"
+  | "check"
+  | "scraper-check"
+  | "generate"
+  /** A saved scraper run from the public API, optionally as a connection. */
+  | "api-run";
+
+export type JobState = "queued" | "running" | "succeeded" | "failed" | "cancelled";
+
+/** The resource a job holds a slot of while it runs. */
+export type Pool = "fetch" | "browser" | "llm";
+
+export interface JobSnapshot {
+  id: string;
+  kind: JobKind;
+  /** e.g. the URL or definition name, for lists of jobs. */
+  label: string;
+  state: JobState;
+  pool: Pool;
+  background: boolean;
+  /** Jobs ahead of this one in its pool, while it waits. */
+  position: number | null;
+  createdAt: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  /** The latest progress message. */
+  lastProgress: string | null;
+}
+
+/** What a job's event stream carries. */
+export type JobEvent =
+  | { type: "job"; job: JobSnapshot }
+  | { type: "progress"; message: string; at: number; data?: unknown }
+  | { type: "done"; job: JobSnapshot; outcome: Outcome<object> };
+
+export interface QueueStats {
+  pools: Record<Pool, { capacity: number; running: number; waiting: number }>;
+  /** The caller's waiting and running jobs. */
+  mine: JobSnapshot[];
+  limits: { perUserRunning: number; perUserQueued: number };
+}
+
+/** Input and result of each job kind a client can submit. */
+// ---------------------------------------------------------------------------
+// Saved scrapers
+// ---------------------------------------------------------------------------
+
+export type Visibility = "private" | "unlisted" | "public";
+export type CheckStatus = ScraperCheckResult["status"];
+
+export interface ScraperSummary {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  visibility: Visibility;
+  sourceHost: string | null;
+  sourceType: string;
+  urlPatterns: string[];
+  tags: string[];
+  revision: number;
+  owner: { id: string; name: string };
+  /** Owned by the viewer. */
+  mine: boolean;
+  forkedFrom: string | null;
+  lastCheck: { id: string | null; status: CheckStatus; at: number } | null;
+  /** The latest checks, newest first (in the owner's list only). */
+  recentChecks?: { status: CheckStatus; at: number }[];
+  schedule: {
+    /** Minutes between checks; null when not scheduled. */
+    interval: number | null;
+    mode: "shape" | "subset" | "exact";
+    minCoverage: number | null;
+    nextAt: number | null;
+  };
+  /** A check waiting or running right now. */
+  checking?: "queued" | "running" | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CheckRunSummary {
+  id: string;
+  revision: number;
+  trigger: "manual" | "schedule";
+  status: CheckStatus;
+  message: string;
+  mode: "shape" | "subset" | "exact";
+  coverage: number | null;
+  durationMs: number;
+  checkedAt: number;
+}
+
+export interface ScraperRevisionSummary {
+  revision: number;
+  message: string;
+  format: DefinitionFormat;
+  createdAt: number;
+}
+
+export interface ScraperDetail extends ScraperSummary {
+  format: DefinitionFormat;
+  text: string;
+  definition: object;
+  /** Newest first; only the owner sees checks. */
+  checks: CheckRunSummary[];
+  revisions: ScraperRevisionSummary[];
+  forkedFromScraper: { id: string; title: string } | null;
+}
+
+/** A saved scraper that accepts a URL. */
+export interface ScraperMatch {
+  scraper: ScraperSummary;
+  inputs: Record<string, unknown>;
+  match: string;
+}
+
+export interface JobIO {
+  inspect: { input: InspectRequest; result: InspectResult };
+  network: { input: NetworkRequest; result: NetworkResult };
+  run: { input: RunRequest; result: RunResult };
+  check: { input: CheckRequest; result: CheckResult };
+  generate: { input: GenerateRequest; result: GenerateResult };
+}
+export type ClientJobKind = keyof JobIO;
+
+// ---------------------------------------------------------------------------
+// AI generation
+// ---------------------------------------------------------------------------
+
+export interface GenerateRequest {
+  url: string;
+  /** What the user wants from the page, in their words (may be empty). */
+  intent: string;
+  headers: ExtraHeaders;
+  request?: RequestSpec;
+}
+
+export interface GenerateStep {
+  /** The tool the model called, or null for a note from the model. */
+  tool: string | null;
+  title: string;
+  detail?: string;
+  /** False when the step failed (a run that threw, say); null for notes. */
+  ok: boolean | null;
+  at: number;
+}
+
+export interface GenerateUsage {
+  model: string;
+  turns: number;
+  promptTokens: number;
+  completionTokens: number;
+  cachedTokens: number;
+  /** OpenRouter credits (US dollars). */
+  cost: number;
+}
+
+export interface GenerateResult {
+  url: string;
+  intent: string;
+  definition: ScraperDefinition;
+  /** The definition as YAML. */
+  text: string;
+  format: "yaml";
+  /** What it returned from the page (trimmed). */
+  output: unknown;
+  /** The model's summary of what it built and how. */
+  explanation: string;
+  steps: GenerateStep[];
+  usage: GenerateUsage;
+  durationMs: number;
+}
+
+export interface AiStatus {
+  enabled: boolean;
+  model: string | null;
+  dailyLimit: number;
+  usedToday: number;
+}
+
+// ---------------------------------------------------------------------------
+// Tokens and the bridge (internal API: `/api/tokens`, `/api/bridge`)
+//
+// Connections and OAuth apps use the public API's types from `@scrapeloom/client`
+// (`Connection`, `OAuthApp`), in the internal API too.
+// ---------------------------------------------------------------------------
+
+export type TokenKind = "api" | "bridge";
+
+/** What a bridge said about itself when it connected (no secrets). */
+export interface BridgeHelloInfo {
+  protocol: number | null;
+  version: string;
+  browser: string;
+  platform: string;
+  headless: boolean;
+}
+
+/** A token as lists show it: never the token itself, which is shown once. */
+export interface TokenInfo {
+  id: string;
+  kind: TokenKind;
+  name: string;
+  /** The first characters, e.g. `swk_AbC1x2`, to tell tokens apart. */
+  prefix: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+  /** API tokens: when it stops working; null for never. */
+  expiresAt: number | null;
+  /** Bridge tokens: the last hello. */
+  lastHello: BridgeHelloInfo | null;
+}
+
+/** `POST /api/tokens`: the token, once. */
+export interface CreatedToken extends TokenInfo {
+  token: string;
+}
+
+export interface BridgeStatus {
+  connected: boolean;
+  tokenId: string | null;
+  tokenName: string | null;
+  connectedAt: number | null;
+  hello: BridgeHelloInfo | null;
+  /** Browser sessions open right now. */
+  sessions: { session: string; url: string; title: string }[];
+  /** The protocol this server speaks; a bridge must speak the same. */
+  protocol: number;
+  /** The WebSocket URL a bridge connects to. */
+  connectUrl: string;
+}
+
+/** `POST /api/bridge/try`: a page opened, inspected and closed in the bridge's browser. */
+export interface BridgeTry {
+  url: string;
+  title: string;
+  status: number | null;
+  /** A JPEG data URL. */
+  screenshot: string;
+  /** The value-free page outline an AI proposer would see. */
+  outline: string;
+  loginEntry: string | null;
+  loginForm: "password" | "identifier" | null;
+  challenge: string | null;
+  requests: number;
 }

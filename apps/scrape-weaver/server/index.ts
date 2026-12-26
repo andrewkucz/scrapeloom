@@ -2,8 +2,14 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import api from "./app.ts";
-import { ensureAuthSchema } from "./auth.ts";
+import { ensureSchema } from "./auth.ts";
+import { bridges } from "./bridge/registry.ts";
+import { attachBridgeSocket } from "./bridge/socket.ts";
+import { queue } from "./jobs/index.ts";
 import { closeBrowser } from "./network.ts";
+import { oauthRefresher } from "./oauth/scheduler.ts";
+import { secrets } from "./secrets.ts";
+import { sessionChecks } from "./sites/index.ts";
 
 const port = Number(process.env.PORT ?? 3000);
 // The API fetches any URL it is given (for signed-in users only), so listen on
@@ -22,14 +28,38 @@ if (process.env.NODE_ENV === "production" && !process.env.BETTER_AUTH_SECRET) {
   process.exit(1);
 }
 
-await ensureAuthSchema();
+if (process.env.NODE_ENV === "production") {
+  // Logins, sessions and OAuth tokens are sealed with this key: refuse to run without it.
+  try {
+    if (!process.env.SCRAPE_WEAVER_SECRET_KEY) throw new Error("not set");
+    secrets();
+  } catch {
+    console.error(
+      "SCRAPE_WEAVER_SECRET_KEY is missing or not 32 bytes. Generate one with `openssl rand -base64 32` and set it in the environment or apps/scrape-weaver/.env. Keep it: what's sealed with it can't be read without it.",
+    );
+    process.exit(1);
+  }
+  if (!process.env.BETTER_AUTH_URL) {
+    console.warn(
+      "BETTER_AUTH_URL is not set: links in API answers and the OAuth callback URL will follow the Host header. Set it to the public URL.",
+    );
+  }
+}
+
+await ensureSchema();
 
 const server = serve({ fetch: app.fetch, port, hostname }, (info) => {
   console.log(`Scrape Weaver on http://${hostname}:${info.port}`);
 });
+// Bridges connect with a WebSocket on the same port.
+attachBridgeSocket(server);
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
+    oauthRefresher.stop();
+    sessionChecks.stop();
+    bridges.closeAll();
+    queue.close();
     void closeBrowser();
     server.close(() => process.exit(0));
   });

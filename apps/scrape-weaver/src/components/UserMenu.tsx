@@ -69,6 +69,22 @@ export function UserMenu({ user }: { user: SessionUser }) {
           <Link role="menuitem" className="menu-item" to="/account" onClick={() => setOpen(false)}>
             Account settings
           </Link>
+          <Link
+            role="menuitem"
+            className="menu-item"
+            to="/app/settings/tokens"
+            onClick={() => setOpen(false)}
+          >
+            API tokens
+          </Link>
+          <Link
+            role="menuitem"
+            className="menu-item"
+            to="/app/settings/bridge"
+            onClick={() => setOpen(false)}
+          >
+            Bridge
+          </Link>
           <Link role="menuitem" className="menu-item" to="/" onClick={() => setOpen(false)}>
             Home
           </Link>

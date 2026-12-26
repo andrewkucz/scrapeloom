@@ -10,6 +10,7 @@ import { VIEWS, Workbench } from "./Workbench.tsx";
 /** Old playground links (`/#/studio`) open the same view in the workbench. */
 function legacyHashRoute(): string | null {
   const name = window.location.hash.replace(/^#\/?/, "").split("?")[0] ?? "";
+  if (name === "catalog") return "/app/explore/curated";
   return (VIEWS as readonly string[]).includes(name) ? `/app/${name}` : null;
 }
 

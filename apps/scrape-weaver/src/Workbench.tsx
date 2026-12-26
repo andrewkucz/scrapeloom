@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { DefinitionFormat } from "../server/types.ts";
 import { Brand } from "./components/Brand.tsx";
 import { UserMenu } from "./components/UserMenu.tsx";
@@ -6,23 +6,51 @@ import type { SessionUser } from "./lib/auth.ts";
 import { EMPTY_DEFINITION, toText } from "./lib/definitionText.ts";
 import { Link, navigate, useLocation } from "./lib/router.tsx";
 import { useStoredState } from "./lib/storage.ts";
-import { CatalogView } from "./views/CatalogView.tsx";
+import { ExploreView } from "./views/ExploreView.tsx";
 import { InspectView } from "./views/InspectView.tsx";
+import { ScrapersView } from "./views/ScrapersView.tsx";
 import { StudioView, type StudioDraft, type StudioPreset } from "./views/StudioView.tsx";
 
-export const VIEWS = ["inspect", "studio", "catalog"] as const;
+// Sites, connections and settings load on first visit, keeping them out of the main bundle.
+const SitesView = lazy(() =>
+  import("./views/SitesView.tsx").then((m) => ({ default: m.SitesView })),
+);
+const ConnectionsView = lazy(() =>
+  import("./views/ConnectionsView.tsx").then((m) => ({ default: m.ConnectionsView })),
+);
+const SettingsView = lazy(() =>
+  import("./views/SettingsView.tsx").then((m) => ({ default: m.SettingsView })),
+);
+
+export const VIEWS = [
+  "inspect",
+  "studio",
+  "scrapers",
+  "explore",
+  "sites",
+  "connections",
+  "settings",
+] as const;
 export type View = (typeof VIEWS)[number];
 
 const VIEW_LABELS: Record<View, { label: string; hint: string }> = {
   inspect: { label: "Inspect", hint: "See everything ScrapeLoom can extract from a URL" },
   studio: { label: "Studio", hint: "Edit, run, trace and health-check a definition" },
-  catalog: { label: "Catalog", hint: "Browse and check the curated definitions" },
+  scrapers: { label: "Scrapers", hint: "Your saved scrapers and their health" },
+  explore: { label: "Explore", hint: "Scrapers others shared, and the curated catalog" },
+  sites: { label: "Sites", hint: "Websites you sign in to, and what Scrape Weaver can do on them" },
+  connections: {
+    label: "Connections",
+    hint: "Site logins and OAuth accounts requests are made as",
+  },
+  settings: { label: "Settings", hint: "API tokens, the bridge, and OAuth apps" },
 };
 
-/** `/app/<view>`; anything else under `/app` is the Inspect view. */
-export function viewFromPath(pathname: string): View {
-  const name = pathname.split("/")[2] ?? "";
-  return (VIEWS as readonly string[]).includes(name) ? (name as View) : "inspect";
+/** `/app/<view>[/<sub>]`; anything else under `/app` is the Inspect view. */
+export function viewFromPath(pathname: string): { view: View; sub: string | null } {
+  const [, , name = "", sub = null] = pathname.split("/");
+  const view = (VIEWS as readonly string[]).includes(name) ? (name as View) : "inspect";
+  return { view, sub: sub ? decodeURIComponent(sub) : null };
 }
 
 /** Everything another view can hand to the studio. */
@@ -37,7 +65,12 @@ export interface OpenInStudio {
  * prefix from before the rename, so existing drafts and libraries carry over.
  */
 export function Workbench({ user }: { user: SessionUser }) {
-  const view = viewFromPath(useLocation().pathname);
+  const { pathname } = useLocation();
+  const { view, sub } = viewFromPath(pathname);
+  // The catalog moved under Explore.
+  useEffect(() => {
+    if (pathname === "/app/catalog") navigate("/app/explore/curated", { replace: true });
+  }, [pathname]);
   const [draft, setDraft] = useStoredState<StudioDraft>("playground:draft", {
     text: toText(EMPTY_DEFINITION, "json"),
     format: "json",
@@ -52,6 +85,14 @@ export function Workbench({ user }: { user: SessionUser }) {
         return { text: toText(definition, format), format };
       });
       setPreset({ url, inputs, nonce: Date.now() });
+      navigate("/app/studio");
+    },
+    [setDraft],
+  );
+  const openDraft = useCallback(
+    (next: StudioDraft) => {
+      setDraft(next);
+      setPreset({ nonce: Date.now() });
       navigate("/app/studio");
     },
     [setDraft],
@@ -91,7 +132,12 @@ export function Workbench({ user }: { user: SessionUser }) {
       <main className="main">
         {/* Views stay mounted so switching tabs keeps their results. */}
         <div hidden={view !== "inspect"} className="view">
-          <InspectView headers={headers} onHeadersChange={setHeaders} onOpen={openInStudio} />
+          <InspectView
+            headers={headers}
+            onHeadersChange={setHeaders}
+            onOpen={openInStudio}
+            onOpenDraft={openDraft}
+          />
         </div>
         <div hidden={view !== "studio"} className="view">
           <StudioView
@@ -102,9 +148,37 @@ export function Workbench({ user }: { user: SessionUser }) {
             onHeadersChange={setHeaders}
           />
         </div>
-        <div hidden={view !== "catalog"} className="view">
-          <CatalogView onOpen={openInStudio} />
-        </div>
+        {view === "scrapers" && (
+          <div className="view">
+            <ScrapersView id={sub} onOpenDraft={openDraft} />
+          </div>
+        )}
+        {view === "explore" && (
+          <div className="view">
+            <ExploreView
+              tab={sub === "curated" ? "curated" : "community"}
+              onOpen={openInStudio}
+              onOpenDraft={openDraft}
+            />
+          </div>
+        )}
+        <Suspense fallback={<div className="empty">Loading…</div>}>
+          {view === "sites" && (
+            <div className="view">
+              <SitesView id={sub} />
+            </div>
+          )}
+          {view === "connections" && (
+            <div className="view">
+              <ConnectionsView id={sub} />
+            </div>
+          )}
+          {view === "settings" && (
+            <div className="view">
+              <SettingsView page={sub} />
+            </div>
+          )}
+        </Suspense>
       </main>
     </div>
   );

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Production image for Scrape Weaver: the Hono server, the built frontend, and
 # headless Chromium for network capture. Build from the repository root, since
-# the app uses @scrapeloom/core and @scrapeloom/definitions from packages/:
+# the app uses @scrapeloom/core, definitions, sites and client from packages/:
 #   docker build -f apps/scrape-weaver/Dockerfile -t scrape-weaver .
 
 # Keep VP_VERSION in step with `vite-plus` in pnpm-workspace.yaml's catalog.
@@ -18,14 +18,17 @@ WORKDIR /repo
 COPY --chown=vp:vp package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY --chown=vp:vp apps/scrape-weaver/package.json apps/scrape-weaver/
 COPY --chown=vp:vp apps/website/package.json apps/website/
+COPY --chown=vp:vp packages/bridge/package.json packages/bridge/
 COPY --chown=vp:vp packages/cli/package.json packages/cli/
+COPY --chown=vp:vp packages/client/package.json packages/client/
 COPY --chown=vp:vp packages/core/package.json packages/core/
 COPY --chown=vp:vp packages/definitions/package.json packages/definitions/
+COPY --chown=vp:vp packages/sites/package.json packages/sites/
 # Only Scrape Weaver and the workspace packages it depends on.
 RUN vp install --frozen-lockfile --ignore-scripts --filter "scrape-weaver..."
 
 COPY --chown=vp:vp . .
-# Builds core and definitions (the server imports their dist/), then type
+# Builds the workspace packages (the server imports their dist/), then type
 # checks and bundles the frontend.
 RUN vp run scrape-weaver#build
 # A self-contained production node_modules, with the built workspace packages
@@ -52,9 +55,12 @@ RUN apt-get update \
 COPY --from=build --chown=node:node /tmp/deploy/package.json ./
 COPY --from=build --chown=node:node /tmp/deploy/server ./server
 COPY --from=build --chown=node:node /tmp/deploy/dist ./dist
+# The definition reference, which AI generation gives the model.
+COPY --from=build --chown=node:node /repo/docs/definitions.md ./docs/definitions.md
 
-# The SQLite database (accounts and sessions). Mount a volume here so accounts
-# survive redeploys.
+# The SQLite database (accounts, sessions, saved scrapers, check history, and
+# sealed site logins, sessions and OAuth tokens). Mount a volume here so it
+# survives redeploys.
 RUN mkdir -p data && chown node:node data
 VOLUME /app/data
 

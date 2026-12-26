@@ -1,7 +1,8 @@
 # Production deployment of Scrape Weaver, for example as a Dokploy "Compose"
 # app that points at this repository.
 #
-#   BETTER_AUTH_SECRET=... BETTER_AUTH_URL=https://... docker compose up -d --build
+#   BETTER_AUTH_SECRET=... SCRAPE_WEAVER_SECRET_KEY=... BETTER_AUTH_URL=https://... \
+#     docker compose up -d --build
 #
 # No host ports are published. The app listens on port 3000 inside the compose
 # network, and a reverse proxy terminates TLS in front of it. In Dokploy, add a
@@ -12,7 +13,7 @@ name: scrape-weaver
 services:
   scrape-weaver:
     # The whole workspace is the build context, because the app uses
-    # @scrapeloom/core and @scrapeloom/definitions from packages/.
+    # @scrapeloom/core, definitions, sites and client from packages/.
     build:
       context: .
       dockerfile: apps/scrape-weaver/Dockerfile
@@ -21,8 +22,16 @@ services:
       PORT: 3000
       # Signs session cookies. Generate one with `openssl rand -base64 32`.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
-      # The public https URL. better-auth checks request origins against it.
+      # Seals site logins, sessions and OAuth tokens in the database. Generate one
+      # with `openssl rand -base64 32` and keep it: what's sealed can't be read
+      # without it.
+      SCRAPE_WEAVER_SECRET_KEY: ${SCRAPE_WEAVER_SECRET_KEY:?SCRAPE_WEAVER_SECRET_KEY is required}
+      # The public https URL. better-auth checks request origins against it, and
+      # it's the base of the OAuth callback URL and the bridge's WebSocket URL.
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?BETTER_AUTH_URL is required}
+      # Optional: other apps' origins that OAuth connect flows may send the
+      # browser back to (comma-separated), e.g. https://scrapbook.example.com.
+      SCRAPE_WEAVER_RETURN_ORIGINS: ${SCRAPE_WEAVER_RETURN_ORIGINS:-}
       # Who may sign up and sign in: emails, `@domain.com`, or `*`, separated by
       # commas. Empty lets nobody in. Redeploy (recreate) after changing it.
       SCRAPE_WEAVER_ALLOWED_EMAILS: ${SCRAPE_WEAVER_ALLOWED_EMAILS:-}
@@ -33,8 +42,19 @@ services:
       # Traefik sets this to the client's IP, so sign-in rate limits apply per
       # client rather than to the proxy.
       SCRAPE_WEAVER_IP_HEADER: ${SCRAPE_WEAVER_IP_HEADER:-x-forwarded-for}
+      # Optional: AI generation through OpenRouter. Both are needed to turn it
+      # on; the model must support tool calling (openrouter.ai/models, filtered by "tools").
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      # Optional: the model for site sign-in and capability drafts (default: OPENROUTER_MODEL).
+      SCRAPE_WEAVER_SITES_MODEL: ${SCRAPE_WEAVER_SITES_MODEL:-}
+      SCRAPE_WEAVER_AI_DAILY_LIMIT: ${SCRAPE_WEAVER_AI_DAILY_LIMIT:-25}
+      # How much work runs at once (see apps/scrape-weaver/README.md for the rest).
+      SCRAPE_WEAVER_FETCH_CONCURRENCY: ${SCRAPE_WEAVER_FETCH_CONCURRENCY:-8}
+      SCRAPE_WEAVER_BROWSER_CONCURRENCY: ${SCRAPE_WEAVER_BROWSER_CONCURRENCY:-2}
     volumes:
-      # Accounts and sessions (SQLite), plus an optional access-list file.
+      # The SQLite database (accounts, saved scrapers, check history, sealed
+      # logins, sessions and tokens), plus an optional access-list file.
       - scrape-weaver-data:/app/data
     expose:
       - "3000"

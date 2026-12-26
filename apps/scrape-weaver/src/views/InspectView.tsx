@@ -1,21 +1,20 @@
-import { useMutation } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
-import type {
-  InspectRequest,
-  NetworkRequest,
-  NetworkResult,
-  Payload,
-  RequestSpec,
-} from "../../server/types.ts";
-import { captureNetwork, errorDetails, inspectUrl } from "../api.ts";
+import type { InspectRequest, NetworkResult, Payload, RequestSpec } from "../../server/types.ts";
+import { errorDetails, isCancellation } from "../api.ts";
 import type { OpenInStudio } from "../Workbench.tsx";
+import type { StudioDraft } from "./StudioView.tsx";
+import { AiPanel } from "../components/AiPanel.tsx";
 import { ErrorBox, formatMs, HeadersEditor, headersRecord, plural } from "../components/common.tsx";
 import { Detected, Suggestions } from "../components/InspectReport.tsx";
+import { JobStatus } from "../components/JobStatus.tsx";
 import { NetworkPanel } from "../components/NetworkPanel.tsx";
+import { PreviewPanel, VerdictPill } from "../components/PreviewPanel.tsx";
 import { PayloadExplorer } from "../components/PayloadExplorer.tsx";
 import { useStoredState } from "../lib/storage.ts";
+import { useAiStatus } from "../lib/ai.ts";
+import { useJob } from "../lib/useJob.ts";
 
-type Tab = "suggestions" | "detected" | "network" | "payloads";
+type Tab = "suggestions" | "ai" | "preview" | "detected" | "network" | "payloads";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 const BODYLESS = new Set(["GET", "HEAD"]);
@@ -71,12 +70,15 @@ export function InspectView({
   headers,
   onHeadersChange,
   onOpen,
+  onOpenDraft,
 }: {
   headers: [string, string][];
   onHeadersChange: (rows: [string, string][]) => void;
   onOpen: (open: OpenInStudio) => void;
+  onOpenDraft: (draft: StudioDraft) => void;
 }) {
   const [input, setInput] = useState("");
+  const [intent, setIntent] = useState("");
   const [showOptions, setShowOptions] = useState(false);
   const [fetchEndpoints, setFetchEndpoints] = useStoredState("playground:fetchEndpoints", true);
   const [limit, setLimit] = useStoredState("playground:limit", 12);
@@ -84,21 +86,20 @@ export function InspectView({
   const [method, setMethod] = useStoredState("playground:method", "GET");
   const [body, setBody] = useStoredState("playground:body", "");
   const [contentType, setContentType] = useStoredState("playground:contentType", "");
-  const [autoCapture, setAutoCapture] = useStoredState("playground:autoCapture", false);
+  const [autoCapture, setAutoCapture] = useStoredState("playground:autoCapture", true);
   const [scroll, setScroll] = useStoredState("playground:scroll", true);
   const [blockTrackers, setBlockTrackers] = useStoredState("playground:blockTrackers", true);
   const [tab, setTab] = useState<Tab>("suggestions");
   const [last, setLast] = useState<InspectRequest | null>(null);
 
-  const inspect = useMutation({
-    mutationFn: (request: InspectRequest) => inspectUrl(request),
+  const inspect = useJob("inspect", {
     onSuccess: (_data, request) => {
       setRecent((prev) => [request.url, ...prev.filter((u) => u !== request.url)].slice(0, 10));
     },
   });
-  const capture = useMutation({
-    mutationFn: (request: NetworkRequest) => captureNetwork(request),
-  });
+  const capture = useJob("network");
+  const ai = useJob("generate");
+  const aiStatus = useAiStatus();
 
   const hasBody = !BODYLESS.has(method);
   const requestSpec: RequestSpec | undefined =
@@ -111,7 +112,18 @@ export function InspectView({
         };
 
   const startCapture = (request: InspectRequest) =>
-    capture.mutate({ ...request, scroll, blockTrackers });
+    capture.mutate({ ...request, scroll, blockTrackers, compareStatic: true });
+
+  const generate = () => {
+    if (!last) return;
+    setTab("ai");
+    ai.mutate({
+      url: last.url,
+      intent,
+      headers: last.headers,
+      ...(last.request ? { request: last.request } : {}),
+    });
+  };
 
   const run = (url: string) => {
     setInput(url);
@@ -123,7 +135,8 @@ export function InspectView({
       limit,
     };
     setLast(request);
-    capture.reset();
+    capture.cancel();
+    ai.cancel();
     inspect.mutate(request);
     if (autoCapture) startCapture(request);
   };
@@ -163,6 +176,15 @@ export function InspectView({
           onChange={(e) => setInput(e.target.value)}
           autoFocus
           aria-label="URL to inspect"
+        />
+        <input
+          type="text"
+          className="intent-input"
+          placeholder="What do you want from it? (optional)"
+          value={intent}
+          onChange={(e) => setIntent(e.target.value)}
+          aria-label="What you want to scrape"
+          title="e.g. “the latest posts” or “product prices”: ranks the suggestions, and guides AI generation"
         />
         <button
           type="button"
@@ -230,10 +252,11 @@ export function InspectView({
                 onChange={(e) => setAutoCapture(e.target.checked)}
               />
               <span>
-                <strong>Capture network in a browser</strong>
+                <strong>Load in a browser</strong>
                 <span className="muted">
-                  Also load the page in headless Chromium and record the API calls it makes (the
-                  Network tab). Takes a few seconds more.
+                  Also open the page in headless Chromium: a screenshot next to the page without
+                  JavaScript (Preview), and the API calls it makes (Network). Takes a few seconds
+                  more.
                 </span>
               </span>
             </label>
@@ -257,7 +280,9 @@ export function InspectView({
         </section>
       )}
 
-      {inspect.isError && <ErrorBox error={errorDetails(inspect.error)} title="Inspect failed" />}
+      {inspect.isError && !isCancellation(inspect.error) && (
+        <ErrorBox error={errorDetails(inspect.error)} title="Inspect failed" />
+      )}
 
       {report && data && !inspect.isPending && (
         <>
@@ -267,6 +292,9 @@ export function InspectView({
                 {report.status}
               </span>
               <span className="code-pill accent">{report.format}</span>
+              {capture.data?.verdict && !capture.isPending && (
+                <VerdictPill verdict={capture.data.verdict} />
+              )}
               <div className="summary-title">
                 <strong>{report.title ?? "Untitled"}</strong>
                 <a href={report.finalUrl} target="_blank" rel="noreferrer" className="muted">
@@ -292,6 +320,8 @@ export function InspectView({
             {(
               [
                 ["suggestions", "Suggestions", report.suggestions.length + data.matches.length],
+                ["ai", "AI", null],
+                ["preview", "Preview", null],
                 ["detected", "Detected", null],
                 ["network", "Network", capture.data ? capture.data.calls.length : null],
                 ["payloads", "Payloads", payloads.length],
@@ -314,7 +344,26 @@ export function InspectView({
               report={report}
               matches={data.matches}
               url={report.finalUrl}
+              intent={intent}
               onOpen={onOpen}
+              onOpenDraft={onOpenDraft}
+              {...(aiStatus.data?.enabled ? { onGenerate: generate } : {})}
+            />
+          )}
+          {tab === "ai" && (
+            <AiPanel
+              ai={ai}
+              intent={intent}
+              onIntentChange={setIntent}
+              onGenerate={generate}
+              onOpenDraft={onOpenDraft}
+            />
+          )}
+          {tab === "preview" && (
+            <PreviewPanel
+              capture={capture}
+              onCapture={() => last && startCapture(last)}
+              report={report}
             />
           )}
           {tab === "detected" && <Detected report={report} />}
@@ -360,7 +409,11 @@ export function InspectView({
 
       {inspect.isPending && (
         <div className="placeholder">
-          {method === "GET" ? "Fetching" : `Sending ${method} to`} and inspecting {input}…
+          <JobStatus
+            progress={inspect.progress}
+            running={`${method === "GET" ? "Fetching" : `Sending ${method} to`} and inspecting ${input}…`}
+            onCancel={inspect.cancel}
+          />
         </div>
       )}
     </div>

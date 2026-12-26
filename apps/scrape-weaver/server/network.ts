@@ -19,10 +19,19 @@ import {
   type ScraperDefinition,
   type SourceDefinition,
 } from "@scrapeloom/core";
-import type { Browser, Request, Response } from "playwright";
-import { describe, formatBody, toPrettyJson } from "./format.ts";
+import type { Browser, Page, Request, Response } from "playwright";
+import { browserContextOptions } from "./egress.ts";
+import { describe, formatBody, toPrettyJson, trimExample } from "./format.ts";
 import { hasBody, methodOf, toRequestBody } from "./request.ts";
-import type { NetworkCall, NetworkKind, NetworkRequest, NetworkResult } from "./types.ts";
+import type {
+  NetworkCall,
+  NetworkKind,
+  NetworkRequest,
+  NetworkResult,
+  PageDocument,
+  PageShot,
+  PageVerdict,
+} from "./types.ts";
 
 const IDLE_MS = 2_000;
 const MAX_MS = 15_000;
@@ -32,6 +41,12 @@ const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const MAX_CALLS = 80;
 const MAX_RENDERED_CHARS = 2_000_000;
 const SUGGESTIONS_PER_CALL = 4;
+const VIEWPORT = { width: 1366, height: 900 };
+/** Full-page screenshots stop here (an endless feed would be enormous). */
+const MAX_SHOT_HEIGHT = 5_000;
+const SHOT_MS = 6_000;
+/** The JavaScript-off render waits this long for stylesheets and images. */
+const STATIC_RENDER_MS = 8_000;
 
 export class NetworkCaptureError extends Error {
   readonly code: "INVALID_URL" | "BROWSER_UNAVAILABLE" | "NAVIGATION_FAILED";
@@ -458,7 +473,7 @@ async function describeCall(call: Captured, pageUrl: URL, id: string): Promise<N
     // Shown raw: it is still searchable.
   }
   const text = ok ? toPrettyJson(decoded) : formatBody(call.body, call.contentType).text;
-  if (ok) definition.example = trim(decoded) as ScraperDefinition["example"];
+  if (ok) definition.example = trimExample(decoded) as ScraperDefinition["example"];
 
   let suggestions: InspectSuggestion[] = [];
   if (call.status < 400 && kind !== "sse") {
@@ -523,19 +538,6 @@ function withHeaders(
   };
 }
 
-/** Keeps examples small: long arrays and strings are cut. */
-function trim(value: unknown, depth = 0): unknown {
-  if (Array.isArray(value)) return value.slice(0, 3).map((item) => trim(item, depth + 1));
-  if (typeof value === "string") return value.length > 300 ? `${value.slice(0, 300)}…` : value;
-  if (!isObject(value)) return value ?? null;
-  if (depth > 6) return "…";
-  return Object.fromEntries(
-    Object.entries(value)
-      .slice(0, 40)
-      .map(([key, item]) => [key, trim(item, depth + 1)]),
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Capturing
 // ---------------------------------------------------------------------------
@@ -575,7 +577,11 @@ export async function captureNetwork(
   }
 
   const { browser, userAgent } = await getBrowser();
-  const context = await browser.newContext({ userAgent, viewport: { width: 1366, height: 900 } });
+  const context = await browser.newContext({
+    userAgent,
+    viewport: VIEWPORT,
+    ...browserContextOptions(pageUrl.href),
+  });
   const abort = () => void context.close().catch(() => {});
   signal.addEventListener("abort", abort, { once: true });
 
@@ -631,6 +637,8 @@ export async function captureNetwork(
     const pending: Promise<Captured | null>[] = [];
     let lastActivity = started;
     let dropped = 0;
+    // The last main-frame navigation response is the document on screen (after redirects).
+    let documentResponse: Response | undefined;
 
     page.on("request", (request) => {
       order.set(request, order.size);
@@ -644,6 +652,10 @@ export async function captureNetwork(
     page.on("requestfinished", settle);
     page.on("requestfailed", settle);
     page.on("response", (response) => {
+      const request = response.request();
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+        documentResponse = response;
+      }
       if (!capturable(response)) return;
       if (pending.length >= MAX_CALLS) {
         dropped++;
@@ -691,11 +703,13 @@ export async function captureNetwork(
     }
     const durationMs = Math.round(performance.now() - started);
 
-    const [screenshot, rendered, settled] = await Promise.all([
-      page
-        .screenshot({ type: "jpeg", quality: 70, timeout: BODY_GRACE_MS })
-        .then((buffer) => `data:image/jpeg;base64,${buffer.toString("base64")}`)
-        .catch(() => null),
+    const textLength = await race(
+      page.evaluate(() => document.body?.innerText.length ?? 0),
+      BODY_GRACE_MS,
+      null,
+    ).catch(() => null);
+    const [screenshot, rendered, settled, received] = await Promise.all([
+      shoot(page),
       race(
         page.content().then((html) => ({
           html: html.slice(0, MAX_RENDERED_CHARS),
@@ -705,7 +719,15 @@ export async function captureNetwork(
         null,
       ).catch(() => null),
       Promise.all(pending.map((p) => race(p, BODY_GRACE_MS, null))),
+      documentOf(page, documentResponse),
     ]);
+    // Everything needed is collected: free the page before the slower steps.
+    await context.close().catch(() => {});
+
+    const staticRender =
+      options.compareStatic && received?.body && /html|xml/i.test(received.document.contentType)
+        ? renderStatic(browser, userAgent, received.document, received.body, signal)
+        : Promise.resolve(null);
     const captured = settled
       .filter((call): call is Captured => call !== null)
       .sort((a, b) => a.order - b.order);
@@ -714,6 +736,7 @@ export async function captureNetwork(
       signal.throwIfAborted();
       calls.push(await describeCall(call, pageUrl, `network-${index}`));
     }
+    const withoutScripts = await staticRender;
 
     return {
       url: pageUrl.href,
@@ -721,6 +744,15 @@ export async function captureNetwork(
       reachedIdle,
       totalRequests: order.size,
       screenshot,
+      document: received?.document ?? null,
+      textLength,
+      staticRender: withoutScripts,
+      verdict: pageVerdict(
+        received?.document ?? null,
+        textLength,
+        withoutScripts?.textLength ?? null,
+        received?.challenged ?? false,
+      ),
       calls,
       dropped,
       blocked,
@@ -730,6 +762,167 @@ export async function captureNetwork(
     signal.removeEventListener("abort", abort);
     await context.close().catch(() => {});
   }
+}
+
+// ---------------------------------------------------------------------------
+// The preview
+// ---------------------------------------------------------------------------
+
+/** A full-page screenshot from the top, cut at `MAX_SHOT_HEIGHT`. */
+async function shoot(page: Page): Promise<PageShot | null> {
+  try {
+    const pageHeight = await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      return Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0);
+    });
+    const height = Math.max(1, Math.min(pageHeight, MAX_SHOT_HEIGHT));
+    const buffer = await page.screenshot({
+      type: "jpeg",
+      quality: 60,
+      fullPage: true,
+      clip: { x: 0, y: 0, width: VIEWPORT.width, height },
+      timeout: SHOT_MS,
+    });
+    return {
+      src: `data:image/jpeg;base64,${buffer.toString("base64")}`,
+      width: VIEWPORT.width,
+      height,
+      truncated: pageHeight > height,
+      pageHeight,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function documentOf(
+  page: Page,
+  response: Response | undefined,
+): Promise<{ document: PageDocument; body: Buffer | null; challenged: boolean } | null> {
+  if (!response) return null;
+  try {
+    const headers = await response.allHeaders();
+    const body = await race(response.body(), BODY_GRACE_MS, null).catch(() => null);
+    const title = await race(page.title(), BODY_GRACE_MS, "").catch(() => "");
+    return {
+      document: {
+        url: response.url(),
+        status: response.status(),
+        contentType: headers["content-type"] ?? "",
+        title,
+        bytes: body?.byteLength ?? Number(headers["content-length"] ?? 0),
+      },
+      body,
+      challenged: headers["cf-mitigated"] === "challenge",
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Renders the document the browser received with JavaScript off. It is
+ * served from memory, so the site sees no second page request; stylesheets
+ * and images still load, so it looks like the page would without scripts.
+ */
+async function renderStatic(
+  browser: Browser,
+  userAgent: string,
+  received: PageDocument,
+  body: Buffer,
+  signal: AbortSignal,
+): Promise<{ screenshot: PageShot | null; textLength: number } | null> {
+  if (signal.aborted) return null;
+  const context = await browser.newContext({
+    userAgent,
+    viewport: VIEWPORT,
+    javaScriptEnabled: false,
+    ...browserContextOptions(received.url),
+  });
+  const abort = () => void context.close().catch(() => {});
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    await context.route(isTracker, (route) => route.abort("blockedbyclient"));
+    await context.route(
+      (url) => url.href === received.url,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          headers: { "content-type": received.contentType || "text/html" },
+          body,
+        }),
+      { times: 1 },
+    );
+    const page = await context.newPage();
+    // Slow images are no reason to give up: whatever loaded is shown.
+    await page.goto(received.url, { waitUntil: "load", timeout: STATIC_RENDER_MS }).catch(() => {});
+    signal.throwIfAborted();
+    const textLength = await page
+      .evaluate(() => document.body?.innerText.length ?? 0)
+      .catch(() => 0);
+    return { screenshot: await shoot(page), textLength };
+  } catch {
+    signal.throwIfAborted();
+    return null;
+  } finally {
+    signal.removeEventListener("abort", abort);
+    await context.close().catch(() => {});
+  }
+}
+
+/** Titles of bot checks and block pages. */
+const BLOCK_TITLE =
+  /just a moment|attention required|access denied|are you a robot|verify you are human|captcha|security check|pardon our interruption|request unsuccessful|ddos-guard/i;
+
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+
+/** Whether the page's content needs JavaScript, from the two renders' visible text. */
+export function pageVerdict(
+  document: PageDocument | null,
+  textLength: number | null,
+  staticTextLength: number | null,
+  challenged = false,
+): PageVerdict | null {
+  if (!document) return null;
+  const title = document.title.trim();
+  if (challenged || (BLOCK_TITLE.test(title) && (textLength ?? 0) < 3_000)) {
+    return {
+      kind: "blocked",
+      message: `A bot check answered${title ? ` (“${title}”)` : ""}, even in a browser. Try request headers from a real session, or another page of the site.`,
+      staticShare: null,
+    };
+  }
+  if (document.status >= 400) {
+    const blocked = [401, 403, 429, 503].includes(document.status);
+    return {
+      kind: blocked ? "blocked" : "error",
+      message: blocked
+        ? `The site answered ${document.status} in a browser too: it may turn away automated clients, or need a signed-in session.`
+        : `The page answered ${document.status}.`,
+      staticShare: null,
+    };
+  }
+  if (textLength === null || staticTextLength === null) return null;
+  const staticShare = textLength === 0 ? 1 : Math.min(1, staticTextLength / textLength);
+  if (staticShare >= 0.7) {
+    return {
+      kind: "static",
+      message: `The content is in the HTML the server sends (${percent(staticShare)} of the text is there without JavaScript), so definitions can read it without a browser.`,
+      staticShare,
+    };
+  }
+  if (staticShare >= 0.25) {
+    return {
+      kind: "partial",
+      message: `Scripts add part of the content: ${percent(staticShare)} of the text is in the HTML the server sends. The rest likely comes from API calls (see Network) or embedded data.`,
+      staticShare,
+    };
+  }
+  return {
+    kind: "needs-js",
+    message: `Scripts build this page: only ${percent(staticShare)} of the text is in the HTML the server sends. Use the API calls behind it (Network) or embedded state (Suggestions).`,
+    staticShare,
+  };
 }
 
 function capturable(response: Response): boolean {

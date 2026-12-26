@@ -14,11 +14,11 @@ export interface Capture {
  * A `fetch` that records every response it returns, so Scrape Weaver can
  * show the bytes ScrapeLoom saw without making a second request.
  */
-export function capturingFetch(): Capture {
+export function capturingFetch(base: FetchLike): Capture {
   const pending: Promise<CapturedResponse>[] = [];
   const fetchAndRecord: FetchLike = async (input, init) => {
     const started = performance.now();
-    const response = await globalThis.fetch(input, init);
+    const response = await base(input, init);
     const method = init?.method ?? "GET";
     const url = response.url || input;
     // Read a copy alongside the engine, which consumes the original.

@@ -1,14 +1,7 @@
-import type { UseMutationResult } from "@tanstack/react-query";
-import { useMutation } from "@tanstack/react-query";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import type {
-  NetworkCall,
-  NetworkKind,
-  NetworkRequest,
-  NetworkResult,
-  RunResult,
-} from "../../server/types.ts";
-import { errorDetails, runDefinition } from "../api.ts";
+import type { NetworkCall, NetworkKind, RunResult } from "../../server/types.ts";
+import { errorDetails, isCancellation } from "../api.ts";
+import { type JobMutation, useJob } from "../lib/useJob.ts";
 import type { OpenInStudio } from "../Workbench.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import {
@@ -22,6 +15,7 @@ import {
   plural,
 } from "./common.tsx";
 import { SuggestionCard } from "./InspectReport.tsx";
+import { JobStatus } from "./JobStatus.tsx";
 
 const KIND_LABELS: Record<NetworkKind, string> = {
   json: "JSON",
@@ -81,7 +75,7 @@ export function NetworkPanel({
   onBlockTrackersChange,
   onOpen,
 }: {
-  capture: UseMutationResult<NetworkResult, Error, NetworkRequest>;
+  capture: JobMutation<"network">;
   onCapture: () => void;
   scroll: boolean;
   onScrollChange: (value: boolean) => void;
@@ -179,11 +173,17 @@ export function NetworkPanel({
         )}
       </section>
 
-      {capture.isError && (
+      {capture.isError && !isCancellation(capture.error) && (
         <ErrorBox error={errorDetails(capture.error)} title="Network capture failed" />
       )}
       {capture.isPending && (
-        <div className="placeholder">Loading the page in a browser and recording its requests…</div>
+        <div className="placeholder">
+          <JobStatus
+            progress={capture.progress}
+            running="Loading the page in a browser and recording its requests…"
+            onCancel={capture.cancel}
+          />
+        </div>
       )}
 
       {data && !capture.isPending && (
@@ -293,7 +293,7 @@ export function NetworkPanel({
           onClose={() => setShowScreenshot(false)}
         >
           <div className="dialog-scroll screenshot">
-            <img src={data.screenshot} alt={`Screenshot of ${data.url}`} />
+            <img src={data.screenshot.src} alt={`Screenshot of ${data.url}`} />
           </div>
         </Dialog>
       )}
@@ -312,10 +312,7 @@ function CallDetail({
 }) {
   const [tab, setTab] = useState<DetailTab>("response");
   const definitionText = json(call.definition);
-  const replay = useMutation({
-    mutationFn: () =>
-      runDefinition({ text: definitionText, format: "json", headers: {}, trace: false }),
-  });
+  const replay = useJob("run");
 
   return (
     <section className="panel network-detail">
@@ -342,7 +339,9 @@ function CallDetail({
             type="button"
             className="small"
             disabled={replay.isPending}
-            onClick={() => replay.mutate()}
+            onClick={() =>
+              replay.mutate({ text: definitionText, format: "json", headers: {}, trace: false })
+            }
             title="Runs the definition with a plain fetch: does the API answer without a browser?"
           >
             {replay.isPending ? "Replaying…" : "Replay without a browser"}

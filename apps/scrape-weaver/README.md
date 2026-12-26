@@ -1,24 +1,34 @@
 # Scrape Weaver
 
-A web app for exploring pages and building ScrapeLoom definitions (formerly the ScrapeLoom playground). The workbench sits behind email-and-password sign-in ([Better Auth](https://better-auth.com)), and only addresses on an access list can sign up or sign in.
+A web app for exploring pages and building ScrapeLoom definitions (formerly the ScrapeLoom playground): inspect a page, preview it in a browser, let AI write a definition for what you want from it, save definitions to your account, share them, and health-check them on a schedule. The workbench sits behind email-and-password sign-in ([Better Auth](https://better-auth.com)), and only addresses on an access list can sign up or sign in.
+
+It is also a service other apps use over an API: sign in to websites once and make requests as that account, connect OAuth accounts, and run saved scrapers, with API tokens ([The API](#the-api)). Sign-ins run in a browser on your own computer through the bridge ([The bridge](#the-bridge)).
+
+How the server queues requests, keeps secrets, and would scale out and add proxies, is in [DESIGN.md](DESIGN.md).
 
 ```bash
 cp apps/scrape-weaver/.env.example apps/scrape-weaver/.env   # then add your email to the access list
 vp run weaver              # from the repo root: http://localhost:5173
 ```
 
-The dev server resolves `@scrapeloom/core` and `@scrapeloom/definitions` to their **sources**, so changes to the engine or the curated definitions show up on the next request without a rebuild.
+The dev server resolves `@scrapeloom/core`, `definitions`, `sites` and `client` to their **sources**, so changes to the engine or the curated definitions show up on the next request without a rebuild.
 
 ## Pages
 
-| Path                                          | What it is                                                          |
-| --------------------------------------------- | ------------------------------------------------------------------- |
-| `/`                                           | Landing page                                                        |
-| `/sign-in`, `/sign-up`                        | Email and password; sign-up only works for addresses on the list    |
-| `/app/inspect`, `/app/studio`, `/app/catalog` | The workbench (signed in only). Old `/#/studio` links redirect here |
-| `/account`                                    | Name, password, signed-in sessions, sign out                        |
+| Path                                         | What it is                                                                   |
+| -------------------------------------------- | ---------------------------------------------------------------------------- |
+| `/`                                          | Landing page                                                                 |
+| `/sign-in`, `/sign-up`                       | Email and password; sign-up only works for addresses on the list             |
+| `/app/inspect`, `/app/studio`                | The workbench (signed in only). Old `/#/studio` links redirect here          |
+| `/app/scrapers`, `/app/scrapers/:id`         | Your saved scrapers and their health, and one scraper's page                 |
+| `/app/explore`, `/app/explore/curated`       | Scrapers others made public, and the `@scrapeloom/definitions` catalog       |
+| `/account`                                   | Name, password, signed-in sessions, sign out                                 |
+| `/api/public/definitions/:id.json` (`.yaml`) | A public or unlisted scraper's definition, for code and the CLI (no sign-in) |
+| `/api/v1/*`                                  | The public API, with an API token ([The API](#the-api))                      |
+| `/api/oauth/callback`                        | Where OAuth providers send the browser back (register it with the provider)  |
+| `/api/bridge/connect`                        | The bridge's WebSocket, with a bridge token                                  |
 
-Every `/api/*` route except `/api/auth/*` returns 401 without a session, and 403 once the signed-in address is no longer on the access list. The workbench's own state (the draft definition, saved definitions, recent URLs, request headers) still lives in the browser's `localStorage`, under the same keys as before the rename.
+Every other `/api/*` route except `/api/auth/*` returns 401 without a session, and 403 once the signed-in address is no longer on the access list. Saved scrapers live in the database; the draft in the Studio, recent URLs and request headers stay in the browser's `localStorage`. Definitions saved in the browser's old library can be imported from the Scrapers page.
 
 ## Access list
 
@@ -38,19 +48,39 @@ See [`.env.example`](.env.example). The dev server and `vp run start` both read 
 | Variable                                 | Default                   | Notes                                                                              |
 | ---------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------- |
 | `BETTER_AUTH_SECRET`                     | (dev default)             | Required in production: `openssl rand -base64 32`                                  |
+| `SCRAPE_WEAVER_SECRET_KEY`               | (dev key, with a warning) | Required in production: `openssl rand -base64 32`. Seals logins, sessions, tokens  |
 | `BETTER_AUTH_URL`                        | the request's origin      | The public URL, e.g. `https://weaver.example.com`. Cookies are `Secure` on `https` |
+| `SCRAPE_WEAVER_RETURN_ORIGINS`           | (only its own)            | Origins OAuth connect flows may return to, comma-separated                         |
+| `SCRAPE_WEAVER_SESSION_CHECK_HOURS`      | `6`                       | Hours between HTTP checks of signed-in site sessions                               |
+| `SCRAPE_WEAVER_CAPABILITY_PACE_MS`       | `1000`                    | Least time between two capability requests to one site                             |
+| `SCRAPE_WEAVER_ALLOW_PRIVATE_HOSTS`      | (unset)                   | `1` lets connections reach localhost and private addresses (local testing only)    |
 | `SCRAPE_WEAVER_ALLOWED_EMAILS` / `_FILE` | (empty: nobody)           | The access list                                                                    |
 | `SCRAPE_WEAVER_DATABASE`                 | `./data/scrape-weaver.db` | SQLite file (Node's built-in `node:sqlite`); tables are created on start           |
 | `SCRAPE_WEAVER_IP_HEADER`                | (unset)                   | Behind a proxy, the client-IP header it sets, for per-client rate limits           |
 | `PORT`, `HOST`                           | `3000`, `127.0.0.1`       | Production server only                                                             |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | (unset: AI off)           | AI generation. The model must support tool calling                                 |
+| `SCRAPE_WEAVER_SITES_MODEL`              | `OPENROUTER_MODEL`        | The model for site sign-in and capability drafts                                   |
+| `SCRAPE_WEAVER_AI_DAILY_LIMIT`           | `25`                      | AI generations per user per 24 hours                                               |
+| `SCRAPE_WEAVER_AI_MAX_TURNS`             | `16`                      | Model turns per generation                                                         |
+| `SCRAPE_WEAVER_AI_TIMEOUT_SECONDS`       | `300`                     | The longest a generation may run                                                   |
+| `OPENROUTER_MAX_TOKENS`                  | `16000`                   | Output tokens per model reply                                                      |
+| `SCRAPE_WEAVER_FETCH_CONCURRENCY`        | `8`                       | Fetch jobs (inspect, run, check) running at once                                   |
+| `SCRAPE_WEAVER_BROWSER_CONCURRENCY`      | `2`                       | Browser pages (network capture, preview) at once                                   |
+| `SCRAPE_WEAVER_AI_CONCURRENCY`           | `2`                       | AI generations at once                                                             |
+| `SCRAPE_WEAVER_USER_RUNNING` / `_QUEUED` | `3` / `12`                | Per user: jobs running, and jobs waiting or running                                |
+| `SCRAPE_WEAVER_MAX_QUEUED`               | `200`                     | Jobs waiting across everyone before new ones get a 429                             |
+| `SCRAPE_WEAVER_BACKGROUND_RUNNING`       | `2`                       | Scheduled health checks running at once                                            |
+| `SCRAPE_WEAVER_PER_HOST_CONCURRENCY`     | `4`                       | Requests in flight to one host, across every job                                   |
 
 ## Views
 
-**Inspect**: enter any URL (page, API, feed, sitemap, `.ics`, `llms.txt`, ...) and `inspect()` reports what ScrapeLoom can extract from it. Pick another method (`POST`, `PUT`, ...) to send a body (JSON, form, or raw text): suggestions for the page keep the method and body in `source.request`.
+**Inspect**: enter any URL (page, API, feed, sitemap, `.ics`, `llms.txt`, ...) and `inspect()` reports what ScrapeLoom can extract from it. Say what you want from it in the second field ("the latest posts", "product prices") to rank the suggestions and guide AI generation. Pick another method (`POST`, `PUT`, ...) to send a body (JSON, form, or raw text): suggestions for the page keep the method and body in `source.request`.
 
-- _Suggestions_: verified definitions (each one was run against the response, so its example is real output), plus the curated definitions that fit the URL. Site-specific ones match by `urlPattern`; generic ones (product, recipe, article, oEmbed, manifest, ...) only show up when the page has the data they read.
+- _Suggestions_: your saved scrapers and public ones whose URL pattern accepts the page, verified definitions (each one was run against the response, so its example is real output), and the curated definitions that fit the URL. Site-specific ones match by `urlPattern`; generic ones (product, recipe, article, oEmbed, manifest, ...) only show up when the page has the data they read. With a stated intent, the suggestions that mention it come first.
+- _AI_: a model writes a definition for what you asked for (see [AI generation](#ai-generation)). Open the result in the Studio or save it.
+- _Preview_: a full-page screenshot from headless Chromium next to the HTML the server sent rendered with JavaScript off, and a verdict: the content works without a browser, is partly or wholly built by scripts, or the site answered with a block page or an error. It shares the browser load with the Network tab, and both run with every inspect unless _Load in a browser_ is off in the options.
 - _Detected_: embedded framework state, JSON-LD, microdata, RDFa, microformats, Open Graph, repeated lists, tables, pagination, route-data and linked endpoints, Livewire/LiveView/Turbo, RSC, and JSON arrays.
-- _Network_: loads the page in headless Chromium (Playwright) and records every data response it receives until the network goes quiet: fetch/XHR JSON, GraphQL operations, React Server Components, turbo-stream, Remix deferred data, event streams, NDJSON, feeds, and XML. Each one becomes a definition that repeats the request (method, body, and the headers that matter; a `graphql` source for GraphQL operations), decoded by running that definition against the captured response, and gets `inspect()` suggestions verified against it. _Replay without a browser_ runs the definition with a plain fetch to show whether the API works outside the browser; cookies and token headers are left out and listed. Ads and trackers are blocked by default, and the page is scrolled to trigger lazy loading. Turn on _Capture network in a browser_ in the options to capture on every inspect.
+- _Network_: loads the page in headless Chromium (Playwright) and records every data response it receives until the network goes quiet: fetch/XHR JSON, GraphQL operations, React Server Components, turbo-stream, Remix deferred data, event streams, NDJSON, feeds, and XML. Each one becomes a definition that repeats the request (method, body, and the headers that matter; a `graphql` source for GraphQL operations), decoded by running that definition against the captured response, and gets `inspect()` suggestions verified against it. _Replay without a browser_ runs the definition with a plain fetch to show whether the API works outside the browser; cookies and token headers are left out and listed. Ads and trackers are blocked by default, and the page is scrolled to trigger lazy loading.
 - _Payloads_: every decoded embedded payload, the RSC tree, page metadata, and the raw response bodies, all full-text searchable. These come from the same single request (plus endpoint requests with _Fetch endpoints_ on), and after a network capture also every captured response and the rendered DOM.
 
 **Studio**: a definition editor (JSON or YAML; switching converts) with live validation from `parseDefinition()`. Problems are underlined at their line and column.
@@ -59,11 +89,116 @@ See [`.env.example`](.env.example). The dev server and `vp run start` both read 
 - _Save as example_ writes the output into `example` and the inputs into `exampleInputs`/`exampleUrl`.
 - _Health check_ uses `checkScraper()` against the live site in `shape`, `subset`, or `exact` mode, with an optional minimum coverage.
 - _Make URL an input_ turns the literal URL of an `inspect()` suggestion into a `{+url}` template with a `url` input.
-- _Library_ keeps named definitions in the browser.
+- _Save_ stores the draft as a scraper in your account (name, description, visibility); once linked, _Save_ adds a revision, and a newer revision saved elsewhere is caught rather than overwritten. _Open…_ loads one of your scrapers.
 
-**Catalog**: the `@scrapeloom/definitions` catalog, filterable by category and tag, with live health checks (one at a time or all visible ones). Generic definitions whose example inputs use a reserved `.example` host are tested against recorded fixtures only, so they are marked _fixture example_ and not live-checked.
+**Scrapers**: your saved scrapers with their health: the latest status, a strip of recent checks, the schedule, and _Check_ / _Check all_. Each scraper's page has its schedule (hourly to weekly) and comparison mode, the check history (each check's full result), the definition, its revisions (open or restore any), sharing, and a snippet for running it from code.
+
+- _Private_ scrapers are yours alone. _Unlisted_ ones open for anyone signed in who has the link, and their JSON link works without signing in. _Public_ ones are also listed in Explore and offered when someone inspects a URL they accept. Sharing warns about credential headers in the definition.
+- _Fork_ (_Duplicate_ for your own) makes a private copy that remembers where it came from.
+- Checks run `checkScraper()` with the definition's `exampleInputs`/`exampleUrl` and compare the output with its `example`. Scheduled checks run in the background, a couple at a time, and the last 200 per scraper are kept.
+
+**Explore**: scrapers people on this instance made public (search, open in the Studio, fork), and the `@scrapeloom/definitions` catalog, filterable by category and tag, with live health checks. Generic catalog definitions whose example inputs use a reserved `.example` host are tested against recorded fixtures only, so they are marked _fixture example_ and not live-checked.
 
 Request headers set in Inspect's options or under the Studio's _Headers_ are sent with inspects, runs, and checks.
+
+## Requests and the queue
+
+Every request to another site goes through a job queue, so a burst of users can't overload the server or one site. Inspect, network capture and preview, runs, checks, and AI generations are jobs: the client submits one (`POST /api/jobs`), then follows its progress over server-sent events (`GET /api/jobs/:id/events`): its place in line, each step, and the result.
+
+- Jobs wait for a slot in their pool (fetch, browser, AI). Within a pool, users take turns, so one user's batch doesn't hold everyone else up, and a user can only have a few jobs running and waiting at once. When the queue is full, new jobs are turned away with a 429.
+- A job nobody is watching (the tab closed) is cancelled after 15 seconds, and cancelling in the UI stops it on the server.
+- Scheduled health checks run in the background with their own small limit, behind interactive work. Each due check is claimed in the database before it runs, so several server instances would not run it twice.
+- Requests to one host are limited across every job (4 at a time by default), which keeps the server polite to sites that several people inspect at once.
+
+`GET /api/status` shows the pools and your jobs. [DESIGN.md](DESIGN.md) covers how this scales beyond one process, and where rotating proxies plug in.
+
+## The API
+
+`/api/v1` is for other apps. Make an API token in Scrape Weaver (Settings › API tokens; it's shown once), then send it as a bearer token:
+
+```bash
+curl -H "Authorization: Bearer swk_…" https://weaver.example.com/api/v1/me
+```
+
+From TypeScript, use [`@scrapeloom/client`](../../packages/client):
+
+```ts
+import { connectionFetch, createWeaverClient } from "@scrapeloom/client";
+
+const weaver = createWeaverClient({
+  url: "https://weaver.example.com",
+  token: process.env.SCRAPE_WEAVER_TOKEN!,
+});
+const [login] = await weaver.connections.list({ site: "shop" });
+const res = await weaver.connections.fetch(login.id, { url: "https://shop.example/api/orders" });
+// Or a fetch that runs any ScrapeLoom definition as the signed-in account:
+const fetch = connectionFetch(weaver, login.id);
+```
+
+| Endpoint                                                              | What it does                                                                     |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /me`                                                             | Who the token acts for                                                           |
+| `GET`, `POST /connections`; `GET`, `PATCH`, `DELETE /connections/:id` | Site logins and OAuth accounts (`?site=`, `?app=`, `?kind=` filter lists)        |
+| `POST /connections/:id/check`                                         | Checks a site session now (OAuth: refreshes the token if it must)                |
+| `POST /connections/:id/fetch`                                         | Sends one request as the connection, only to its domains                         |
+| `POST /connections/:id/token`                                         | A fresh access token (OAuth accounts only)                                       |
+| `POST /connections/:id/sign-in`                                       | Signs a site login in through your bridge (`{mode?}`); returns the page to watch |
+| `GET`, `POST /sites`; `GET /sites/:site`                              | Sites (by id or slug), with their active sign-in and capabilities                |
+| `GET /sites/:site/capabilities`                                       | A site's active capabilities                                                     |
+| `POST /sites/:site/capabilities/:key/run`                             | Runs one as a login (`{connection, input?}`)                                     |
+| `GET`, `POST /oauth-apps`; `GET`, `PATCH`, `DELETE /oauth-apps/:app`  | OAuth apps (by id or slug); the client secret is never returned                  |
+| `POST /oauth-apps/:app/connect`                                       | A link that connects a new account (`{label, returnTo?, state?}`)                |
+| `POST /scrapers/:id/run`                                              | Runs a saved scraper (`{inputs?, url?, connection?}`)                            |
+
+Errors are `{"error": {"code", "message", ...}}` with a stable `code`: `UNAUTHENTICATED`, `NOT_ALLOWED`, `NOT_FOUND`, `BAD_REQUEST` (with `issues`), `CONFLICT`, `SIGN_IN_REQUIRED` (sign the connection in again), `CAPABILITY_FAILED` (with `reason`), `OUTSIDE_DOMAINS`, `NO_BRIDGE`, `UPSTREAM_FAILED`, `RATE_LIMITED`, `NOT_CONFIGURED`. Tokens stop working when revoked or expired, and when their user leaves the access list.
+
+## Connections
+
+A connection is an account Scrape Weaver makes requests as. Its secrets never leave the server.
+
+- **Site logins**: a username, an optional password and TOTP secret (an `otpauth://` link works), for a site you set up. Signing in runs in your bridge and captures the browser's session, which is then used for requests to the site's domains only. Without a password, every sign-in waits for you to sign in by hand. Sessions are checked every few hours; a session the site ended shows as expired until you sign in again.
+- **OAuth accounts**: add an OAuth app (client id and secret, authorization and token URLs, scopes, and the API domains its tokens may go to), register `https://<your-weaver>/api/oauth/callback` with the provider, then connect accounts. Tokens are refreshed before they expire. Changing an app's token URL or client ID removes its saved secret (unless you enter it again) and asks every connected account to connect again. Apps started from another app's server can send the browser back to that app (`returnTo`) when its origin is in `SCRAPE_WEAVER_RETURN_ORIGINS`.
+
+## Sites
+
+A site is a website you sign in to: a name, a start URL and its domains (Sites › New). Requests made as its logins, and their sessions, never leave those domains.
+
+1. **Inspect** it: your bridge opens the start page and finds the sign-in form, and Scrape Weaver drafts a sign-in definition (one from detection, one from the AI when it's set up). You can also write one.
+2. **Add a login and sign it in.** Watch it in the browser window, and step in for CAPTCHAs and codes, then press Done. The first version that signs someone in becomes the active one. **By hand** works before there's any definition: sign in yourself in the browser window, and Scrape Weaver keeps a manual definition for the site.
+3. **Record a task** once while signed in. Scrape Weaver drafts capabilities from the requests behind it. **Test** a draft against the live site (writes ask you to confirm). One that works becomes active and keeps a redacted fixture, used for offline replay and "copy as curl".
+
+Other apps then run capabilities as a login:
+
+```ts
+const sites = await weaver.sites.list();
+const { output } = await weaver.capabilities.run("shop", "orders.list", {
+  connection: login.id,
+  input: { page: 1 },
+});
+// An expired session fails with SIGN_IN_REQUIRED: sign the login in again.
+const { url } = await weaver.connections.signIn(login.id); // the page to watch it on
+```
+
+A capability that worked and then stops matching what the site returns shows as degraded; ask the AI for a repair, or fix it by hand. AI drafts see page outlines and the shapes of requests, never what you typed, cookies or response values. Session cookies a site echoes back never show up in outputs or fixtures, and a stored password typed somewhere during a recording is scrubbed from it.
+
+## The bridge
+
+Sign-ins need a real browser that you can step into (CAPTCHAs, emailed codes). The bridge runs one on your computer and connects out to Scrape Weaver, so nothing has to reach your machine. Make a bridge token (Settings › Bridge), then:
+
+```bash
+npx @scrapeloom/bridge@latest --server https://weaver.example.com   # the first time, it asks for the token
+```
+
+One bridge per account is live at a time; starting another replaces it, and revoking its token disconnects it (so does its token expiring, or the account leaving the access list, within a minute). Scrape Weaver can only send it a fixed set of commands (open a page, click, fill, take a screenshot, …), never code, and it types passwords only into fields on the site's own domains.
+
+## AI generation
+
+With `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` set, the AI tab in Inspect asks a model (through [OpenRouter](https://openrouter.ai)) to write a definition for the page and what you want from it. It works the way you would: it starts from the `inspect()` report and its verified suggestions, searches the HTML and tries CSS selectors, loads the page in a browser to find the API behind it when the content needs JavaScript, reads the parts of the definition reference it needs, and runs its drafts against the site. It can only finish with a definition that ran and returned data; `example` is filled in from that output. If the page can't be scraped (a bot check, a login), it says why instead.
+
+- The steps show live as it works. A generation makes at most 40 requests to the site (repeated requests are served from a cache) and 14 runs, in the same queue and per-host limits as everything else.
+- Each generation is recorded with its model, tokens, and OpenRouter cost, and counts against the per-user daily limit.
+- The model gets the core of [`docs/definitions.md`](../../docs/definitions.md) in its instructions and reads other sections on demand. The Docker image includes the file; elsewhere set `SCRAPE_WEAVER_DOCS` to its path if the server runs outside the repository.
+- For Anthropic models, the instructions are marked for prompt caching; OpenAI, Gemini and DeepSeek models cache them on their own.
 
 ## Browser
 
@@ -80,21 +215,22 @@ vp run scrape-weaver#build    # builds core and definitions first, then type-che
 cd apps/scrape-weaver && vp run start   # http://127.0.0.1:3000 (PORT, HOST)
 ```
 
-`start` refuses to run without `BETTER_AUTH_SECRET`. It listens on loopback by default: to expose it, put it behind a TLS-terminating proxy, set `BETTER_AUTH_URL` to the public `https://` URL and `SCRAPE_WEAVER_IP_HEADER` to the proxy's client-IP header. Signed-in users can make the server fetch any URL (and load it in a browser), so also give it an egress policy that blocks private networks.
+`start` refuses to run without `BETTER_AUTH_SECRET` and `SCRAPE_WEAVER_SECRET_KEY`. Keep the secret key safe and stable: logins, sessions and OAuth tokens sealed with it can't be read with another one. It listens on loopback by default: to expose it, put it behind a TLS-terminating proxy, set `BETTER_AUTH_URL` to the public `https://` URL and `SCRAPE_WEAVER_IP_HEADER` to the proxy's client-IP header. Signed-in users can make the server fetch any URL (and load it in a browser), so also give it an egress policy that blocks private networks.
 
 ## Docker and Dokploy
 
 The repository root's [`docker-compose.yml`](../../docker-compose.yml) builds [`Dockerfile`](Dockerfile) with the whole workspace as the build context. The image builds with the Vite+ image, then runs on `node:24-bookworm-slim` with Chromium's headless shell, so network capture works inside the container.
 
 ```bash
-BETTER_AUTH_SECRET=$(openssl rand -base64 32) BETTER_AUTH_URL=https://weaver.example.com \
-SCRAPE_WEAVER_ALLOWED_EMAILS=you@example.com docker compose up -d --build
+BETTER_AUTH_SECRET=$(openssl rand -base64 32) SCRAPE_WEAVER_SECRET_KEY=$(openssl rand -base64 32) \
+BETTER_AUTH_URL=https://weaver.example.com SCRAPE_WEAVER_ALLOWED_EMAILS=you@example.com \
+docker compose up -d --build
 ```
 
 The compose file publishes no host ports: the app listens on port 3000 inside the compose network. To deploy on Dokploy:
 
 1. Create a **Compose** service that points at this repository, with compose path `./docker-compose.yml`.
-2. In **Environment**, set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the public `https://` URL) and `SCRAPE_WEAVER_ALLOWED_EMAILS`.
+2. In **Environment**, set `BETTER_AUTH_SECRET`, `SCRAPE_WEAVER_SECRET_KEY`, `BETTER_AUTH_URL` (the public `https://` URL) and `SCRAPE_WEAVER_ALLOWED_EMAILS`.
 3. In **Domains**, add the domain on the `scrape-weaver` service with container port 3000 and HTTPS turned on.
 
-The SQLite database lives in the `scrape-weaver-data` volume at `/app/data`, so accounts survive redeploys. For an access list you can edit without redeploying, set `SCRAPE_WEAVER_ALLOWED_EMAILS_FILE=/app/data/allowed-emails.txt` and edit that file in the volume. `SCRAPE_WEAVER_IP_HEADER` defaults to `x-forwarded-for`, which Traefik sets.
+The SQLite database lives in the `scrape-weaver-data` volume at `/app/data`, so accounts, connections and sessions survive redeploys. Bridges connect to the same domain over WebSockets (`wss://…/api/bridge/connect`); Traefik passes them through. For an access list you can edit without redeploying, set `SCRAPE_WEAVER_ALLOWED_EMAILS_FILE=/app/data/allowed-emails.txt` and edit that file in the volume. `SCRAPE_WEAVER_IP_HEADER` defaults to `x-forwarded-for`, which Traefik sets.

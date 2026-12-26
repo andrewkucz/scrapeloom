@@ -1,14 +1,8 @@
-import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { getMigrations } from "better-auth/db/migration";
 import { isEmailAllowed } from "./allowlist.ts";
-
-/** Users, sessions and accounts live in one SQLite file (Node's built-in driver). */
-const databasePath = resolve(process.env.SCRAPE_WEAVER_DATABASE ?? "data/scrape-weaver.db");
-mkdirSync(dirname(databasePath), { recursive: true });
+import { db, migrateApp } from "./db/database.ts";
 
 export const NOT_ALLOWED_MESSAGE =
   "This email isn't on the Scrape Weaver access list. Ask the person who runs this instance to add it.";
@@ -18,7 +12,8 @@ const notAllowed = () => new APIError("FORBIDDEN", { message: NOT_ALLOWED_MESSAG
 export const auth = betterAuth({
   appName: "Scrape Weaver",
   // `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` are read from the environment.
-  database: new DatabaseSync(databasePath),
+  // Users, sessions and accounts share the app's database and Kysely instance.
+  database: { db, type: "sqlite" },
   emailAndPassword: {
     enabled: true,
     // No email is sent yet: no verification, and no password reset by email.
@@ -63,8 +58,13 @@ export type AuthSession = typeof auth.$Infer.Session;
 
 let migrated: Promise<void> | undefined;
 
-/** Creates or updates the auth tables once per process, before the first request. */
-export function ensureAuthSchema(): Promise<void> {
-  migrated ??= getMigrations(auth.options).then(({ runMigrations }) => runMigrations());
+/**
+ * Creates or updates every table once per process, before the first request:
+ * better-auth's first (the app's tables reference `user`), then the app's.
+ */
+export function ensureSchema(): Promise<void> {
+  migrated ??= getMigrations(auth.options)
+    .then(({ runMigrations }) => runMigrations())
+    .then(migrateApp);
   return migrated;
 }
