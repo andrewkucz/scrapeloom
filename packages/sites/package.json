@@ -1,6 +1,6 @@
 {
   "name": "@scrapeloom/sites",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Signed-in websites as data: sign-in definitions, session cookies and a domain-bound session fetch, capabilities (named, tested operations on a site) with an HTTP runner and offline fixtures, recording redaction, TOTP, and the browser bridge protocol.",
   "keywords": [
     "authentication",
