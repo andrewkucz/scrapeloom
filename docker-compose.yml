@@ -1,0 +1,52 @@
+# Production deployment of Scrape Weaver, for example as a Dokploy "Compose"
+# app that points at this repository.
+#
+#   BETTER_AUTH_SECRET=... BETTER_AUTH_URL=https://... docker compose up -d --build
+#
+# No host ports are published. The app listens on port 3000 inside the compose
+# network, and a reverse proxy terminates TLS in front of it. In Dokploy, add a
+# domain on the `scrape-weaver` service with port 3000; Traefik handles HTTPS.
+# Set variables in Dokploy's Environment tab, or in a .env file next to this one.
+name: scrape-weaver
+
+services:
+  scrape-weaver:
+    # The whole workspace is the build context, because the app uses
+    # @scrapeloom/core and @scrapeloom/definitions from packages/.
+    build:
+      context: .
+      dockerfile: apps/scrape-weaver/Dockerfile
+    image: ${SCRAPE_WEAVER_IMAGE:-scrape-weaver:latest}
+    environment:
+      PORT: 3000
+      # Signs session cookies. Generate one with `openssl rand -base64 32`.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      # The public https URL. better-auth checks request origins against it.
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?BETTER_AUTH_URL is required}
+      # Who may sign up and sign in: emails, `@domain.com`, or `*`, separated by
+      # commas. Empty lets nobody in. Redeploy (recreate) after changing it.
+      SCRAPE_WEAVER_ALLOWED_EMAILS: ${SCRAPE_WEAVER_ALLOWED_EMAILS:-}
+      # Optional: a file with more entries, one per line, re-read whenever it
+      # changes (no restart needed). For example /app/data/allowed-emails.txt,
+      # which lives in the data volume. A missing file lets nobody in from it.
+      SCRAPE_WEAVER_ALLOWED_EMAILS_FILE: ${SCRAPE_WEAVER_ALLOWED_EMAILS_FILE:-}
+      # Traefik sets this to the client's IP, so sign-in rate limits apply per
+      # client rather than to the proxy.
+      SCRAPE_WEAVER_IP_HEADER: ${SCRAPE_WEAVER_IP_HEADER:-x-forwarded-for}
+    volumes:
+      # Accounts and sessions (SQLite), plus an optional access-list file.
+      - scrape-weaver-data:/app/data
+    expose:
+      - "3000"
+    # Chromium uses /dev/shm heavily, and Docker's 64 MB default crashes pages.
+    shm_size: 1gb
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  scrape-weaver-data:

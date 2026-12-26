@@ -81,3 +81,20 @@ cd apps/scrape-weaver && vp run start   # http://127.0.0.1:3000 (PORT, HOST)
 ```
 
 `start` refuses to run without `BETTER_AUTH_SECRET`. It listens on loopback by default: to expose it, put it behind a TLS-terminating proxy, set `BETTER_AUTH_URL` to the public `https://` URL and `SCRAPE_WEAVER_IP_HEADER` to the proxy's client-IP header. Signed-in users can make the server fetch any URL (and load it in a browser), so also give it an egress policy that blocks private networks.
+
+## Docker and Dokploy
+
+The repository root's [`docker-compose.yml`](../../docker-compose.yml) builds [`Dockerfile`](Dockerfile) with the whole workspace as the build context. The image builds with the Vite+ image, then runs on `node:24-bookworm-slim` with Chromium's headless shell, so network capture works inside the container.
+
+```bash
+BETTER_AUTH_SECRET=$(openssl rand -base64 32) BETTER_AUTH_URL=https://weaver.example.com \
+SCRAPE_WEAVER_ALLOWED_EMAILS=you@example.com docker compose up -d --build
+```
+
+The compose file publishes no host ports: the app listens on port 3000 inside the compose network. To deploy on Dokploy:
+
+1. Create a **Compose** service that points at this repository, with compose path `./docker-compose.yml`.
+2. In **Environment**, set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the public `https://` URL) and `SCRAPE_WEAVER_ALLOWED_EMAILS`.
+3. In **Domains**, add the domain on the `scrape-weaver` service with container port 3000 and HTTPS turned on.
+
+The SQLite database lives in the `scrape-weaver-data` volume at `/app/data`, so accounts survive redeploys. For an access list you can edit without redeploying, set `SCRAPE_WEAVER_ALLOWED_EMAILS_FILE=/app/data/allowed-emails.txt` and edit that file in the volume. `SCRAPE_WEAVER_IP_HEADER` defaults to `x-forwarded-for`, which Traefik sets.

@@ -1,0 +1,17 @@
+# Keep the build context small and free of local secrets and data.
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/data
+apps/scrape-weaver/allowed-emails.txt
+.git
+.claude
+.vscode
+.vite-hooks
+**/.DS_Store
+**/*.log
+**/coverage
+docker-compose*.yml
+**/Dockerfile
