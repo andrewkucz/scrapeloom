@@ -6,9 +6,12 @@
  *    break (and no such file) is YAML.
  * 3. `curated:<name>`: a definition from `@scrapeloom/definitions`
  *    (`curated:*` is all of them, where several definitions are accepted).
- * 4. A file path: `.yaml`/`.yml` is YAML, `.json` is JSON, anything else is
+ * 4. An `http://` or `https://` URL: fetched (a shared Scrape Weaver
+ *    definition, a raw file in a repository). The content type or the URL's
+ *    extension says JSON or YAML; otherwise it is detected from the content.
+ * 5. A file path: `.yaml`/`.yml` is YAML, `.json` is JSON, anything else is
  *    detected from its content.
- * 5. A bare curated name (`npm-package`) when no such file exists.
+ * 6. A bare curated name (`npm-package`) when no such file exists.
  */
 import type { ScraperDefinition } from "@scrapeloom/core";
 import { type DefinitionFormat, parseDefinition } from "@scrapeloom/core/yaml";
@@ -18,7 +21,7 @@ import type { Io } from "./io.ts";
 
 export interface LoadedDefinition {
   definition: ScraperDefinition;
-  /** Where it came from, for messages: a path, `stdin`, `inline`, or `curated:<name>`. */
+  /** Where it came from, for messages: a path, a URL, `stdin`, `inline`, or `curated:<name>`. */
   label: string;
   /** The text it was parsed from (`undefined` for curated definitions). */
   text?: string;
@@ -56,6 +59,33 @@ function formatOfPath(path: string): DefinitionFormat | undefined {
   return undefined;
 }
 
+function formatOfContentType(contentType: string | null): DefinitionFormat | undefined {
+  const type = contentType?.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (/[/+]json$/.test(type)) return "json";
+  if (/[/+-]yaml$/.test(type)) return "yaml";
+  return undefined;
+}
+
+async function fetchDefinition(io: Io, url: string): Promise<DefinitionText> {
+  let response: Response;
+  try {
+    response = await io.fetch(url, {
+      headers: { accept: "application/json, application/yaml, text/yaml;q=0.9, */*;q=0.1" },
+    });
+  } catch (error) {
+    throw new UsageError(
+      `Could not fetch the definition at ${url}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (!response.ok) {
+    throw new UsageError(`Could not fetch the definition at ${url}: HTTP ${response.status}`);
+  }
+  const format =
+    formatOfContentType(response.headers.get("content-type")) ??
+    formatOfPath(new URL(url).pathname);
+  return { label: url, text: await response.text(), ...(format ? { format } : {}) };
+}
+
 function isMissing(error: unknown): boolean {
   const code = (error as { code?: unknown }).code;
   return code === "ENOENT" || code === "ENOTDIR";
@@ -71,6 +101,7 @@ export async function readDefinitionSources(io: Io, argument: string): Promise<D
     const names = name === "*" ? curatedNames() : [name];
     return names.map((n) => ({ label: `${CURATED}${n}`, curated: curated(n) }));
   }
+  if (/^https?:\/\//i.test(argument)) return [await fetchDefinition(io, argument)];
   try {
     const format = formatOfPath(argument);
     return [{ label: argument, text: await io.readFile(argument), ...(format ? { format } : {}) }];
@@ -82,7 +113,7 @@ export async function readDefinitionSources(io: Io, argument: string): Promise<D
     return [{ label: `${CURATED}${argument}`, curated: curated(argument) }];
   }
   throw new UsageError(
-    `Definition "${argument}" is not a file, inline JSON/YAML, or a curated definition name.`,
+    `Definition "${argument}" is not a file, a URL, inline JSON/YAML, or a curated definition name.`,
   );
 }
 

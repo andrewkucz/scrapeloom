@@ -131,6 +131,41 @@ describe("run", () => {
     expect(JSON.parse(fromUrl.stdout)).toEqual({ title: "Hello", limit: null });
   });
 
+  test("a definition from a URL, as JSON or YAML", async () => {
+    const yaml =
+      "name: title\nsource: { type: html, url: https://a.example/ }\nextract: { css: title }\nexample: Hello\n";
+    const requests: string[] = [];
+    const fetch: FetchLike = async (url, init) => {
+      requests.push(url);
+      if (url === "https://weaver.example/api/public/definitions/abc.json") {
+        expect(new Headers(init?.headers).get("accept")).toContain("application/json");
+        return new Response(TITLE, { headers: { "content-type": "application/json" } });
+      }
+      if (url === "https://weaver.example/defs/title.yaml") {
+        return new Response(yaml, { headers: { "content-type": "text/plain" } });
+      }
+      if (url === "https://weaver.example/missing.json") return new Response("", { status: 404 });
+      return helloFetch(url, init);
+    };
+    const json = await cli(
+      [
+        "run",
+        "https://weaver.example/api/public/definitions/abc.json",
+        "--url",
+        "https://a.example/",
+      ],
+      { fetch },
+    );
+    expect(json.code).toBe(0);
+    expect(JSON.parse(json.stdout)).toEqual({ title: "Hello", limit: null });
+    const fromYaml = await cli(["run", "https://weaver.example/defs/title.yaml"], { fetch });
+    expect(JSON.parse(fromYaml.stdout)).toBe("Hello");
+    const missing = await cli(["validate", "https://weaver.example/missing.json"], { fetch });
+    expect(missing.code).toBe(2);
+    expect(missing.stderr).toContain("HTTP 404");
+    expect(requests.filter((url) => url.startsWith("https://weaver.example/"))).toHaveLength(3);
+  });
+
   test("YAML from stdin, as NDJSON", async () => {
     const yaml = `name: items
 source: { type: json, url: "https://api.example/items" }

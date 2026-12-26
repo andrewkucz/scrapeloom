@@ -2,7 +2,7 @@
 
 The `scrapeloom` command: run, validate, health-check, and test [ScrapeLoom](https://github.com/andrewkucz/scrapeloom) definitions, inspect pages, and use the library's standalone utilities from a terminal, a shell script, or CI.
 
-Definitions can come from a JSON or YAML file, from inline JSON or YAML on the command line, from stdin, or from the [curated catalog](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md).
+Definitions can come from a JSON or YAML file or URL, from inline JSON or YAML on the command line, from stdin, or from the [curated catalog](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md).
 
 ```sh
 npm install --global @scrapeloom/cli

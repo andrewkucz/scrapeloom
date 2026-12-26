@@ -59,11 +59,18 @@ Every `<definition>` argument is resolved in this order:
 | Text starting with `{`                      | Inline JSON                                                                               |
 | `curated:<name>`                            | A definition from [`@scrapeloom/definitions`](../packages/definitions/README.md)          |
 | `curated:*`                                 | Every curated definition (for `validate` and `check`, which take several)                 |
+| An `http://` or `https://` URL              | Fetched: JSON or YAML by content type or extension, otherwise detected from the content   |
 | A file path                                 | `.yaml`/`.yml` is YAML, `.json` is JSON, and any other extension is detected from content |
 | Text containing a line break (no such file) | Inline YAML                                                                               |
 | A bare curated name (no such file)          | The curated definition, e.g. `npm-package`                                                |
 
 Every definition is parsed and validated with [`parseDefinition()`](./definitions.md#writing-definitions-in-yaml) before anything runs, so a broken definition fails with each problem and its line and column (`lamp.yaml:12:7 /extract/fields/price ...`).
+
+A URL is fetched once, without the command's request options (`--header` and the rest apply to the pages the definition reads, not to where it is stored). It works with a shared definition's JSON link from Scrape Weaver, or a raw file in a repository:
+
+```bash
+scrapeloom run https://weaver.example.com/api/public/definitions/V1StGXR8_Z5jdHi6.json --url https://news.ycombinator.com/
+```
 
 Inline JSON is handy for one-off extractions:
 
