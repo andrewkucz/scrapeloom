@@ -1,5 +1,7 @@
 /**
- * Releases @scrapeloom/core, @scrapeloom/definitions and @scrapeloom/cli together.
+ * Releases the published packages together, at one version: @scrapeloom/core,
+ * @scrapeloom/definitions, @scrapeloom/cli, @scrapeloom/sites, @scrapeloom/client and
+ * @scrapeloom/bridge (the list is `files` in bump.config.ts).
  *
  *   vp run release                # bumpp asks which version
  *   vp run release patch          # or minor, major, prerelease, 1.2.3, ...

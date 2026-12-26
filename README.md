@@ -10,11 +10,14 @@
 
 This repository is the ScrapeLoom monorepo:
 
-| Package                                                 | Description                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **[`@scrapeloom/core`](./packages/core)**               | The declarative scraping engine, plus `inspect()` for exploring pages and `@scrapeloom/core/testing` for snapshot tests. Self-contained, with no hosted service or account.                                                                                  |
-| **[`@scrapeloom/definitions`](./packages/definitions)** | 23 curated, tested definitions: page metadata, articles, products, recipes, events, jobs, feeds, calendars, sitemaps, oEmbed, web app manifests, llms.txt, Shopify, WordPress, JSON:API, ActivityPub, and public APIs (GitHub, npm, Hacker News, Wikipedia). |
-| **[`@scrapeloom/cli`](./packages/cli)**                 | The `scrapeloom` command: run, validate, health-check, test, and convert definitions from files, inline JSON/YAML, stdin, or the catalog; inspect pages; and use every standalone utility. See the [CLI guide](./docs/cli.md).                               |
+| Package                                                 | Description                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **[`@scrapeloom/core`](./packages/core)**               | The declarative scraping engine, plus `inspect()` for exploring pages and `@scrapeloom/core/testing` for snapshot tests. Self-contained, with no hosted service or account.                                                                                                                            |
+| **[`@scrapeloom/definitions`](./packages/definitions)** | 23 curated, tested definitions: page metadata, articles, products, recipes, events, jobs, feeds, calendars, sitemaps, oEmbed, web app manifests, llms.txt, Shopify, WordPress, JSON:API, ActivityPub, and public APIs (GitHub, npm, Hacker News, Wikipedia).                                           |
+| **[`@scrapeloom/cli`](./packages/cli)**                 | The `scrapeloom` command: run, validate, health-check, test, and convert definitions from files, inline JSON/YAML, stdin, or the catalog; inspect pages; and use every standalone utility. See the [CLI guide](./docs/cli.md).                                                                         |
+| **[`@scrapeloom/sites`](./packages/sites)**             | Signed-in websites as data: sign-in definitions, sessions bound to a site's domains (pass a session fetch to `run()` to scrape as the signed-in user), capabilities (named, tested operations on a site) with an HTTP runner and offline fixtures, recording redaction, TOTP, and the bridge protocol. |
+| **[`@scrapeloom/client`](./packages/client)**           | A typed client with no dependencies for Scrape Weaver's API (`/api/v1`): sites and their capabilities, connections (signed-in site accounts and OAuth accounts), a proxy fetch that sends requests as a connection, and saved scrapers.                                                                |
+| **[`@scrapeloom/bridge`](./packages/bridge)**           | The `scrapeloom-bridge` command: a browser on your own computer that Scrape Weaver drives to sign in to sites, record tasks, and run browser capabilities, without seeing what you type.                                                                                                               |
 
 ScrapeLoom is also the intended brand for future tools such as browser rendering, an SDK, and a hosted platform. Those don't exist yet, and core does not depend on them.
 
@@ -109,7 +112,10 @@ Start with the [documentation index](./docs/README.md). Highlights:
 packages/core/          @scrapeloom/core (src, tests, generated JSON Schema, scripts)
 packages/definitions/   @scrapeloom/definitions (definitions/*.json, fixtures, tests)
 packages/cli/           @scrapeloom/cli, the `scrapeloom` command (src/commands, tests)
-apps/scrape-weaver/     Scrape Weaver, the signed-in web app: inspect pages, edit/run/health-check definitions, browse the catalog
+packages/sites/         @scrapeloom/sites: sign-in definitions, sessions, capabilities, the bridge protocol
+packages/client/        @scrapeloom/client, the typed client for Scrape Weaver's /api/v1
+packages/bridge/        @scrapeloom/bridge, the `scrapeloom-bridge` command (a local browser for Scrape Weaver)
+apps/scrape-weaver/     Scrape Weaver, the signed-in web app and API: inspect pages, edit/run/health-check definitions, browse the catalog, sign in to sites, connect OAuth accounts
 apps/website/           Vite starter app from the scaffold
 docs/                   Project documentation
 ```

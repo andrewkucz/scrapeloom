@@ -1,0 +1,54 @@
+{
+  "name": "@scrapeloom/client",
+  "version": "1.4.0",
+  "description": "A typed client for the Scrape Weaver API: run site capabilities as a signed-in connection, send requests through a connection's session or OAuth token, connect OAuth accounts, and run saved scrapers.",
+  "keywords": [
+    "api-client",
+    "oauth",
+    "scrape-weaver",
+    "scrapeloom",
+    "session",
+    "web-scraping"
+  ],
+  "homepage": "https://github.com/andrewkucz/scrapeloom/tree/main/packages/client#readme",
+  "bugs": {
+    "url": "https://github.com/andrewkucz/scrapeloom/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Andrew Kuczynski",
+    "url": "https://github.com/andrewkucz"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewkucz/scrapeloom.git",
+    "directory": "packages/client"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test",
+    "check": "vp check",
+    "prepublishOnly": "vp run build",
+    "verify:package": "node scripts/verify-package.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

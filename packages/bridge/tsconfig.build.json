@@ -1,0 +1,9 @@
+{
+  // Used by `vp pack` only. Without the `paths` mapping to the workspace
+  // sources, `@scrapeloom/sites` resolves to its built package and stays external.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {}
+  },
+  "include": ["src"]
+}
