@@ -2,7 +2,7 @@
 
 A web app for exploring pages and building ScrapeLoom definitions (formerly the ScrapeLoom playground): inspect a page, preview it in a browser, let AI write a definition for what you want from it, save definitions to your account, share them, and health-check them on a schedule. The workbench sits behind email-and-password sign-in ([Better Auth](https://better-auth.com)), and only addresses on an access list can sign up or sign in.
 
-It is also a service other apps use over an API: sign in to websites once and make requests as that account, connect OAuth accounts, and run saved scrapers, with API tokens ([The API](#the-api)). Sign-ins run in a browser on your own computer through the bridge ([The bridge](#the-bridge)).
+It is also a service other apps use over an API: sign in to websites once and make requests as that account, connect OAuth accounts, and run saved scrapers ([The API](#the-api)). An app pairs with your account through a link, and gets a token that can only use the connections you pick ([Connect sessions](#connect-sessions)). Sign-ins run in a browser on your own computer through the bridge ([The bridge](#the-bridge)).
 
 How the server queues requests, keeps secrets, and would scale out and add proxies, is in [DESIGN.md](DESIGN.md).
 
@@ -23,6 +23,7 @@ The dev server resolves `@scrapeloom/core`, `definitions`, `sites` and `client` 
 | `/app/scrapers`, `/app/scrapers/:id`         | Your saved scrapers and their health, and one scraper's page                 |
 | `/app/explore`, `/app/explore/curated`       | Scrapers others made public, and the `@scrapeloom/definitions` catalog       |
 | `/account`                                   | Name, password, signed-in sessions, sign out                                 |
+| `/connect/:id`                               | Where an app sends you to pair, pick or add accounts, or sign one in again   |
 | `/api/public/definitions/:id.json` (`.yaml`) | A public or unlisted scraper's definition, for code and the CLI (no sign-in) |
 | `/api/v1/*`                                  | The public API, with an API token ([The API](#the-api))                      |
 | `/api/oauth/callback`                        | Where OAuth providers send the browser back (register it with the provider)  |
@@ -50,13 +51,15 @@ See [`.env.example`](.env.example). The dev server and `vp run start` both read 
 | `BETTER_AUTH_SECRET`                     | (dev default)             | Required in production: `openssl rand -base64 32`                                  |
 | `SCRAPE_WEAVER_SECRET_KEY`               | (dev key, with a warning) | Required in production: `openssl rand -base64 32`. Seals logins, sessions, tokens  |
 | `BETTER_AUTH_URL`                        | the request's origin      | The public URL, e.g. `https://weaver.example.com`. Cookies are `Secure` on `https` |
-| `SCRAPE_WEAVER_RETURN_ORIGINS`           | (only its own)            | Origins OAuth connect flows may return to, comma-separated                         |
 | `SCRAPE_WEAVER_SESSION_CHECK_HOURS`      | `6`                       | Hours between HTTP checks of signed-in site sessions                               |
 | `SCRAPE_WEAVER_CAPABILITY_PACE_MS`       | `1000`                    | Least time between two capability requests to one site                             |
 | `SCRAPE_WEAVER_ALLOW_PRIVATE_HOSTS`      | (unset)                   | `1` lets connections reach localhost and private addresses (local testing only)    |
 | `SCRAPE_WEAVER_ALLOWED_EMAILS` / `_FILE` | (empty: nobody)           | The access list                                                                    |
 | `SCRAPE_WEAVER_DATABASE`                 | `./data/scrape-weaver.db` | SQLite file (Node's built-in `node:sqlite`); tables are created on start           |
 | `SCRAPE_WEAVER_IP_HEADER`                | (unset)                   | Behind a proxy, the client-IP header it sets, for per-client rate limits           |
+| `SCRAPE_WEAVER_IP_HOPS`                  | `1`                       | Trusted proxies that append to that header; the address is that many from its end  |
+| `SCRAPE_WEAVER_PAIRING_LIMIT`            | `10`                      | Pairing requests (connect sessions without a token) per client address, per 10 min |
+| `SCRAPE_WEAVER_PAIRING_PENDING_MAX`      | `200`                     | Pairing requests waiting at once, in all                                           |
 | `PORT`, `HOST`                           | `3000`, `127.0.0.1`       | Production server only                                                             |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | (unset: AI off)           | AI generation. The model must support tool calling                                 |
 | `SCRAPE_WEAVER_SITES_MODEL`              | `OPENROUTER_MODEL`        | The model for site sign-in and capability drafts                                   |
@@ -114,7 +117,10 @@ Every request to another site goes through a job queue, so a burst of users can'
 
 ## The API
 
-`/api/v1` is for other apps. Make an API token in Scrape Weaver (Settings › API tokens; it's shown once), then send it as a bearer token:
+`/api/v1` is for other apps. There are two kinds of API token, both `swk_…`:
+
+- **Personal** tokens act as you, with everything you can reach. Make one in Settings › API tokens (it's shown once). Use them for your own scripts.
+- **Scoped** tokens are what an app gets by pairing with your account ([Connect sessions](#connect-sessions)). They use only the connections you granted, up to an effect (`read`, `write` or `destructive`), and can't add, change or delete anything. See and revoke them under Settings › Connected apps.
 
 ```bash
 curl -H "Authorization: Bearer swk_…" https://weaver.example.com/api/v1/me
@@ -135,29 +141,55 @@ const res = await weaver.connections.fetch(login.id, { url: "https://shop.exampl
 const fetch = connectionFetch(weaver, login.id);
 ```
 
-| Endpoint                                                              | What it does                                                                     |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `GET /me`                                                             | Who the token acts for                                                           |
-| `GET`, `POST /connections`; `GET`, `PATCH`, `DELETE /connections/:id` | Site logins and OAuth accounts (`?site=`, `?app=`, `?kind=` filter lists)        |
-| `POST /connections/:id/check`                                         | Checks a site session now (OAuth: refreshes the token if it must)                |
-| `POST /connections/:id/fetch`                                         | Sends one request as the connection, only to its domains                         |
-| `POST /connections/:id/token`                                         | A fresh access token (OAuth accounts only)                                       |
-| `POST /connections/:id/sign-in`                                       | Signs a site login in through your bridge (`{mode?}`); returns the page to watch |
-| `GET`, `POST /sites`; `GET /sites/:site`                              | Sites (by id or slug), with their active sign-in and capabilities                |
-| `GET /sites/:site/capabilities`                                       | A site's active capabilities                                                     |
-| `POST /sites/:site/capabilities/:key/run`                             | Runs one as a login (`{connection, input?}`)                                     |
-| `GET`, `POST /oauth-apps`; `GET`, `PATCH`, `DELETE /oauth-apps/:app`  | OAuth apps (by id or slug); the client secret is never returned                  |
-| `POST /oauth-apps/:app/connect`                                       | A link that connects a new account (`{label, returnTo?, state?}`)                |
-| `POST /scrapers/:id/run`                                              | Runs a saved scraper (`{inputs?, url?, connection?}`)                            |
+| Endpoint                                                        | What it does                                                                     |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /me`                                                       | Who the token acts for, and a scoped token's `scope`                             |
+| `POST /connect-sessions`; `GET`, `DELETE /connect-sessions/:id` | Hand a person to Scrape Weaver, and poll for the result (`?wait=` up to 25 s)    |
+| `DELETE /grant/connections/:id`; `DELETE /grant`                | Scoped tokens: give one connection back, or revoke the token                     |
+| `GET /connections`; `GET /connections/:id`                      | Site logins and OAuth accounts (`?site=`, `?app=`, `?kind=` filter lists)        |
+| `POST /connections`; `PATCH`, `DELETE /connections/:id`         | Personal tokens: add a site login, change or delete one                          |
+| `POST /connections/:id/check`                                   | Checks a site session now (OAuth: refreshes the token if it must)                |
+| `POST /connections/:id/fetch`                                   | Sends one request as the connection, only to its domains                         |
+| `POST /connections/:id/token`                                   | A fresh access token (OAuth accounts only)                                       |
+| `GET /sites`; `GET /sites/:site`; `POST /sites` (personal)      | Sites (by id or slug), with their active sign-in and capabilities                |
+| `GET /sites/:site/capabilities`                                 | A site's active capabilities                                                     |
+| `POST /sites/:site/capabilities/:key/run`                       | Runs one as a login (`{connection, input?}`)                                     |
+| `GET /oauth-apps`; `GET /oauth-apps/:app`                       | Personal tokens: OAuth apps (by id or slug); the client secret is never returned |
+| `POST /scrapers/:id/run`                                        | Personal tokens: runs a saved scraper (`{inputs?, url?, connection?}`)           |
 
-Errors are `{"error": {"code", "message", ...}}` with a stable `code`: `UNAUTHENTICATED`, `NOT_ALLOWED`, `NOT_FOUND`, `BAD_REQUEST` (with `issues`), `CONFLICT`, `SIGN_IN_REQUIRED` (sign the connection in again), `CAPABILITY_FAILED` (with `reason`), `OUTSIDE_DOMAINS`, `NO_BRIDGE`, `UPSTREAM_FAILED`, `RATE_LIMITED`, `NOT_CONFIGURED`. Tokens stop working when revoked or expired, and when their user leaves the access list.
+A scoped token sees only its granted connections (any other id answers 404) and the sites they belong to; anything it may not do answers 403 `NOT_ALLOWED`, and so does a capability above its effect. A capability's effect is the stronger of what it declares and what its request implies (a `POST` is at least `write`), and saving one raises it to that. The proxy judges methods the same way: `GET` and `HEAD` read, `DELETE` is `destructive`, every other method writes (and `X-HTTP-Method-Override` and its variants are dropped). `POST /connections/:id/token` hands a granted OAuth account's access token to the app itself, and what the app does with it directly is up to the provider, not these limits.
+
+Errors are `{"error": {"code", "message", ...}}` with a stable `code`: `UNAUTHENTICATED`, `NOT_ALLOWED`, `NOT_FOUND`, `BAD_REQUEST` (with `issues`), `CONFLICT`, `SIGN_IN_REQUIRED` (sign the connection in again), `CAPABILITY_FAILED` (with `reason`), `OUTSIDE_DOMAINS`, `NO_BRIDGE`, `UPSTREAM_FAILED`, `RATE_LIMITED`, `NOT_CONFIGURED`. Tokens stop working when revoked or expired, and when their user leaves the access list: each answers 401 `UNAUTHENTICATED` (pair again, or make a new token). A session cookie whose user left the list gets 403 `NOT_ALLOWED`.
+
+## Connect sessions
+
+Every step a person takes happens on Scrape Weaver's own pages, so an app needs no callback route and Scrape Weaver needs no setting for any app. The app makes a session, sends the person to its `url` (`/connect/:id`), and polls it until it settles (`completed`, `declined`, `failed`, `expired` or `cancelled`).
+
+- **Pairing** (no token): the person signs in to Scrape Weaver, checks the code matches the one the app shows, and allows it. The app's next poll (with the `swp_…` poll token it got) carries a scoped token, once. A pairing lasts 10 minutes and is limited per client address. It can also ask for connections (`want`), which are granted at once.
+- **`oauth`**: pick OAuth accounts, or connect a new one. A new OAuth app is added on the page (prefilled from the app's `suggest`), so client secrets are only ever typed into Scrape Weaver.
+- **`site`**: pick a site's logins, or add one (passwords are typed into Scrape Weaver), and sign them in through the bridge.
+- **`repair`**: sign a login in again (it starts at once; the page is needed only for a CAPTCHA, a code or a missing bridge), or authorize an OAuth account again.
+
+With a scoped token, what the person allows joins its grant. Only the token's own Scrape Weaver user can act on its sessions. Other sessions last 30 minutes.
+
+```ts
+const anonymous = createWeaverClient({ url: "https://weaver.example.com" });
+const pairing = await anonymous.connectSessions.create({
+  client: { name: "My app", detail: "Acme workspace" },
+});
+// Send the person to pairing.url; show pairing.code. Then poll:
+const session = await anonymous.connectSessions.get(pairing.id, {
+  wait: 20,
+  pollToken: pairing.pollToken!,
+});
+```
 
 ## Connections
 
 A connection is an account Scrape Weaver makes requests as. Its secrets never leave the server.
 
 - **Site logins**: a username, an optional password and TOTP secret (an `otpauth://` link works), for a site you set up. Signing in runs in your bridge and captures the browser's session, which is then used for requests to the site's domains only. Without a password, every sign-in waits for you to sign in by hand. Sessions are checked every few hours; a session the site ended shows as expired until you sign in again.
-- **OAuth accounts**: add an OAuth app (client id and secret, authorization and token URLs, scopes, and the API domains its tokens may go to), register `https://<your-weaver>/api/oauth/callback` with the provider, then connect accounts. Tokens are refreshed before they expire. Changing an app's token URL or client ID removes its saved secret (unless you enter it again) and asks every connected account to connect again. Apps started from another app's server can send the browser back to that app (`returnTo`) when its origin is in `SCRAPE_WEAVER_RETURN_ORIGINS`.
+- **OAuth accounts**: add an OAuth app (Settings › OAuth apps: client id and secret, authorization and token URLs, scopes, and the API domains its tokens may go to), register `https://<your-weaver>/api/oauth/callback` with the provider, then connect accounts. The callback only finishes in a browser signed in to Scrape Weaver as the account that started it. Tokens are refreshed before they expire. Changing an app's token URL or client ID removes its saved secret (unless you enter it again) and asks every connected account to connect again.
 
 ## Sites
 
@@ -176,7 +208,9 @@ const { output } = await weaver.capabilities.run("shop", "orders.list", {
   input: { page: 1 },
 });
 // An expired session fails with SIGN_IN_REQUIRED: sign the login in again.
-const { url } = await weaver.connections.signIn(login.id); // the page to watch it on
+const repair = await weaver.connectSessions.create({
+  want: { kind: "repair", connection: login.id },
+}); // starts at once; repair.url is the page for a CAPTCHA or a code
 ```
 
 A capability that worked and then stops matching what the site returns shows as degraded; ask the AI for a repair, or fix it by hand. AI drafts see page outlines and the shapes of requests, never what you typed, cookies or response values. Session cookies a site echoes back never show up in outputs or fixtures, and a stored password typed somewhere during a recording is scrubbed from it.
@@ -215,7 +249,7 @@ vp run scrape-weaver#build    # builds core and definitions first, then type-che
 cd apps/scrape-weaver && vp run start   # http://127.0.0.1:3000 (PORT, HOST)
 ```
 
-`start` refuses to run without `BETTER_AUTH_SECRET` and `SCRAPE_WEAVER_SECRET_KEY`. Keep the secret key safe and stable: logins, sessions and OAuth tokens sealed with it can't be read with another one. It listens on loopback by default: to expose it, put it behind a TLS-terminating proxy, set `BETTER_AUTH_URL` to the public `https://` URL and `SCRAPE_WEAVER_IP_HEADER` to the proxy's client-IP header. Signed-in users can make the server fetch any URL (and load it in a browser), so also give it an egress policy that blocks private networks.
+`start` refuses to run without `BETTER_AUTH_SECRET` and `SCRAPE_WEAVER_SECRET_KEY`. Keep the secret key safe and stable: logins, sessions and OAuth tokens sealed with it can't be read with another one. It listens on loopback by default: to expose it, put it behind a TLS-terminating proxy, set `BETTER_AUTH_URL` to the public `https://` URL and `SCRAPE_WEAVER_IP_HEADER` to the proxy's client-IP header (the address is read from the header's right end, the entry the proxy appended: with a CDN in front of the proxy too, set `SCRAPE_WEAVER_IP_HOPS=2`). Signed-in users can make the server fetch any URL (and load it in a browser), so also give it an egress policy that blocks private networks.
 
 ## Docker and Dokploy
 

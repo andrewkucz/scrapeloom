@@ -43,7 +43,7 @@ const VIEW_LABELS: Record<View, { label: string; hint: string }> = {
     label: "Connections",
     hint: "Site logins and OAuth accounts requests are made as",
   },
-  settings: { label: "Settings", hint: "API tokens, the bridge, and OAuth apps" },
+  settings: { label: "Settings", hint: "API tokens, connected apps, the bridge, and OAuth apps" },
 };
 
 /** `/app/<view>[/<sub>]`; anything else under `/app` is the Inspect view. */

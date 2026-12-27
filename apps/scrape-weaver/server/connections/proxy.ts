@@ -38,6 +38,10 @@ const DROPPED_REQUEST_HEADERS = new Set([
   "proxy-authorization",
   "te",
   "trailer",
+  // The method is the request's own: no overriding it past the grant's effect ceiling.
+  "x-http-method-override",
+  "x-http-method",
+  "x-method-override",
 ]);
 /** Response headers that don't survive the trip (fetch already decoded the body). */
 const DROPPED_RESPONSE_HEADERS = new Set([

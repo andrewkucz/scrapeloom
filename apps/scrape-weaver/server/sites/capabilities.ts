@@ -11,8 +11,9 @@
  * A run that ends up off the site (the session expired) doesn't mark the session expired by
  * itself: it schedules a check of it right away, and the check decides.
  */
-import type { CapabilityRunResult } from "@scrapeloom/client";
+import type { CapabilityEffect, CapabilityRunResult } from "@scrapeloom/client";
 import {
+  atLeastEffect,
   BridgeError,
   type BrowserStep,
   buildCapabilityRequest,
@@ -21,6 +22,7 @@ import {
   type CapabilityRun,
   describeBrowserStep,
   detectLoginForm,
+  effectFloor,
   evaluateMapping,
   executeHttpCapability,
   hostInDomains,
@@ -40,6 +42,7 @@ import {
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ApiError, badRequest, notFound } from "../api-error.ts";
 import { type BridgeConnection, bridges } from "../bridge/registry.ts";
+import { effectAllowed } from "../connect/grants.ts";
 import { guardedFetch } from "../connections/fetch.ts";
 import { ownedConnection, touchConnection } from "../connections/store.ts";
 import { db } from "../db/database.ts";
@@ -473,6 +476,7 @@ export async function runActiveCapability(
   key: string,
   input: { connection?: string | null; input?: Record<string, unknown> },
   signal?: AbortSignal,
+  limits: { maxEffect?: CapabilityEffect } = {},
 ): Promise<CapabilityRunResult> {
   const site = await resolveSite(ownerId, siteIdOrSlug);
   const found = (await activeCapabilities(site)).find((c) => c.def.key === key);
@@ -481,6 +485,17 @@ export async function runActiveCapability(
       404,
       "NOT_FOUND",
       `${site.name} has no active capability "${key}"; test and activate one`,
+    );
+  }
+  // A scoped token (an app's pairing) runs capabilities only up to its grant's ceiling, judged
+  // by the stronger of what the definition declares and what its requests or steps imply (a
+  // POST saved as `read` still writes).
+  const effect = atLeastEffect(found.def.effect, effectFloor(found.def));
+  if (limits.maxEffect && !effectAllowed(effect, limits.maxEffect)) {
+    throw new ApiError(
+      403,
+      "NOT_ALLOWED",
+      `${found.def.name} is a ${effect} capability, and this app may only run ${limits.maxEffect} ones`,
     );
   }
   const connection = await loginFor(ownerId, site, input.connection);

@@ -3,11 +3,9 @@ import type {
   ConnectionKind,
   ConnectionStatus,
   ConnectionUpdate,
-  ConnectInput,
-  ConnectStarted,
   OAuthApp,
-  OAuthAppInput,
 } from "@scrapeloom/client";
+import type { ConnectInput, ConnectStarted, OAuthAppInput } from "../../server/types.ts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "../api.ts";
 import { timeAgo } from "./scrapers.ts";

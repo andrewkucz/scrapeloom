@@ -139,7 +139,15 @@ export function SiteLogins({ site, onRun }: { site: SiteInfo; onRun: (runId: str
 }
 
 /** A new login. Secrets are write-only: no API ever returns them. */
-function AddLoginDialog({ site, onClose }: { site: SiteInfo; onClose: () => void }) {
+export function AddLoginDialog({
+  site,
+  onClose,
+  onAdded,
+}: {
+  site: SiteInfo;
+  onClose: () => void;
+  onAdded?: (login: SiteLogin) => void;
+}) {
   const invalidate = useInvalidateSites();
   const [label, setLabel] = useState("");
   const [username, setUsername] = useState("");
@@ -153,13 +161,14 @@ function AddLoginDialog({ site, onClose }: { site: SiteInfo; onClose: () => void
     setSaving(true);
     setError(null);
     try {
-      await createLogin(site.id, {
+      const login = await createLogin(site.id, {
         label: label.trim(),
         ...(username.trim() ? { username: username.trim() } : {}),
         ...(password ? { password } : {}),
         ...(totpSecret.trim() ? { totpSecret: totpSecret.trim() } : {}),
       });
       await invalidate();
+      onAdded?.(login);
       onClose();
     } catch (caught) {
       setError(caught);

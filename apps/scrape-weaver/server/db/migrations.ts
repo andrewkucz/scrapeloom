@@ -351,6 +351,108 @@ export const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+  "0003_connect_sessions": {
+    async up(db: Kysely<any>) {
+      // Scoped tokens: API tokens an app got by pairing (a connect session), limited to the
+      // connections in their grant and to an effect ceiling.
+      await db.schema
+        .alterTable("token")
+        .addColumn("scoped", "integer", (c) => c.notNull().defaultTo(0))
+        .execute();
+      await db.schema.alterTable("token").addColumn("clientName", "text").execute();
+      await db.schema.alterTable("token").addColumn("clientDetail", "text").execute();
+      await db.schema.alterTable("token").addColumn("maxEffect", "text").execute();
+
+      await db.schema
+        .createTable("tokenConnection")
+        .addColumn("tokenId", "text", (c) => c.notNull().references("token.id").onDelete("cascade"))
+        .addColumn("connectionId", "text", (c) =>
+          c.notNull().references("connection.id").onDelete("cascade"),
+        )
+        .addColumn("createdAt", "integer", (c) => c.notNull())
+        .addPrimaryKeyConstraint("token_connection_pk", ["tokenId", "connectionId"])
+        .execute();
+      await db.schema
+        .createIndex("token_connection_connection")
+        .on("tokenConnection")
+        .column("connectionId")
+        .execute();
+
+      await db.schema
+        .createTable("connectSession")
+        .addColumn("id", "text", (c) => c.primaryKey())
+        .addColumn("kind", "text", (c) =>
+          c.notNull().check(sqlIn("kind", ["pair", "oauth", "site", "repair"])),
+        )
+        .addColumn("status", "text", (c) =>
+          c
+            .notNull()
+            .defaultTo("pending")
+            .check(
+              sqlIn("status", [
+                "pending",
+                "working",
+                "waiting",
+                "completed",
+                "declined",
+                "failed",
+                "expired",
+                "cancelled",
+              ]),
+            ),
+        )
+        .addColumn("userId", "text", (c) => c.references("user.id").onDelete("cascade"))
+        .addColumn("tokenId", "text", (c) => c.references("token.id").onDelete("cascade"))
+        .addColumn("pollTokenHash", "text", (c) => c.unique())
+        .addColumn("clientName", "text", (c) => c.notNull())
+        .addColumn("clientDetail", "text")
+        .addColumn("want", "text")
+        .addColumn("maxEffect", "text", (c) => c.notNull().defaultTo("write"))
+        .addColumn("code", "text", (c) => c.notNull())
+        .addColumn("connections", "text", (c) => c.notNull().defaultTo("[]"))
+        .addColumn("added", "text", (c) => c.notNull().defaultTo("[]"))
+        .addColumn("runId", "text", (c) => c.references("siteRun.id").onDelete("set null"))
+        .addColumn("runOwned", "integer", (c) => c.notNull().defaultTo(0))
+        .addColumn("waitingFor", "text")
+        .addColumn("error", "text")
+        .addColumn("issuedTokenId", "text", (c) => c.references("token.id").onDelete("set null"))
+        .addColumn("sealedToken", "text")
+        .addColumn("deliveredAt", "integer")
+        .addColumn("ip", "text")
+        .addColumn("version", "integer", (c) => c.notNull().defaultTo(0))
+        .addColumn("expiresAt", "integer", (c) => c.notNull())
+        .addColumn("settledAt", "integer")
+        .addColumn("createdAt", "integer", (c) => c.notNull())
+        .addColumn("updatedAt", "integer", (c) => c.notNull())
+        .execute();
+      await db.schema
+        .createIndex("connect_session_status")
+        .on("connectSession")
+        .columns(["status", "expiresAt"])
+        .execute();
+      await db.schema
+        .createIndex("connect_session_run")
+        .on("connectSession")
+        .column("runId")
+        .execute();
+      await db.schema
+        .createIndex("connect_session_user")
+        .on("connectSession")
+        .columns(["userId", "status"])
+        .execute();
+      // Deleting a token cascades (or sets null) through these.
+      await db.schema
+        .createIndex("connect_session_token")
+        .on("connectSession")
+        .column("tokenId")
+        .execute();
+      await db.schema
+        .createIndex("connect_session_issued_token")
+        .on("connectSession")
+        .column("issuedTokenId")
+        .execute();
+    },
+  },
 };
 
 /** A `CHECK (column IN (...))` constraint. Values are literals from this file. */

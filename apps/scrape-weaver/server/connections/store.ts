@@ -260,6 +260,26 @@ export async function getConnection(
   return (await withRelated([row], requestUrl))[0]!;
 }
 
+/** The user's connections with these ids, in that order (missing ones are left out). */
+export async function connectionsByIds(
+  ownerId: string,
+  ids: string[],
+  requestUrl?: string,
+): Promise<Connection[]> {
+  if (!ids.length) return [];
+  const rows = await db
+    .selectFrom("connection")
+    .selectAll()
+    .where("ownerId", "=", ownerId)
+    .where("id", "in", ids)
+    .execute();
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return withRelated(
+    ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
+    requestUrl,
+  );
+}
+
 /** The DTO of a row the caller already holds. */
 export async function connectionDto(row: ConnectionRow, requestUrl?: string): Promise<Connection> {
   return (await withRelated([row], requestUrl))[0]!;

@@ -447,10 +447,47 @@ export interface AiStatus {
 }
 
 // ---------------------------------------------------------------------------
-// Tokens and the bridge (internal API: `/api/tokens`, `/api/bridge`)
+// OAuth apps (internal API: `/api/oauth-apps`)
 //
-// Connections and OAuth apps use the public API's types from `@scrapeloom/client`
-// (`Connection`, `OAuthApp`), in the internal API too.
+// Connections and OAuth apps are the public API's types from `@scrapeloom/client`
+// (`Connection`, `OAuthApp`), in the internal API too. Writing OAuth apps and starting a connect
+// flow are for Scrape Weaver's own pages only: other apps use connect sessions.
+// ---------------------------------------------------------------------------
+
+/** `POST /api/oauth-apps`, and `PATCH` (every field optional). */
+export interface OAuthAppInput {
+  name: string;
+  slug?: string;
+  clientId: string;
+  /** Omit to keep the stored one; null removes it (public clients). */
+  clientSecret?: string | null;
+  authorizationUrl: string;
+  tokenUrl: string;
+  scopes?: string[];
+  authParams?: Record<string, string>;
+  apiDomains?: string[];
+}
+
+/** `POST /api/oauth-apps/:app/connect`. */
+export interface ConnectInput {
+  /** The new connection's label. Required unless `connection` is given. */
+  label?: string;
+  /**
+   * Connect again: an existing OAuth connection of this app whose tokens the new grant
+   * replaces (after the person re-authorizes), keeping its id. Default: a new connection.
+   */
+  connection?: string;
+}
+
+export interface ConnectStarted {
+  /** Send the browser here. After the provider, it comes back to the connection's page. */
+  url: string;
+  /** The link stops working after this. */
+  expiresAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Tokens and the bridge (internal API: `/api/tokens`, `/api/bridge`)
 // ---------------------------------------------------------------------------
 
 export type TokenKind = "api" | "bridge";

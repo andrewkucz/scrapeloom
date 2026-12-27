@@ -17,6 +17,7 @@ import {
   useOAuthApps,
 } from "../lib/connections-api.ts";
 import { Link, navigate, useLocation } from "../lib/router.tsx";
+import { ConnectionGrants } from "./ConnectedAppsView.tsx";
 
 const CHECK_OUTCOMES: Record<ConnectionCheck["outcome"], { text: string; tone: string }> = {
   authenticated: { text: "Still signed in", tone: "ok-text" },
@@ -203,6 +204,7 @@ export function ConnectionDetailView({ id }: { id: string }) {
         </div>
         <div className="stack">
           <EditSection connection={connection} onSaved={invalidate} />
+          <ConnectionGrants connection={connection} />
         </div>
       </div>
 

@@ -29,9 +29,6 @@ services:
       # The public https URL. better-auth checks request origins against it, and
       # it's the base of the OAuth callback URL and the bridge's WebSocket URL.
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?BETTER_AUTH_URL is required}
-      # Optional: other apps' origins that OAuth connect flows may send the
-      # browser back to (comma-separated), e.g. https://scrapbook.example.com.
-      SCRAPE_WEAVER_RETURN_ORIGINS: ${SCRAPE_WEAVER_RETURN_ORIGINS:-}
       # Who may sign up and sign in: emails, `@domain.com`, or `*`, separated by
       # commas. Empty lets nobody in. Redeploy (recreate) after changing it.
       SCRAPE_WEAVER_ALLOWED_EMAILS: ${SCRAPE_WEAVER_ALLOWED_EMAILS:-}
@@ -39,9 +36,11 @@ services:
       # changes (no restart needed). For example /app/data/allowed-emails.txt,
       # which lives in the data volume. A missing file lets nobody in from it.
       SCRAPE_WEAVER_ALLOWED_EMAILS_FILE: ${SCRAPE_WEAVER_ALLOWED_EMAILS_FILE:-}
-      # Traefik sets this to the client's IP, so sign-in rate limits apply per
-      # client rather than to the proxy.
+      # Traefik appends the client's IP to this, so sign-in and pairing rate limits
+      # apply per client rather than to the proxy. The address is read from the
+      # header's right end; with a CDN in front of Traefik as well, set the hops to 2.
       SCRAPE_WEAVER_IP_HEADER: ${SCRAPE_WEAVER_IP_HEADER:-x-forwarded-for}
+      SCRAPE_WEAVER_IP_HOPS: ${SCRAPE_WEAVER_IP_HOPS:-1}
       # Optional: AI generation through OpenRouter. Both are needed to turn it
       # on; the model must support tool calling (openrouter.ai/models, filtered by "tools").
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}

@@ -25,7 +25,7 @@ describe("token store", () => {
 
     const found = await resolveToken(created.token, "api");
     expect(found?.user.id).toBe(user.id);
-    expect(found?.token).toEqual({ id: created.id, name: "CI", kind: "api" });
+    expect(found?.token).toEqual({ id: created.id, name: "CI", kind: "api", scope: null });
     expect((await listTokens(user.id, "api"))[0]?.lastUsedAt).toEqual(expect.any(Number));
     // A token of one kind doesn't work as the other.
     expect(await resolveToken(created.token, "bridge")).toBeNull();

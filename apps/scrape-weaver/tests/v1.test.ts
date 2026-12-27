@@ -11,7 +11,7 @@ describe("v1 auth", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       user: { id: user.id, name: user.name, email: user.email },
-      token: { id: created.id, name: "Scrapbook" },
+      token: { id: created.id, name: "Scrapbook", scope: null },
     });
   });
 
@@ -37,15 +37,28 @@ describe("v1 auth", () => {
     });
   });
 
-  it("refuses users who left the access list with NOT_ALLOWED", async () => {
+  it("refuses users who left the access list: tokens 401 (they won't work again), cookies 403", async () => {
     const user = await makeUser("gone@example.com");
     const token = await apiToken(user.id);
+    const cookie = await sessionCookie(user.email);
     const before = process.env.SCRAPE_WEAVER_ALLOWED_EMAILS;
     process.env.SCRAPE_WEAVER_ALLOWED_EMAILS = "other@example.com";
     try {
       const res = await call("/api/v1/me", { token });
-      expect(res.status).toBe(403);
-      expect(res.body.error.code).toBe("NOT_ALLOWED");
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe("UNAUTHENTICATED");
+      // Connect sessions authenticate on their own, the same way.
+      const created = await call("/api/v1/connect-sessions", {
+        token,
+        body: { want: { kind: "site" } },
+      });
+      expect(created.status).toBe(401);
+      expect(created.body.error.code).toBe("UNAUTHENTICATED");
+      const read = await call("/api/v1/connect-sessions/whatever", { token });
+      expect(read.status).toBe(401);
+      const browser = await call("/api/v1/me", { cookie });
+      expect(browser.status).toBe(403);
+      expect(browser.body.error.code).toBe("NOT_ALLOWED");
     } finally {
       process.env.SCRAPE_WEAVER_ALLOWED_EMAILS = before;
     }
@@ -172,12 +185,13 @@ describe("v1 connections", () => {
   });
 });
 
-describe("v1 OAuth apps", () => {
-  it("never returns the client secret", async () => {
+describe("OAuth apps", () => {
+  it("never returns the client secret, and are only written in Scrape Weaver itself", async () => {
     const user = await makeUser();
     const token = await apiToken(user.id);
-    const created = await call("/api/v1/oauth-apps", {
-      token,
+    const cookie = await sessionCookie(user.email);
+    const created = await call("/api/oauth-apps", {
+      cookie,
       body: {
         name: "GitHub",
         clientId: "client-1",
@@ -189,7 +203,7 @@ describe("v1 OAuth apps", () => {
       },
     });
     expect(created.status).toBe(201);
-    expect(created.body).toMatchObject({
+    expect(created.body.app).toMatchObject({
       slug: "github",
       hasClientSecret: true,
       scopes: ["repo", "read:user"],
@@ -200,25 +214,25 @@ describe("v1 OAuth apps", () => {
     });
     expect(JSON.stringify(created.body)).not.toContain("very-secret-value");
 
-    const patched = await call("/api/v1/oauth-apps/github", {
-      token,
+    const patched = await call("/api/oauth-apps/github", {
+      cookie,
       method: "PATCH",
       body: { clientSecret: null, authParams: { prompt: "consent" } },
     });
-    expect(patched.body).toMatchObject({
+    expect(patched.body.app).toMatchObject({
       hasClientSecret: false,
       authParams: { prompt: "consent" },
     });
 
-    const reserved = await call("/api/v1/oauth-apps/github", {
-      token,
+    const reserved = await call("/api/oauth-apps/github", {
+      cookie,
       method: "PATCH",
       body: { authParams: { redirect_uri: "https://evil.example" } },
     });
     expect(reserved.status).toBe(400);
 
-    const insecure = await call("/api/v1/oauth-apps", {
-      token,
+    const insecure = await call("/api/oauth-apps", {
+      cookie,
       body: {
         name: "Local",
         clientId: "x",
@@ -228,8 +242,16 @@ describe("v1 OAuth apps", () => {
     });
     expect(insecure.status).toBe(400);
 
-    expect((await call("/api/v1/oauth-apps", { token })).body.apps).toHaveLength(1);
-    expect((await call("/api/v1/oauth-apps/github", { token, method: "DELETE" })).body).toEqual({
+    // Personal tokens read them; nothing writes them over v1.
+    const listed = await call("/api/v1/oauth-apps", { token });
+    expect(listed.body.apps).toHaveLength(1);
+    expect(JSON.stringify(listed.body)).not.toContain("very-secret-value");
+    expect((await call("/api/v1/oauth-apps/github", { token })).body.slug).toBe("github");
+    expect(
+      (await call("/api/v1/oauth-apps/github", { token, method: "PATCH", body: { name: "x" } }))
+        .status,
+    ).toBe(404);
+    expect((await call("/api/oauth-apps/github", { cookie, method: "DELETE" })).body).toEqual({
       ok: true,
     });
   });

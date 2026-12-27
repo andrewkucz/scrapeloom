@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from "react";
+import { lazy, type ReactNode, Suspense, useEffect } from "react";
 import { type SessionUser, useSession } from "./lib/auth.ts";
 import { navigate, safeNext, useLocation } from "./lib/router.tsx";
 import { Account } from "./pages/Account.tsx";
@@ -6,6 +6,14 @@ import { SignIn, SignUp } from "./pages/AuthPages.tsx";
 import { Landing } from "./pages/Landing.tsx";
 import { NotFound } from "./pages/NotFound.tsx";
 import { VIEWS, Workbench } from "./Workbench.tsx";
+
+// The connect page (an app's request) loads on its own, keeping it out of the main bundle.
+const ConnectPageView = lazy(() =>
+  import("./pages/Connect.tsx").then((m) => ({ default: m.ConnectPageView })),
+);
+const ConnectSignedOut = lazy(() =>
+  import("./pages/Connect.tsx").then((m) => ({ default: m.ConnectSignedOut })),
+);
 
 /** Old playground links (`/#/studio`) open the same view in the workbench. */
 function legacyHashRoute(): string | null {
@@ -45,6 +53,20 @@ function RequireUser({
   return children(session.user, session.session.token);
 }
 
+/**
+ * `/connect/:id`: an app's request. Signed out, it says what the page is and links to sign-in,
+ * which comes back here (query string included).
+ */
+function ConnectRoute({ id }: { id: string }) {
+  const { data: session, isPending } = useSession();
+  if (isPending) return <Loading />;
+  return (
+    <Suspense fallback={<Loading />}>
+      {session ? <ConnectPageView id={id} user={session.user} /> : <ConnectSignedOut id={id} />}
+    </Suspense>
+  );
+}
+
 /** Signed-in users skip the sign-in and sign-up pages. */
 function GuestOnly({ children }: { children: ReactNode }) {
   const { data: session, isPending } = useSession();
@@ -81,6 +103,16 @@ export function Root() {
         {(user, token) => <Account user={user} sessionToken={token} />}
       </RequireUser>
     );
+  }
+  const connect = /^\/connect\/([^/]+)$/.exec(pathname);
+  if (connect) {
+    let id: string | null = null;
+    try {
+      id = decodeURIComponent(connect[1]!);
+    } catch {
+      id = null;
+    }
+    if (id) return <ConnectRoute key={id} id={id} />;
   }
   if (pathname === "/app" || pathname.startsWith("/app/")) {
     return <RequireUser pathname={pathname}>{(user) => <Workbench user={user} />}</RequireUser>;

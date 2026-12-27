@@ -130,6 +130,87 @@ export interface TokenTable {
   /** API tokens: when it stops working; null for never. */
   expiresAt: number | null;
   createdAt: number;
+  /**
+   * 1 for a scoped API token: one an app got by pairing (a connect session). It can use only
+   * the connections in its grant (`tokenConnection`), up to `maxEffect`. 0 for personal tokens.
+   */
+  scoped: Generated<number>;
+  /** Scoped tokens: the app, as it named itself when pairing (not verified). */
+  clientName: string | null;
+  clientDetail: string | null;
+  /** Scoped tokens: `read`, `write` or `destructive`. */
+  maxEffect: CapabilityEffect | null;
+}
+
+/** A scoped token's grant: one row per connection it may use. */
+export interface TokenConnectionTable {
+  tokenId: string;
+  connectionId: string;
+  createdAt: number;
+}
+
+export type CapabilityEffect = "read" | "write" | "destructive";
+
+export type ConnectSessionKind = "pair" | "oauth" | "site" | "repair";
+export type ConnectSessionStatus =
+  | "pending"
+  | "working"
+  | "waiting"
+  | "completed"
+  | "declined"
+  | "failed"
+  | "expired"
+  | "cancelled";
+
+/**
+ * A connect session (`/api/v1/connect-sessions`): an app hands a person to Scrape Weaver's page
+ * (`/connect/:id`) to pair, pick or add connections, or repair one, then polls for the result.
+ */
+export interface ConnectSessionTable {
+  /** Random, 144 bits: the page's URL is the only way to it. */
+  id: string;
+  kind: ConnectSessionKind;
+  status: Generated<ConnectSessionStatus>;
+  /** Who it's for: the creating token's user, or (pairing) whoever approved it. */
+  userId: string | null;
+  /** The API token that made it; null for pairing. */
+  tokenId: string | null;
+  /** Pairing: SHA-256 of the poll token (`swp_…`). */
+  pollTokenHash: string | null;
+  clientName: string;
+  clientDetail: string | null;
+  /** JSON `StoredWant` (resolved against the user's apps and sites); null for a plain pairing. */
+  want: string | null;
+  /** Pairing: the effect ceiling asked for. */
+  maxEffect: Generated<CapabilityEffect>;
+  /** `XXXX-XXXX`, shown on both sides. */
+  code: string;
+  /** JSON array of connection ids: the result, once completed. */
+  connections: Generated<string>;
+  /** JSON array of connection ids added during the session (OAuth accounts connected on it). */
+  added: Generated<string>;
+  /** Repairs: the sign-in run it follows. */
+  runId: string | null;
+  /**
+   * 1 when the session started `runId` (it may cancel it); 0 when it joined a sign-in already
+   * going for the login, which it only follows.
+   */
+  runOwned: number;
+  waitingFor: string | null;
+  error: string | null;
+  /** Pairing: the scoped token it minted. */
+  issuedTokenId: string | null;
+  /** Pairing: the minted token, sealed, until it's delivered once; then null. */
+  sealedToken: string | null;
+  deliveredAt: number | null;
+  /** Pairing: the client address that made it (rate limits). */
+  ip: string | null;
+  /** Bumped on every change, so long polls can tell. */
+  version: Generated<number>;
+  expiresAt: number;
+  settledAt: number | null;
+  createdAt: number;
+  updatedAt: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -309,6 +390,8 @@ export interface Database {
   checkRun: CheckRunTable;
   aiGeneration: AiGenerationTable;
   token: TokenTable;
+  tokenConnection: TokenConnectionTable;
+  connectSession: ConnectSessionTable;
   site: SiteTable;
   siteSignInVersion: SiteSignInVersionTable;
   siteCapabilityVersion: SiteCapabilityVersionTable;
@@ -324,6 +407,7 @@ export type ScraperUpdate = Updateable<ScraperTable>;
 export type CheckRun = Selectable<CheckRunTable>;
 export type AiGeneration = Selectable<AiGenerationTable>;
 export type Token = Selectable<TokenTable>;
+export type ConnectSessionRow = Selectable<ConnectSessionTable>;
 export type SiteRow = Selectable<SiteTable>;
 export type SiteSignInVersionRow = Selectable<SiteSignInVersionTable>;
 export type SiteCapabilityVersionRow = Selectable<SiteCapabilityVersionTable>;

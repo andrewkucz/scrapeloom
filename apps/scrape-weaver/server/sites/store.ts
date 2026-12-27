@@ -12,10 +12,12 @@
  */
 import type { Capability, Site } from "@scrapeloom/client";
 import {
+  atLeastEffect,
   type CapabilityDefinition,
   checkCapabilityDomains,
   checkSignInDomains,
   domainFromUrl,
+  effectFloor,
   normalizeDomain,
   parseCapability,
   parseSignIn,
@@ -864,7 +866,12 @@ export async function saveCapabilityVersion(
   if (issues.length || !parsed.ok) {
     throw badRequest(`The capability has problems: ${describe(issues)}`, issues);
   }
-  const def = parsed.definition;
+  // Never less than its requests imply (GET reads, DELETE destroys, the rest write), as drafts
+  // from detection and AI already are: a scoped token's effect ceiling relies on it.
+  const def: CapabilityDefinition = {
+    ...parsed.definition,
+    effect: atLeastEffect(parsed.definition.effect, effectFloor(parsed.definition)),
+  };
   const now = Date.now();
   const row: SiteCapabilityVersionRow = {
     id: newId(),

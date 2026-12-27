@@ -3,6 +3,10 @@
  * WebSocket). Only a SHA-256 hash is stored; the token is returned once, when it's made.
  * A token acts as the user who made it, and stops working the moment it's revoked, it
  * expires, or the user's address leaves the access list.
+ *
+ * API tokens are personal (made under Settings › API tokens: everything the user can do) or
+ * scoped (minted when someone approves an app's pairing: only the connections in its grant, up
+ * to an effect ceiling; see `connect/grants.ts`). Settings › API tokens lists personal ones only.
  */
 import { API_TOKEN_PREFIX } from "@scrapeloom/client";
 import { BRIDGE_TOKEN_PREFIX, type BridgeHello } from "@scrapeloom/sites";
@@ -10,7 +14,7 @@ import { isEmailAllowed } from "../allowlist.ts";
 import { ApiError, notFound } from "../api-error.ts";
 import { auth, type AuthSession } from "../auth.ts";
 import { db } from "../db/database.ts";
-import type { Token } from "../db/schema.ts";
+import type { CapabilityEffect, Token } from "../db/schema.ts";
 import { newId } from "../ids.ts";
 import { hashToken, newToken } from "../secrets.ts";
 import type { BridgeHelloInfo, CreatedToken, TokenInfo, TokenKind } from "../types.ts";
@@ -58,12 +62,14 @@ export function toTokenInfo(row: Token): TokenInfo {
   };
 }
 
+/** The user's personal API tokens, or bridge tokens (scoped tokens are grants: `connect/grants.ts`). */
 export async function listTokens(userId: string, kind: TokenKind): Promise<TokenInfo[]> {
   const rows = await db
     .selectFrom("token")
     .selectAll()
     .where("userId", "=", userId)
     .where("kind", "=", kind)
+    .where("scoped", "=", 0)
     .orderBy("createdAt", "desc")
     .execute();
   return rows.map(toTokenInfo);
@@ -80,6 +86,7 @@ export async function createToken(
     .select((eb) => eb.fn.countAll<number>().as("count"))
     .where("userId", "=", userId)
     .where("kind", "=", input.kind)
+    .where("scoped", "=", 0)
     .executeTakeFirstOrThrow();
   if (Number(count) >= MAX_TOKENS) {
     throw new ApiError(
@@ -103,26 +110,106 @@ export async function createToken(
     expiresAt:
       input.kind === "api" && input.expiresInDays ? now + input.expiresInDays * DAY_MS : null,
     createdAt: now,
+    scoped: 0,
+    clientName: null,
+    clientDetail: null,
+    maxEffect: null,
   };
   await db.insertInto("token").values(row).execute();
   return { ...toTokenInfo(row), token };
 }
 
-/** Revokes a token. Returns the row, so callers can disconnect what used it. */
+/** Scoped tokens (grants) one user may hold. */
+export const MAX_SCOPED_TOKENS = 100;
+
+/**
+ * Mints a scoped API token for an approved pairing: the row and its grant in one transaction.
+ * The caller seals the token until it's delivered (`connect/store.ts`).
+ */
+export async function createScopedToken(
+  userId: string,
+  input: {
+    clientName: string;
+    clientDetail: string | null;
+    maxEffect: CapabilityEffect;
+    connections: string[];
+  },
+): Promise<{ id: string; token: string }> {
+  const { count } = await db
+    .selectFrom("token")
+    .select((eb) => eb.fn.countAll<number>().as("count"))
+    .where("userId", "=", userId)
+    .where("scoped", "=", 1)
+    .executeTakeFirstOrThrow();
+  if (Number(count) >= MAX_SCOPED_TOKENS) {
+    throw new ApiError(
+      409,
+      "CONFLICT",
+      `You have ${MAX_SCOPED_TOKENS} connected apps; revoke one first (Settings › Connected apps)`,
+    );
+  }
+  const token = newToken(API_TOKEN_PREFIX);
+  const now = Date.now();
+  const row: Token = {
+    id: newId(),
+    userId,
+    kind: "api",
+    name: input.clientDetail ? `${input.clientName} (${input.clientDetail})` : input.clientName,
+    prefix: token.slice(0, API_TOKEN_PREFIX.length + 6),
+    tokenHash: hashToken(token),
+    lastHello: null,
+    lastUsedAt: null,
+    expiresAt: null,
+    createdAt: now,
+    scoped: 1,
+    clientName: input.clientName,
+    clientDetail: input.clientDetail,
+    maxEffect: input.maxEffect,
+  };
+  await db.transaction().execute(async (trx) => {
+    await trx.insertInto("token").values(row).execute();
+    if (input.connections.length) {
+      await trx
+        .insertInto("tokenConnection")
+        .values(
+          input.connections.map((connectionId) => ({
+            tokenId: row.id,
+            connectionId,
+            createdAt: now,
+          })),
+        )
+        .onConflict((oc) => oc.doNothing())
+        .execute();
+    }
+  });
+  return { id: row.id, token };
+}
+
+/**
+ * Revokes a personal API token or a bridge token. Returns the row, so callers can disconnect
+ * what used it. Scoped tokens are revoked as grants (`connect/grants.ts`).
+ */
 export async function revokeToken(userId: string, id: string): Promise<Token> {
   const row = await db
     .deleteFrom("token")
     .where("id", "=", id)
     .where("userId", "=", userId)
+    .where("scoped", "=", 0)
     .returningAll()
     .executeTakeFirst();
   if (!row) throw notFound("Token");
   return row;
 }
 
+/** A scoped token's limits (its connections are loaded per request: `connect/grants.ts`). */
+export interface TokenScopeInfo {
+  client: { name: string; detail: string | null };
+  maxEffect: CapabilityEffect;
+}
+
 export interface TokenIdentity {
   user: User;
-  token: { id: string; name: string; kind: TokenKind };
+  token: { id: string; name: string; kind: TokenKind; scope: TokenScopeInfo | null };
 }
 
 export type TokenLookup =
@@ -153,7 +240,16 @@ export async function lookupToken(
   if (row.lastUsedAt === null || now - row.lastUsedAt > TOUCH_EVERY_MS) {
     await db.updateTable("token").set({ lastUsedAt: now }).where("id", "=", row.id).execute();
   }
-  return { ok: true, identity: { user, token: { id: row.id, name: row.name, kind: row.kind } } };
+  const scope: TokenScopeInfo | null = row.scoped
+    ? {
+        client: { name: row.clientName ?? row.name, detail: row.clientDetail },
+        maxEffect: row.maxEffect ?? "read",
+      }
+    : null;
+  return {
+    ok: true,
+    identity: { user, token: { id: row.id, name: row.name, kind: row.kind, scope } },
+  };
 }
 
 /** The user a live token of `kind` acts for, or null. */

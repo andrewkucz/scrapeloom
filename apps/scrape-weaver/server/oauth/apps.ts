@@ -3,7 +3,7 @@
  * The client secret is sealed and never returned (`hasClientSecret` says whether there is one).
  * `apiDomains` bounds where the proxy may send the app's tokens.
  */
-import type { OAuthApp, OAuthAppInput } from "@scrapeloom/client";
+import type { OAuthApp } from "@scrapeloom/client";
 import { normalizeDomain } from "@scrapeloom/sites";
 import { badRequest, conflict } from "../api-error.ts";
 import { hostRefusal, privateHostsAllowed } from "../connections/fetch.ts";
@@ -13,6 +13,7 @@ import type { OAuthAppRow } from "../db/schema.ts";
 import { newId } from "../ids.ts";
 import { slugify } from "../scrapers/store.ts";
 import { secrets } from "../secrets.ts";
+import type { OAuthAppInput } from "../types.ts";
 import { isoOf, oauthRedirectUri } from "../urls.ts";
 
 /** Authorization parameters the flow sets itself. */

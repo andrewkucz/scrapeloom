@@ -492,9 +492,9 @@ describe("sites", () => {
     expect(auto.body.error.message).toMatch(/sign in by hand/);
 
     const byHand = async () => {
-      const started = await call(`/api/v1/connections/${login.id}/sign-in`, {
-        token: o.token,
-        body: { mode: "manual" },
+      const started = await call("/api/sites/shop/sign-in", {
+        cookie: o.cookie,
+        body: { connection: login.id, mode: "manual" },
       });
       expect(started.status).toBe(201);
       const waiting = await runUntil(o, started.body.run.id, ["waiting"]);
@@ -552,9 +552,9 @@ describe("sites", () => {
     expect(versions[0].status).toBe("draft");
   });
 
-  it("starts a sign-in over v1 and says where to watch it", async () => {
+  it("repairs a login with a connect session: the sign-in starts at once and it follows the run", async () => {
     const o = await owner();
-    const site = await createShop(o);
+    await createShop(o);
     const v1 = await call("/api/sites/shop/sign-ins", {
       cookie: o.cookie,
       body: { definition: formSignIn },
@@ -569,25 +569,246 @@ describe("sites", () => {
     });
     fakeBridge(o.user.id, fakeBrowser().handler);
     accountPage();
-    const res = await call(`/api/v1/connections/${created.body.id}/sign-in`, {
+    const res = await call("/api/v1/connect-sessions", {
+      token: o.token,
+      body: { want: { kind: "repair", connection: created.body.id } },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      kind: "repair",
+      status: "working",
+      pollToken: null,
+      token: null,
+      url: `https://weaver.test/connect/${res.body.id}`,
+      code: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/),
+      user: { id: o.user.id },
+    });
+    let session = res.body;
+    for (let i = 0; i < 20 && !["completed", "failed"].includes(session.status); i++) {
+      session = (await call(`/api/v1/connect-sessions/${res.body.id}?wait=5`, { token: o.token }))
+        .body;
+    }
+    expect(session).toMatchObject({
+      status: "completed",
+      connections: [{ id: created.body.id, status: "ready" }],
+    });
+    await runner.idle();
+
+    // Only the token that made it reads it: not another of the user's tokens, nor another user.
+    const other = await owner();
+    for (const token of [await apiToken(o.user.id), other.token]) {
+      expect((await call(`/api/v1/connect-sessions/${res.body.id}`, { token })).status).toBe(404);
+    }
+    // Another user's connection can't be repaired: it's "not found".
+    const foreign = await call("/api/v1/connect-sessions", {
+      token: other.token,
+      body: { want: { kind: "repair", connection: created.body.id } },
+    });
+    expect(foreign.status).toBe(404);
+    // The old sign-in endpoint is gone from v1.
+    const gone = await call(`/api/v1/connections/${created.body.id}/sign-in`, {
       token: o.token,
       body: {},
     });
-    expect(res.status).toBe(201);
-    expect(Object.keys(res.body).toSorted()).toEqual(["run", "url"]);
-    expect(Object.keys(res.body.run).toSorted()).toEqual(["id", "status", "waitingFor"]);
-    expect(res.body.url).toBe(`https://weaver.test/app/sites/${site.id}?run=${res.body.run.id}`);
-    await runner.idle();
-    const conn = await call(`/api/v1/connections/${created.body.id}`, { token: o.token });
-    expect(conn.body.status).toBe("ready");
+    expect(gone.status).toBe(404);
+  });
 
-    // Not a site login: refused. Another user's connection: not found.
-    const other = await owner();
-    const foreign = await call(`/api/v1/connections/${created.body.id}/sign-in`, {
-      token: other.token,
+  it("waits for the bridge, then retries from the page; a stuck sign-in waits for the person", async () => {
+    const o = await owner();
+    await createShop(o);
+    const v1 = await call("/api/sites/shop/sign-ins", {
+      cookie: o.cookie,
+      body: { definition: formSignIn },
+    });
+    await call(`/api/sites/shop/sign-ins/${v1.body.version.id}/activate`, {
+      cookie: o.cookie,
+      body: { force: true },
+    });
+    const login = await createLogin(o, "shop");
+    accountPage();
+
+    // No bridge: the session waits for one.
+    const res = await call("/api/v1/connect-sessions", {
+      token: o.token,
+      body: { want: { kind: "repair", connection: login.id } },
+    });
+    expect(res.body).toMatchObject({ status: "waiting", waitingFor: "bridge" });
+    let page = (await call(`/api/connect-sessions/${res.body.id}`, { cookie: o.cookie })).body
+      .session;
+    expect(page).toMatchObject({
+      kind: "repair",
+      mayAct: true,
+      want: { kind: "repair", connection: { id: login.id }, mode: "auto" },
+      run: null,
+      waitingFor: "bridge",
+    });
+
+    // The bridge starts; "Try again" on the page. This site needs the person (a stuck form).
+    fakeBridge(o.user.id, fakeBrowser({ stuck: true }).handler);
+    const retried = await call(`/api/connect-sessions/${res.body.id}/sign-in`, {
+      cookie: o.cookie,
       body: {},
     });
-    expect(foreign.status).toBe(404);
+    expect(retried.status).toBe(200);
+    expect(retried.body.session.run).toMatchObject({ id: expect.any(String) });
+    const runId = retried.body.session.run.id;
+    await runUntil(o, runId, ["waiting"]);
+    let session = retried.body.session;
+    for (
+      let i = 0;
+      i < 20 && (session.status !== "waiting" || session.waitingFor === "bridge");
+      i++
+    ) {
+      session = (await call(`/api/v1/connect-sessions/${res.body.id}?wait=2`, { token: o.token }))
+        .body;
+    }
+    expect(session).toMatchObject({ status: "waiting", waitingFor: expect.any(String) });
+    expect(session.waitingFor).not.toBe("bridge");
+
+    // Cancelling the session cancels the run.
+    const cancelled = await call(`/api/v1/connect-sessions/${res.body.id}`, {
+      token: o.token,
+      method: "DELETE",
+    });
+    expect(cancelled.body.status).toBe("cancelled");
+    await runner.idle();
+    expect((await runUntil(o, runId, ["cancelled", "failed"])).status).toMatch(/cancelled|failed/);
+    page = (await call(`/api/connect-sessions/${res.body.id}`, { cookie: o.cookie })).body.session;
+    expect(page).toMatchObject({ status: "cancelled", mayAct: false, refusal: "settled" });
+  });
+
+  /** A shop with an active sign-in, a login, and a bridge whose sign-ins get stuck. */
+  async function stuckShop() {
+    const o = await owner();
+    await createShop(o);
+    const v1 = await call("/api/sites/shop/sign-ins", {
+      cookie: o.cookie,
+      body: { definition: formSignIn },
+    });
+    await call(`/api/sites/shop/sign-ins/${v1.body.version.id}/activate`, {
+      cookie: o.cookie,
+      body: { force: true },
+    });
+    const login = await createLogin(o, "shop");
+    accountPage();
+    fakeBridge(o.user.id, fakeBrowser({ stuck: true }).handler);
+    const repair = async () => {
+      const res = await call("/api/v1/connect-sessions", {
+        token: o.token,
+        body: { want: { kind: "repair", connection: login.id } },
+      });
+      expect(res.status).toBe(201);
+      return res.body.id as string;
+    };
+    const page = async (id: string) =>
+      (await call(`/api/connect-sessions/${id}`, { cookie: o.cookie })).body.session;
+    const run = (id: string) =>
+      db
+        .selectFrom("siteRun")
+        .select(["status", "control"])
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow();
+    return { o, login, repair, page, run };
+  }
+
+  it("signs in by hand instead: the session's own sign-in is replaced, and can't fail it", async () => {
+    const { o, repair, page, run } = await stuckShop();
+    const id = await repair();
+    const first = (await page(id)).run.id as string;
+    await runUntil(o, first, ["waiting"]);
+    const signIn = (body: Record<string, unknown>) =>
+      call(`/api/connect-sessions/${id}/sign-in`, { cookie: o.cookie, body });
+
+    // "Try again" while it's going: refused. By hand instead: a new run replaces it.
+    expect((await signIn({})).status).toBe(409);
+    const manual = await signIn({ mode: "manual" });
+    expect(manual.status).toBe(200);
+    const second = manual.body.session.run.id as string;
+    expect(second).not.toBe(first);
+    expect(manual.body.session.status).toMatch(/^(working|waiting)$/);
+    expect((await runUntil(o, first, ["cancelled", "failed"])).status).toBe("cancelled");
+    await runUntil(o, second, ["waiting"]);
+
+    // The old run's end didn't settle the session: it follows the manual one.
+    let session = (await call(`/api/v1/connect-sessions/${id}`, { token: o.token })).body;
+    for (let i = 0; i < 20 && session.status !== "waiting"; i++) {
+      session = (await call(`/api/v1/connect-sessions/${id}?wait=2`, { token: o.token })).body;
+    }
+    expect(session).toMatchObject({ status: "waiting", error: null });
+    expect((await page(id)).run).toMatchObject({ id: second, status: "waiting" });
+
+    // Cancelling the session stops the run it started.
+    await call(`/api/v1/connect-sessions/${id}`, { token: o.token, method: "DELETE" });
+    expect((await runUntil(o, second, ["cancelled", "failed"])).status).toBe("cancelled");
+    expect((await run(first)).status).toBe("cancelled");
+  });
+
+  it("follows a sign-in it didn't start, never cancels it, and never joins one being cancelled", async () => {
+    const { o, login, repair, page, run } = await stuckShop();
+    // A sign-in started from Scrape Weaver's own pages, waiting for the person.
+    const own = await call("/api/sites/shop/sign-in", {
+      cookie: o.cookie,
+      body: { connection: login.id },
+    });
+    expect(own.status).toBe(201);
+    const theirs = own.body.run.id as string;
+    await runUntil(o, theirs, ["waiting"]);
+
+    // Joined, and left alone: by hand is refused, and cancel, decline and expiry don't touch it.
+    const cancelled = await repair();
+    expect((await page(cancelled)).run.id).toBe(theirs);
+    const byHand = await call(`/api/connect-sessions/${cancelled}/sign-in`, {
+      cookie: o.cookie,
+      body: { mode: "manual" },
+    });
+    expect(byHand.status).toBe(409);
+    expect(byHand.body.error.message).toMatch(/somewhere else/);
+    const deleted = await call(`/api/v1/connect-sessions/${cancelled}`, {
+      token: o.token,
+      method: "DELETE",
+    });
+    expect(deleted.body.status).toBe("cancelled");
+    const declined = await repair();
+    await call(`/api/connect-sessions/${declined}/decline`, { cookie: o.cookie, method: "POST" });
+    expect((await page(declined)).status).toBe("declined");
+    const expired = await repair();
+    await db
+      .updateTable("connectSession")
+      .set({ expiresAt: Date.now() - 1 })
+      .where("id", "=", expired)
+      .execute();
+    expect(
+      (await call(`/api/v1/connect-sessions/${expired}`, { token: o.token })).body.status,
+    ).toBe("expired");
+    expect(await run(theirs)).toEqual({ status: "waiting", control: null });
+
+    // The person cancels it: a session made meanwhile starts its own sign-in instead of joining.
+    const following = await repair();
+    const control = await call(`/api/sites/runs/${theirs}/control`, {
+      cookie: o.cookie,
+      body: { action: "cancel" },
+    });
+    expect(control.status).toBe(200);
+    const fresh = await repair();
+    const freshRun = (await page(fresh)).run.id as string;
+    expect(freshRun).not.toBe(theirs);
+    expect((await runUntil(o, theirs, ["cancelled", "failed"])).status).toBe("cancelled");
+
+    // The session that followed it isn't failed: it hands back to the page, which can retry.
+    let followed = await page(following);
+    for (let i = 0; i < 100 && followed.run; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      followed = await page(following);
+    }
+    expect(followed).toMatchObject({
+      status: "waiting",
+      run: null,
+      mayAct: true,
+      waitingFor: expect.stringMatching(/started elsewhere was cancelled/),
+    });
+
+    await call(`/api/v1/connect-sessions/${fresh}`, { token: o.token, method: "DELETE" });
+    expect((await runUntil(o, freshRun, ["cancelled", "failed"])).status).toBe("cancelled");
   });
 
   it("inspects a site and drafts a sign-in, with the AI when it's set up", async () => {

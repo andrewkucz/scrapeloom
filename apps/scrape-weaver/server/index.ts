@@ -6,8 +6,10 @@ import { ensureSchema } from "./auth.ts";
 import { bridges } from "./bridge/registry.ts";
 import { attachBridgeSocket } from "./bridge/socket.ts";
 import { queue } from "./jobs/index.ts";
+import { connectSweeper } from "./connect/store.ts";
 import { closeBrowser } from "./network.ts";
 import { oauthRefresher } from "./oauth/scheduler.ts";
+import { isPagePath, PAGE_HEADERS } from "./page-headers.ts";
 import { secrets } from "./secrets.ts";
 import { sessionChecks } from "./sites/index.ts";
 
@@ -18,6 +20,12 @@ const hostname = process.env.HOST ?? "127.0.0.1";
 
 const app = new Hono()
   .route("/", api)
+  .use("/*", async (c, next) => {
+    await next();
+    if (isPagePath(c.req.path)) {
+      for (const [name, value] of Object.entries(PAGE_HEADERS)) c.res.headers.set(name, value);
+    }
+  })
   .use("/*", serveStatic({ root: "./dist" }))
   .get("*", serveStatic({ path: "./dist/index.html" }));
 
@@ -57,6 +65,7 @@ attachBridgeSocket(server);
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     oauthRefresher.stop();
+    connectSweeper.stop();
     sessionChecks.stop();
     bridges.closeAll();
     queue.close();

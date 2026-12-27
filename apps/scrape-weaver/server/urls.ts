@@ -42,6 +42,9 @@ export const PAGES = {
   site: (id: string) => `/app/sites/${encodeURIComponent(id)}`,
   bridge: "/app/settings/bridge",
   tokens: "/app/settings/tokens",
+  connectedApps: "/app/settings/connected-apps",
+  /** A connect session's page: where an app sends the person. */
+  connect: (id: string) => `/connect/${encodeURIComponent(id)}`,
 } as const;
 
 /** The OAuth callback every OAuth app registers with its provider. */

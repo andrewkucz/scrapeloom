@@ -15,13 +15,15 @@ function providerHost(app: OAuthApp | undefined): string {
 
 /**
  * Connects an account with an OAuth app: names the connection, then sends the browser to the
- * provider. The provider sends it back to the new connection's page.
+ * provider. The provider sends it back to the new connection's page, or, with `start`, wherever
+ * that flow says (a connect session's page).
  */
 export function ConnectDialog({
   apps,
   initialLabel = "",
   reconnect,
   note,
+  start,
   onClose,
 }: {
   apps: OAuthApp[];
@@ -29,6 +31,8 @@ export function ConnectDialog({
   /** Connect again: this connection's tokens are replaced, and it keeps its id. */
   reconnect?: string;
   note?: ReactNode;
+  /** Starts the flow some other way (from a connect session); default: the app's own connect. */
+  start?: (app: OAuthApp, label: string) => Promise<{ url: string }>;
   onClose: () => void;
 }) {
   const [appId, setAppId] = useState(apps[0]?.id ?? "");
@@ -43,10 +47,12 @@ export function ConnectDialog({
     setStarting(true);
     setError(null);
     try {
-      const { url } = await startConnect(app.id, {
-        label: label.trim(),
-        ...(reconnect ? { connection: reconnect } : {}),
-      });
+      const { url } = start
+        ? await start(app, label.trim())
+        : await startConnect(app.id, {
+            label: label.trim(),
+            ...(reconnect ? { connection: reconnect } : {}),
+          });
       window.location.assign(url);
     } catch (caught) {
       setError(caught);

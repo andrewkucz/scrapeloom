@@ -10,6 +10,8 @@ import { ApiError, internalError, v1Error } from "./api-error.ts";
 import { auth, ensureSchema, NOT_ALLOWED_MESSAGE } from "./auth.ts";
 import { bridgeRoutes } from "./bridge/routes.ts";
 import { bridgeSweeper } from "./bridge/sweep.ts";
+import { connectSessionRoutes, grantRoutes } from "./connect/routes.ts";
+import { connectSweeper } from "./connect/store.ts";
 import { connectionRoutes } from "./connections/routes.ts";
 import type { AppEnv } from "./context.ts";
 import { listCatalog, validate } from "./definitions.ts";
@@ -27,13 +29,14 @@ import { tokenRoutes } from "./tokens/routes.ts";
 import { noteRequestOrigin } from "./urls.ts";
 import { v1 } from "./v1/index.ts";
 
-// Scheduled health checks, OAuth token refreshes, session checks and the bridge sweep start
-// once the tables exist.
+// Scheduled health checks, OAuth token refreshes, session checks, the bridge sweep and the
+// connect-session sweep start once the tables exist.
 void ensureSchema().then(
   () => {
     scheduler.start();
     oauthRefresher.start();
     bridgeSweeper.start();
+    connectSweeper.start();
     return startSites();
   },
   (error: unknown) => console.error("[scrape-weaver] Could not prepare the database:", error),
@@ -42,7 +45,7 @@ void ensureSchema().then(
 /**
  * The signed-in API for the web app. Anything that fetches another site runs as a job
  * (`/api/jobs`); what stays here is local work (validation, the catalog) and the user's
- * tokens, bridge, connections and OAuth apps.
+ * tokens, bridge, connections, OAuth apps, connect sessions and grants.
  */
 const api = new Hono<AppEnv>()
   .use(
@@ -62,6 +65,8 @@ const api = new Hono<AppEnv>()
   .route("/connections", connectionRoutes)
   .route("/sites", siteRoutes)
   .route("/oauth-apps", oauthAppRoutes)
+  .route("/connect-sessions", connectSessionRoutes)
+  .route("/grants", grantRoutes)
   .post("/validate", zValidator("json", z.object(definitionText)), (c) => {
     try {
       return c.json({ ok: true as const, ...validate(c.req.valid("json")) });

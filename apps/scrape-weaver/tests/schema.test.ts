@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { describe, expect, it } from "vite-plus/test";
 import { ensureSchema } from "../server/auth.ts";
 import { db } from "../server/db/database.ts";
@@ -9,6 +10,7 @@ describe("database schema", () => {
     expect(tables).toEqual(
       expect.arrayContaining([
         "aiGeneration",
+        "connectSession",
         "connection",
         "oauthApp",
         "scraper",
@@ -18,8 +20,15 @@ describe("database schema", () => {
         "siteSession",
         "siteSignInVersion",
         "token",
+        "tokenConnection",
         "user",
       ]),
+    );
+    const indexes = await sql<{ name: string }>`
+      select name from sqlite_master where type = 'index' and tbl_name = 'connectSession'
+    `.execute(db);
+    expect(indexes.rows.map((r) => r.name)).toEqual(
+      expect.arrayContaining(["connect_session_token", "connect_session_issued_token"]),
     );
   });
 });

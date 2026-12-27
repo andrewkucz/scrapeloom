@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { CreatedToken } from "../../server/types.ts";
 import { OneTimeSecret, Snippet } from "../components/AccountBits.tsx";
 import { CreateTokenForm, TokenList } from "../components/TokenList.tsx";
+import { Link } from "../lib/router.tsx";
 import { serverOrigin } from "../lib/settings-api.ts";
 
 /** Settings › API tokens: tokens for `/api/v1`. */
@@ -15,16 +16,21 @@ export function TokensView() {
         <div>
           <h1>API tokens</h1>
           <p className="muted">
-            A token lets another app use Scrape Weaver as you: run your scrapers and capabilities,
-            make requests as your connections, and connect OAuth accounts. It works until you revoke
-            it or it expires. Only a hash is stored.
+            A personal token acts as you, with everything you can reach: run your scrapers and
+            capabilities, and make requests as any of your connections. Use it for your own scripts.
+            It works until you revoke it or it expires. Only a hash is stored.
+          </p>
+          <p className="muted small-text">
+            Another app (such as scrapbook) should pair instead: it sends you a link, you pick what
+            it may use, and it shows up in{" "}
+            <Link to="/app/settings/connected-apps">Connected apps</Link>.
           </p>
         </div>
       </div>
 
       <section className="panel stack">
         <h2>New token</h2>
-        <CreateTokenForm kind="api" placeholder="Scrapbook server" onCreated={setCreated} />
+        <CreateTokenForm kind="api" placeholder="My script" onCreated={setCreated} />
         {created && (
           <OneTimeSecret
             label={`Token "${created.name}"`}

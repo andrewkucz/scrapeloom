@@ -1,17 +1,19 @@
 /**
  * Connecting OAuth accounts with Arctic's generic OAuth 2 client (authorization code + PKCE).
  *
- * - The flow's state (user, app, label, where to return, the caller's own state, the PKCE
- *   verifier, an expiry) travels sealed in the `state` parameter: no server-side session or
- *   cookie, and it can't be read or forged on the way. The callback is public for that reason:
- *   the flow may start from another app's server (an API token), in a browser that isn't
- *   signed in to Scrape Weaver.
- * - `returnTo` may only point at Scrape Weaver itself or an origin in
- *   `SCRAPE_WEAVER_RETURN_ORIGINS`, so a connect link can't send people elsewhere.
+ * - Flows start on Scrape Weaver's own pages only: a connection's page, or a connect session's
+ *   page (`/connect/:id`) when another app asked for the account. Nothing redirects to another
+ *   app: that app learns the result by polling its connect session.
+ * - The flow's state (user, app, label, the connect session, the PKCE verifier, an expiry)
+ *   travels sealed in the `state` parameter, so it can't be read or forged on the way.
+ * - The callback (`/api/oauth/callback`) needs a Scrape Weaver session in the browser, of the
+ *   user who started the flow: a link someone else started can't put an account into their
+ *   Scrape Weaver. Afterwards the browser goes back to the connect session's page, or the
+ *   connection's page.
  * - Tokens are refreshed when used (if about to expire) and by the refresh scheduler. A refresh
  *   the provider refuses (`invalid_grant`) marks the connection `needs_reauth`.
  */
-import type { AccessToken, ConnectInput, ConnectStarted } from "@scrapeloom/client";
+import type { AccessToken } from "@scrapeloom/client";
 import {
   ArcticFetchError,
   CodeChallengeMethod,
@@ -35,16 +37,17 @@ import {
 import { db } from "../db/database.ts";
 import type { ConnectionRow, OAuthAppRow } from "../db/schema.ts";
 import { secrets } from "../secrets.ts";
+import type { ConnectInput, ConnectStarted } from "../types.ts";
 import { appAuthParams, appClientSecret, appScopes, ENDPOINT_CHANGED } from "./apps.ts";
-import { appOrigin, iso, oauthRedirectUri, PAGES, pageUrl } from "../urls.ts";
+import { iso, oauthRedirectUri, PAGES, pageUrl } from "../urls.ts";
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 /** Refresh when a token has less than this left. */
 export const REFRESH_MARGIN_MS = 60 * 1000;
 
 interface FlowState {
-  v: 1;
-  /** Owner. */
+  v: 2;
+  /** Owner: the Scrape Weaver user who started it, and must finish it. */
   u: string;
   /** OAuth app. */
   a: string;
@@ -52,45 +55,12 @@ interface FlowState {
   l: string;
   /** Connecting again: the connection whose tokens the grant replaces. */
   c?: string;
-  /** Where to send the browser afterwards; null for the connection's page. */
-  r: string | null;
-  /** The caller's state, passed back unchanged. */
-  s: string | null;
+  /** The connect session it was started from, whose page the browser goes back to. */
+  cs?: string;
   /** PKCE verifier. */
   cv: string;
   n: string;
   exp: number;
-}
-
-/** Origins `returnTo` may point at: Scrape Weaver's own, plus `SCRAPE_WEAVER_RETURN_ORIGINS`. */
-export function allowedReturnOrigins(requestUrl?: string): Set<string> {
-  const origins = new Set([appOrigin(requestUrl)]);
-  for (const entry of (process.env.SCRAPE_WEAVER_RETURN_ORIGINS ?? "").split(/[\s,]+/)) {
-    if (!entry) continue;
-    try {
-      origins.add(new URL(entry).origin);
-    } catch {
-      console.warn(`[scrape-weaver] SCRAPE_WEAVER_RETURN_ORIGINS: "${entry}" isn't a URL`);
-    }
-  }
-  return origins;
-}
-
-/** Checks `returnTo`: an absolute URL on an allowed origin, or a path on Scrape Weaver. */
-export function checkReturnTo(returnTo: string, requestUrl?: string): string {
-  let url: URL;
-  try {
-    url = new URL(returnTo, `${appOrigin(requestUrl)}/`);
-  } catch {
-    throw badRequest("returnTo isn't a URL", [{ path: "returnTo", message: "Not a URL" }]);
-  }
-  if (!allowedReturnOrigins(requestUrl).has(url.origin)) {
-    throw badRequest(
-      `returnTo can't go to ${url.origin}: add it to SCRAPE_WEAVER_RETURN_ORIGINS on the server`,
-      [{ path: "returnTo", message: "Origin not allowed" }],
-    );
-  }
-  return url.toString();
 }
 
 function clientFor(app: OAuthAppRow, redirectUri: string | null): OAuth2Client {
@@ -103,6 +73,7 @@ export async function startConnect(
   appIdOrSlug: string,
   input: ConnectInput,
   requestUrl?: string,
+  opts: { session?: string } = {},
 ): Promise<ConnectStarted> {
   const app = await resolveOAuthApp(ownerId, appIdOrSlug);
   const existing = input.connection ? await ownedConnection(ownerId, input.connection) : null;
@@ -114,21 +85,15 @@ export async function startConnect(
   const label = (input.label ?? existing?.label ?? "").trim().slice(0, 200);
   if (!label)
     throw badRequest("Give the connection a label", [{ path: "label", message: "Required" }]);
-  if (input.state && input.state.length > 500) {
-    throw badRequest("state is limited to 500 characters", [
-      { path: "state", message: "Too long" },
-    ]);
-  }
   const exp = Date.now() + STATE_TTL_MS;
   const verifier = generateCodeVerifier();
   const state: FlowState = {
-    v: 1,
+    v: 2,
     u: ownerId,
     a: app.id,
     l: label,
     ...(existing ? { c: existing.id } : {}),
-    r: input.returnTo ? checkReturnTo(input.returnTo, requestUrl) : null,
-    s: input.state ?? null,
+    ...(opts.session ? { cs: opts.session } : {}),
     cv: verifier,
     n: generateState(),
     exp,
@@ -183,30 +148,65 @@ function describeOAuthError(error: unknown): string {
   return error instanceof Error ? error.message : "Couldn't connect the account";
 }
 
+export interface FinishedConnect {
+  /** Where to send the browser: the connect session's page, or the connection's page. */
+  location: string;
+  /** The connection made or connected again; null when it failed. */
+  connectionId: string | null;
+  /** The connect session the flow was started from. */
+  session: string | null;
+  /** The user who started it. */
+  userId: string | null;
+}
+
 /**
- * Handles the provider's redirect (`GET /api/oauth/callback`): opens the sealed state,
- * exchanges the code, stores the account, and says where to send the browser.
+ * Handles the provider's redirect (`GET /api/oauth/callback`): opens the sealed state, checks
+ * the browser is signed in to Scrape Weaver as the user who started it, exchanges the code,
+ * stores the account, and says where to send the browser.
  */
 export async function finishConnect(
   query: { state?: string; code?: string; error?: string; error_description?: string },
+  viewerId: string | null,
   requestUrl?: string,
-): Promise<{ location: string; connectionId: string | null }> {
-  const fallbackError = (message: string) => ({
-    location: withParams(pageUrl(PAGES.connections, requestUrl), { error: message }),
-    connectionId: null,
-  });
+): Promise<FinishedConnect> {
   const state = query.state ? secrets().tryOpen<FlowState>(query.state) : null;
-  if (!state || state.v !== 1) return fallbackError("This connect link is invalid; start again");
+  if (!state || state.v !== 2) {
+    return {
+      location: withParams(pageUrl(PAGES.connections, requestUrl), {
+        error: "This connect link is invalid; start again",
+      }),
+      connectionId: null,
+      session: null,
+      userId: null,
+    };
+  }
   const back = (params: Record<string, string | null>, connectionId: string | null = null) => ({
     location: withParams(
-      state.r ??
-        (connectionId
+      state.cs
+        ? pageUrl(PAGES.connect(state.cs), requestUrl)
+        : connectionId
           ? pageUrl(PAGES.connection(connectionId), requestUrl)
-          : pageUrl(PAGES.connections, requestUrl)),
-      { ...params, state: state.s },
+          : state.c
+            ? pageUrl(PAGES.connection(state.c), requestUrl)
+            : pageUrl(PAGES.connections, requestUrl),
+      params,
     ),
     connectionId,
+    session: state.cs ?? null,
+    userId: state.u,
   });
+  // Only the user who started it, in a browser signed in as them, finishes it.
+  if (!viewerId) {
+    return back({
+      error: "Sign in to Scrape Weaver in this browser first, then connect the account again",
+    });
+  }
+  if (viewerId !== state.u) {
+    return back({
+      error:
+        "This link was started by another Scrape Weaver account; sign in as that account and connect again",
+    });
+  }
   if (state.exp < Date.now()) return back({ error: "Connecting took too long; start again" });
   if (query.error || !query.code) {
     return back({

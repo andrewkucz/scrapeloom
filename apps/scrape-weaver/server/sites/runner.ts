@@ -54,6 +54,7 @@ import {
   urlInDomains,
 } from "@scrapeloom/sites";
 import { badRequest, conflict } from "../api-error.ts";
+import { emitRunChange } from "../connect/events.ts";
 import { type BridgeConnection, bridges } from "../bridge/registry.ts";
 import { guardedFetch } from "../connections/fetch.ts";
 import {
@@ -118,6 +119,8 @@ class RunRecorder {
 
   async patch(fields: Partial<Omit<SiteRunRow, "id" | "log" | "observations">>) {
     await db.updateTable("siteRun").set(fields).where("id", "=", this.row.id).execute();
+    // A connect session repairing this login follows its status (`connect/store.ts`).
+    if ("status" in fields || "waitingFor" in fields) emitRunChange(this.row.id);
   }
 
   async note(message: string, level: SiteRunLogEntry["level"] = "info") {
@@ -145,6 +148,16 @@ class RunRecorder {
     } catch {
       // A screenshot is a nicety; the run goes on without it.
     }
+  }
+
+  /** Forgets a `confirm` once it's been acted on (a `cancel` stays until the run ends). */
+  async clearConfirm() {
+    await db
+      .updateTable("siteRun")
+      .set({ control: null })
+      .where("id", "=", this.row.id)
+      .where("control", "=", "confirm")
+      .execute();
   }
 
   /** The web app's latest signal (`confirm` / `cancel`), if any. */
@@ -229,12 +242,14 @@ export async function startSiteRun(
   }
   if (input.kind === "sign-in") {
     if (!connectionId) throw badRequest("Pick the login to sign in");
+    // One sign-in per login at a time; one being cancelled doesn't count (it's on its way out).
     const busy = await db
       .selectFrom("siteRun")
       .select("id")
       .where("connectionId", "=", connectionId)
       .where("kind", "=", "sign-in")
       .where("status", "in", [...ACTIVE_RUN_STATUSES])
+      .where((eb) => eb.or([eb("control", "is", null), eb("control", "!=", "cancel")]))
       .executeTakeFirst();
     if (busy) throw conflict("This login is already signing in");
     let def = await signInForRun(site.id, input.versionId);
@@ -539,7 +554,9 @@ async function waitForPerson(
   waitMs: number,
   done?: () => Promise<boolean>,
 ): Promise<void> {
-  await rec.patch({ status: "waiting", waitingFor, control: null });
+  // A cancel asked for before the wait still stands; only an old confirm is cleared.
+  await rec.patch({ status: "waiting", waitingFor });
+  await rec.clearConfirm();
   await rec.note(`Waiting for you: ${waitingFor}`);
   await bridge.command({ op: "focus", session }).catch(() => {});
   await rec.screenshot(bridge, session);
@@ -560,7 +577,8 @@ async function waitForPerson(
     if (++polls % 3 === 0) await rec.screenshot(bridge, session);
     await sleep(runnerOptions.pollMs);
   }
-  await rec.patch({ status: "running", waitingFor: null, control: null });
+  await rec.patch({ status: "running", waitingFor: null });
+  await rec.clearConfirm();
 }
 
 /**

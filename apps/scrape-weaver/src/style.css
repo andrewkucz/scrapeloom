@@ -2486,3 +2486,112 @@ a.wrap {
     flex-wrap: wrap;
   }
 }
+
+/* ---- Connect page (/connect/:id) and connected apps ----------------------------- */
+
+.connect-head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+.connect-client {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.connect-client h1 {
+  margin: 0;
+}
+.connect-client p {
+  margin: 4px 0 0;
+}
+.connect-code {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--code-bg);
+}
+.connect-code-value {
+  font: 600 28px/1.2 var(--mono);
+  letter-spacing: 0.12em;
+  color: var(--text-h);
+}
+.connect-points {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.connect-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.connect-fieldset legend {
+  padding: 0 4px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+.connect-step h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.connect-pick {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.connect-pick > .check {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.connect-pick-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.connect-decision {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.connect-returned {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+}
+.connect-done-list,
+.grant-connections,
+.grant-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.grant-list {
+  padding-left: 0;
+  list-style: none;
+  gap: 8px;
+}
+.connect-effect-select select {
+  width: auto;
+}

@@ -1,10 +1,14 @@
 /**
- * `/api/oauth-apps` (signed in): the user's OAuth apps and connecting accounts with them.
- * `/api/oauth/callback` (public): where providers send the browser back.
+ * `/api/oauth-apps` (signed in): the user's OAuth apps and connecting accounts with them, for
+ * Scrape Weaver's own pages (other apps use connect sessions).
+ * `/api/oauth/callback`: where providers send the browser back.
  */
 import { Hono } from "hono";
 import { z } from "zod";
+import { isEmailAllowed } from "../allowlist.ts";
 import { internalError, jsonBody } from "../api-error.ts";
+import { auth } from "../auth.ts";
+import { noteOAuthConnected } from "../connect/store.ts";
 import type { AppEnv } from "../context.ts";
 import { PAGES, pageUrl } from "../urls.ts";
 import {
@@ -35,8 +39,6 @@ export const oauthAppPatch = oauthAppInput.partial();
 export const connectInput = z.object({
   label: z.string().trim().min(1).max(200).optional(),
   connection: z.string().trim().min(1).max(100).optional(),
-  returnTo: z.string().trim().min(1).max(2_000).optional(),
-  state: z.string().max(500).optional(),
 });
 
 export const oauthAppRoutes = new Hono<AppEnv>()
@@ -81,11 +83,20 @@ export const oauthAppRoutes = new Hono<AppEnv>()
     return c.json({ ok: true as const, ...started });
   });
 
-/** The provider's redirect. Public: the flow's sealed state says whose account it is. */
+/**
+ * The provider's redirect. Outside the signed-in API so a refusal can still send the browser
+ * somewhere useful, but it only finishes for a browser signed in as the user who started it.
+ */
 export const oauthCallbackRoutes = new Hono().get("/callback", async (c) => {
   let location: string;
   try {
-    ({ location } = await finishConnect(c.req.query(), c.req.url));
+    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    const viewer = session && isEmailAllowed(session.user.email) ? session.user.id : null;
+    const finished = await finishConnect(c.req.query(), viewer, c.req.url);
+    location = finished.location;
+    if (finished.session && finished.connectionId && finished.userId) {
+      await noteOAuthConnected(finished.session, finished.userId, finished.connectionId);
+    }
   } catch (error) {
     console.error("[oauth] Callback failed", error);
     location = `${pageUrl(PAGES.connections, c.req.url)}?error=${encodeURIComponent("Couldn't connect the account")}`;

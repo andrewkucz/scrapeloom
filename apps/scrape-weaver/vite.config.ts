@@ -4,6 +4,7 @@ import devServer from "@hono/vite-dev-server";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite-plus";
 import { defineConfig } from "vite-plus";
+import { isPagePath, PAGE_HEADERS } from "./server/page-headers.ts";
 
 // The dev server runs the API in this process, so give it the app's `.env`
 // (auth secret, access list). Variables already set in the shell win.
@@ -46,9 +47,25 @@ function bridgeSocket(): Plugin {
   };
 }
 
+/** The pages' framing headers in `vp dev`, as `server/index.ts` sends them in production. */
+function pageHeaders(): Plugin {
+  return {
+    name: "scrape-weaver:page-headers",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (isPagePath((req.url ?? "/").split("?")[0]!)) {
+          for (const [name, value] of Object.entries(PAGE_HEADERS)) res.setHeader(name, value);
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
+    pageHeaders(),
     // Serves the Hono API from the Vite dev server; everything outside /api goes to Vite.
     devServer({ entry: "server/app.ts", exclude: [/^(?!\/api(\/|$)).*/] }),
     bridgeSocket(),

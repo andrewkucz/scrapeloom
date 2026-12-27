@@ -44,9 +44,15 @@ export async function apiToken(userId: string, expiresInDays?: number): Promise<
 /** Calls the app with a bearer token (or none), a JSON body, and returns status + JSON. */
 export async function call(
   path: string,
-  init: { method?: string; token?: string | null; cookie?: string; body?: unknown } = {},
+  init: {
+    method?: string;
+    token?: string | null;
+    cookie?: string;
+    body?: unknown;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<{ status: number; body: any; headers: Headers }> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...init.headers };
   if (init.token) headers.authorization = `Bearer ${init.token}`;
   if (init.cookie) headers.cookie = init.cookie;
   if (init.body !== undefined) headers["content-type"] = "application/json";
