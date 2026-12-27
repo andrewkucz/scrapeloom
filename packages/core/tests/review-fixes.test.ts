@@ -70,7 +70,8 @@ describe("engine", () => {
     )) as { properties: Record<string, unknown> }[];
     // parse5 caps nesting, but whatever survives must not crash the walk.
     expect(Array.isArray(items)).toBe(true);
-  });
+    // Stress test: about 2 s locally and over 5 s on CI's Node 22 runners.
+  }, 30_000);
 
   test("tables: large tables, span bombs, empty thead rows, and row groups", async () => {
     const many = `<table><thead><tr><th>n</th></tr></thead><tbody>${"<tr><td>1</td></tr>".repeat(150_000)}</tbody></table>`;
@@ -97,7 +98,8 @@ describe("engine", () => {
     expect(await table("https://t.example/empty-head")).toEqual([{ A: "1" }, { A: "2" }]);
     // The thead rowspan stops at the end of <thead>.
     expect(await table("https://t.example/groups")).toEqual([{ H: "1", B: "2" }]);
-  });
+    // Stress test: about 2 s locally and over 5 s on CI's Node 22 runners.
+  }, 30_000);
 
   test("page scripts cannot raise raw errors through call scanning", async () => {
     const page = `<script>__sveltekit_x={}; start(+{toString:1, valueOf:1})</script>`;
