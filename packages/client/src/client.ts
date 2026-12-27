@@ -11,20 +11,19 @@ import type {
   Capability,
   CapabilityRunInput,
   CapabilityRunResult,
-  ConnectInput,
-  ConnectStarted,
+  ConnectSession,
+  ConnectSessionCreated,
+  ConnectSessionInput,
   Connection,
   ConnectionKind,
   ConnectionUpdate,
   ErrorBody,
   Me,
   OAuthApp,
-  OAuthAppInput,
   ProxyRequest,
   ProxyResponse,
   ScraperRunInput,
   ScraperRunResult,
-  SignInStarted,
   Site,
   SiteConnectionInput,
   SiteInput,
@@ -39,8 +38,12 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 export interface WeaverClientOptions {
   /** The server, e.g. `https://weaver.example.com`. */
   url: string;
-  /** An API token (`swk_…`), made under Settings › API tokens. */
-  token: string;
+  /**
+   * An API token (`swk_…`): a personal one from Settings › API tokens, or the scoped one an
+   * app gets by pairing (`connectSessions.create` without a token). Without one, only
+   * `connectSessions` work, to pair.
+   */
+  token?: string;
   /** Defaults to `globalThis.fetch`. */
   fetch?: FetchLike;
   /** Per request (default 120 s: capability runs can take a while). */
@@ -75,18 +78,24 @@ export function createWeaverClient(options: WeaverClientOptions) {
   const base = `${options.url.replace(/\/+$/, "")}/api/v1`;
   const fetchFn: FetchLike = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
 
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    opts: { bearer?: string | null; timeoutMs?: number } = {},
+  ): Promise<T> {
+    const bearer = opts.bearer === undefined ? options.token : opts.bearer;
     let res: Response;
     try {
       res = await fetchFn(`${base}${path}`, {
         method,
         headers: {
-          authorization: `Bearer ${options.token}`,
+          ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
           accept: "application/json",
           ...(body === undefined ? {} : { "content-type": "application/json" }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(options.timeoutMs ?? 120_000),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? options.timeoutMs ?? 120_000),
       });
     } catch (e) {
       throw new WeaverError(0, {
@@ -160,7 +169,10 @@ export function createWeaverClient(options: WeaverClientOptions) {
           (r) => r.connections,
         ),
       get: (id: string) => call<Connection>("GET", `/connections/${enc(id)}`),
-      /** Adds a site login. Sign it in with `signIn()`. */
+      /**
+       * Adds a site login (personal tokens only; apps use a `site` connect session, so the
+       * password is typed into Scrape Weaver). Sign it in with a `repair` connect session.
+       */
       create: (input: SiteConnectionInput) => call<Connection>("POST", "/connections", input),
       update: (id: string, input: ConnectionUpdate) =>
         call<Connection>("PATCH", `/connections/${enc(id)}`, input),
@@ -175,21 +187,50 @@ export function createWeaverClient(options: WeaverClientOptions) {
         call<ProxyResponse>("POST", `/connections/${enc(id)}/fetch`, request),
       /** A fresh OAuth access token (refreshed when it's about to expire). OAuth only. */
       token: (id: string) => call<AccessToken>("POST", `/connections/${enc(id)}/token`),
-      /** Starts a sign-in through the owner's bridge; the person may need to step in. */
-      signIn: (id: string, options: { mode?: "auto" | "manual" } = {}) =>
-        call<SignInStarted>("POST", `/connections/${enc(id)}/sign-in`, options),
     },
 
+    /** OAuth apps are managed in Scrape Weaver's UI; personal tokens can read them. */
     oauthApps: {
       list: () => call<{ apps: OAuthApp[] }>("GET", "/oauth-apps").then((r) => r.apps),
       get: (app: string) => call<OAuthApp>("GET", `/oauth-apps/${enc(app)}`),
-      create: (input: OAuthAppInput) => call<OAuthApp>("POST", "/oauth-apps", input),
-      update: (app: string, input: Partial<OAuthAppInput>) =>
-        call<OAuthApp>("PATCH", `/oauth-apps/${enc(app)}`, input),
-      delete: (app: string) => call<{ ok: true }>("DELETE", `/oauth-apps/${enc(app)}`),
-      /** A link that connects a new account: send the person's browser to `url`. */
-      connect: (app: string, input: ConnectInput) =>
-        call<ConnectStarted>("POST", `/oauth-apps/${enc(app)}/connect`, input),
+    },
+
+    /**
+     * Hand the person to Scrape Weaver: send them to the session's `url`, then poll `get` until
+     * it settles. Without a token, `create` pairs this app with the account that approves it and
+     * the completed session carries a scoped `token` (once); keep the `pollToken` until then.
+     */
+    connectSessions: {
+      create: (input: ConnectSessionInput) =>
+        call<ConnectSessionCreated>("POST", "/connect-sessions", input),
+      /**
+       * The session now, or (with `wait`, in seconds, up to 25) when it next changes. Pass the
+       * `pollToken` for a pairing session.
+       */
+      get: (id: string, opts: { wait?: number; pollToken?: string } = {}) =>
+        call<ConnectSession>(
+          "GET",
+          `/connect-sessions/${enc(id)}${query({ wait: opts.wait ? String(opts.wait) : undefined })}`,
+          undefined,
+          {
+            ...(opts.pollToken ? { bearer: opts.pollToken } : {}),
+            timeoutMs: ((opts.wait ?? 0) + 30) * 1000,
+          },
+        ),
+      cancel: (id: string, opts: { pollToken?: string } = {}) =>
+        call<ConnectSession>(
+          "DELETE",
+          `/connect-sessions/${enc(id)}`,
+          undefined,
+          opts.pollToken ? { bearer: opts.pollToken } : {},
+        ),
+    },
+
+    /** A scoped token's grant: give back one connection, or the whole grant (the token stops working). */
+    grant: {
+      release: (connectionId: string) =>
+        call<{ ok: true }>("DELETE", `/grant/connections/${enc(connectionId)}`),
+      revoke: () => call<{ ok: true }>("DELETE", "/grant"),
     },
 
     scrapers: {

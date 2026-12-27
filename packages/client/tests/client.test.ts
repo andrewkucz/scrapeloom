@@ -148,4 +148,45 @@ describe("connectionFetch", () => {
     });
     expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([0, 255, 7]);
   });
+
+  it("pairs without a token, then polls with the poll token", async () => {
+    const session = {
+      id: "cs1",
+      kind: "pair",
+      status: "pending",
+      url: "https://weaver.test/connect/cs1",
+      code: "ABCD-1234",
+      waitingFor: null,
+      error: null,
+      connections: [],
+      token: null,
+      user: null,
+      expiresAt: "2026-01-01T00:10:00.000Z",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const server = fakeServer((req) =>
+      req.method === "POST"
+        ? json({ ...session, pollToken: "swp_poll" }, 201)
+        : json({ ...session, status: "completed", token: "swk_scoped" }),
+    );
+    const weaver = createWeaverClient({ url: "https://weaver.test", fetch: server.fetch });
+    const created = await weaver.connectSessions.create({ client: { name: "scrapbook" } });
+    expect(created.pollToken).toBe("swp_poll");
+    expect(server.seen[0]!.headers.get("authorization")).toBeNull();
+    expect(await server.seen[0]!.json()).toEqual({ client: { name: "scrapbook" } });
+
+    const done = await weaver.connectSessions.get("cs1", { wait: 20, pollToken: "swp_poll" });
+    expect(done.token).toBe("swk_scoped");
+    expect(server.seen[1]!.url).toBe("https://weaver.test/api/v1/connect-sessions/cs1?wait=20");
+    expect(server.seen[1]!.headers.get("authorization")).toBe("Bearer swp_poll");
+
+    const scoped = createWeaverClient({
+      url: "https://weaver.test",
+      token: "swk_scoped",
+      fetch: server.fetch,
+    });
+    await scoped.grant.release("c 1");
+    expect(server.seen[2]!.url).toBe("https://weaver.test/api/v1/grant/connections/c%201");
+    expect(server.seen[2]!.headers.get("authorization")).toBe("Bearer swk_scoped");
+  });
 });

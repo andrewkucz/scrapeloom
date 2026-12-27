@@ -18,7 +18,23 @@ export interface WeaverUser {
 export interface Me {
   user: WeaverUser;
   /** The API token used; null when signed in with a browser session. */
-  token: { id: string; name: string } | null;
+  token: { id: string; name: string; scope: TokenScope | null } | null;
+}
+
+/**
+ * What a scoped token (one an app got by pairing with a connect session) may use. A personal
+ * token, made under Settings › API tokens, has no scope: it can do everything its user can.
+ *
+ * A scoped token sees only the connections in its grant (any other id answers 404) and the
+ * sites they belong to, can't create, change or delete anything, and runs capabilities only up
+ * to `maxEffect`. With `read`, the proxy sends only GET and HEAD requests.
+ */
+export interface TokenScope {
+  /** The app, as it named itself when pairing (not verified). */
+  client: { name: string; detail: string | null };
+  /** The connections in the grant. */
+  connections: string[];
+  maxEffect: CapabilityEffect;
 }
 
 export interface SiteRef {
@@ -161,19 +177,6 @@ export interface OAuthApp extends OAuthAppRef {
   updatedAt: string;
 }
 
-export interface OAuthAppInput {
-  name: string;
-  slug?: string;
-  clientId: string;
-  /** Omit to keep the stored one; null removes it (public clients). */
-  clientSecret?: string | null;
-  authorizationUrl: string;
-  tokenUrl: string;
-  scopes?: string[];
-  authParams?: Record<string, string>;
-  apiDomains?: string[];
-}
-
 export interface AccessToken {
   accessToken: string;
   tokenType: "bearer";
@@ -181,28 +184,89 @@ export interface AccessToken {
   scopes: string[];
 }
 
-export interface ConnectInput {
-  /** The new connection's label. Required unless `connection` is given. */
-  label?: string;
-  /**
-   * Connect again: an existing OAuth connection of this app whose tokens the new grant
-   * replaces (after the person re-authorizes), keeping its id. Default: a new connection.
-   */
-  connection?: string;
-  /**
-   * Where the browser goes after the provider answers, with `connection=<id>` (and `state`)
-   * added, or `error=<message>`. Default: the connection's page in Scrape Weaver.
-   */
-  returnTo?: string;
-  /** Passed back unchanged on `returnTo`, so the caller can match the answer to its request. */
-  state?: string;
+// ---------------------------------------------------------------------------
+// Connect sessions
+// ---------------------------------------------------------------------------
+
+/**
+ * What a connect session asks the person to do, on Scrape Weaver's own page:
+ * - `oauth`: pick OAuth accounts, or connect a new one (with an existing OAuth app, or one the
+ *   person adds there; `suggest` prefills a new app, but the client secret is only ever typed
+ *   into Scrape Weaver).
+ * - `site`: pick logins of a site, or add one (and a new site, prefilled from `suggest`), and
+ *   sign them in through the person's bridge.
+ * - `repair`: sign a site login in again (it starts at once; the person is needed only for a
+ *   CAPTCHA or a code), or authorize an OAuth account again.
+ */
+export type ConnectWant =
+  | { kind: "oauth"; app?: string; label?: string; suggest?: OAuthAppSuggestion }
+  | { kind: "site"; site?: string; suggest?: { name: string; startUrl: string } }
+  | { kind: "repair"; connection: string; mode?: "auto" | "manual" };
+
+/** A new OAuth app's settings, as a client knows them. Never a secret. */
+export interface OAuthAppSuggestion {
+  name: string;
+  authorizationUrl: string;
+  tokenUrl: string;
+  scopes?: string[];
+  authParams?: Record<string, string>;
+  apiDomains?: string[];
 }
 
-export interface ConnectStarted {
-  /** Send the person's browser here. */
+export interface ConnectSessionInput {
+  /**
+   * Who is asking, shown to the person (marked "not verified"). Required when pairing: a
+   * session made without a token pairs the app with the Scrape Weaver account that approves it.
+   */
+  client?: { name: string; detail?: string };
+  /** What to do. Optional when pairing (then it only pairs); required with a token. */
+  want?: ConnectWant;
+  /** Pairing: the most the granted connections' capabilities may do. Default `write`. */
+  maxEffect?: CapabilityEffect;
+}
+
+/**
+ * - `pending`: waiting for the person on `url`.
+ * - `working`: a sign-in is running (repairs).
+ * - `waiting`: it needs the person on `url` (`waitingFor` says what for).
+ * - `completed`, `declined`, `failed` (`error` says why), `expired`, `cancelled`: settled.
+ */
+export type ConnectSessionStatus =
+  | "pending"
+  | "working"
+  | "waiting"
+  | "completed"
+  | "declined"
+  | "failed"
+  | "expired"
+  | "cancelled";
+
+export interface ConnectSession {
+  id: string;
+  /** `pair` for a session made without a token, else the want's kind. */
+  kind: "pair" | ConnectWant["kind"];
+  status: ConnectSessionStatus;
+  /** Send the person here (a page in Scrape Weaver). */
   url: string;
-  /** The link stops working after this. */
+  /** Shown on both sides, so the person can tell the request is theirs. */
+  code: string;
+  waitingFor: string | null;
+  error: string | null;
+  /** `completed`: the connections picked, added or repaired (and granted, for scoped tokens). */
+  connections: Connection[];
+  /**
+   * Pairing: the new scoped API token. Only in the first answer after completion; store it then.
+   */
+  token: string | null;
+  /** Pairing: the Scrape Weaver account that approved it. */
+  user: WeaverUser | null;
   expiresAt: string;
+  createdAt: string;
+}
+
+export interface ConnectSessionCreated extends ConnectSession {
+  /** Pairing: the bearer for polling and cancelling this session (no API token exists yet). */
+  pollToken: string | null;
 }
 
 export interface CapabilityRunInput {
@@ -240,12 +304,6 @@ export interface ProxyResponse {
   body: string;
   /** `utf8` for text, `base64` for anything else. */
   bodyEncoding: "utf8" | "base64";
-}
-
-export interface SignInStarted {
-  run: { id: string; status: string; waitingFor: string | null };
-  /** Where the person watches the sign-in (and steps in for CAPTCHAs and codes). */
-  url: string;
 }
 
 export interface ScraperRunInput {
