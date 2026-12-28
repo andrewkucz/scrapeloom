@@ -15,13 +15,20 @@ import { QueueError } from "./jobs/queue.ts";
 export type ApiErrorExtra = Omit<ErrorBody["error"], "code" | "message">;
 
 export class ApiError extends Error {
+  readonly status: ContentfulStatusCode;
+  readonly code: WeaverErrorCode;
+  readonly extra: ApiErrorExtra;
+
   constructor(
-    readonly status: ContentfulStatusCode,
-    readonly code: WeaverErrorCode,
+    status: ContentfulStatusCode,
+    code: WeaverErrorCode,
     message: string,
-    readonly extra: ApiErrorExtra = {},
+    extra: ApiErrorExtra = {},
   ) {
     super(message);
+    this.status = status;
+    this.code = code;
+    this.extra = extra;
     this.name = "ApiError";
   }
 }

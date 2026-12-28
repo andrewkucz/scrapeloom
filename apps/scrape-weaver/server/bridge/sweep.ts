@@ -10,10 +10,13 @@ import { db } from "../db/database.ts";
 import { type BridgeRegistry, bridges, CLOSE_REVOKED } from "./registry.ts";
 
 export class BridgeSweeper {
+  readonly registry: BridgeRegistry;
   #timer: ReturnType<typeof setInterval> | undefined;
   #ticking = false;
 
-  constructor(readonly registry: BridgeRegistry = bridges) {}
+  constructor(registry: BridgeRegistry = bridges) {
+    this.registry = registry;
+  }
 
   start(intervalMs = 60_000): void {
     this.stop();

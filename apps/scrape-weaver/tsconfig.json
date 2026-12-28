@@ -16,6 +16,10 @@
     "moduleDetection": "force",
     "noEmit": true,
 
+    /* Production runs server/ with Node's type stripping, which can't handle enums,
+       namespaces or constructor parameter properties. */
+    "erasableSyntaxOnly": true,
+
     /* Linting */
     "noUnusedLocals": true,
     "noUnusedParameters": true,

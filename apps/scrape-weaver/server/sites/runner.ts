@@ -109,10 +109,12 @@ const gone = (e: unknown) =>
 
 /** Writes a run's progress as it happens, so the web app can follow along. */
 class RunRecorder {
+  readonly row: SiteRunRow;
   readonly log: SiteRunLogEntry[];
   readonly observations: Record<string, unknown>;
 
-  constructor(readonly row: SiteRunRow) {
+  constructor(row: SiteRunRow) {
+    this.row = row;
     this.log = JSON.parse(row.log) as SiteRunLogEntry[];
     this.observations = JSON.parse(row.observations) as Record<string, unknown>;
   }

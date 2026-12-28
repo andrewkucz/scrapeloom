@@ -103,8 +103,10 @@ export default defineConfig({
         cache: false,
       },
       // `vp run start` (production) imports the packages' built dist/, so build them first.
+      // `--paths null` type-checks against that dist/ too: the packages' sources may use syntax
+      // that `erasableSyntaxOnly` forbids here, since they're compiled.
       build: {
-        command: "tsc && vp build",
+        command: "tsc --paths null && vp build",
         dependsOn: [{ task: "build", from: "dependencies" }],
       },
     },

@@ -84,6 +84,8 @@ function helloInfo(hello: BridgeHello): BridgeHelloInfo {
 
 /** One connected bridge. `command` sends a command and resolves with the bridge's result. */
 export class BridgeConnection {
+  readonly identity: BridgeIdentity;
+  private readonly transport: BridgeTransport;
   readonly connectedAt = Date.now();
   hello: BridgeHello | null = null;
   /** Latest page per browser session, from the bridge's events. */
@@ -99,10 +101,12 @@ export class BridgeConnection {
   readonly #onHello?: (hello: BridgeHello) => void;
 
   constructor(
-    readonly identity: BridgeIdentity,
-    private readonly transport: BridgeTransport,
+    identity: BridgeIdentity,
+    transport: BridgeTransport,
     opts: BridgeConnectionOptions = {},
   ) {
+    this.identity = identity;
+    this.transport = transport;
     this.#onHello = opts.onHello;
     const every = opts.heartbeatMs ?? 25_000;
     if (every > 0) {

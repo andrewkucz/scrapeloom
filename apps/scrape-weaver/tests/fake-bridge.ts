@@ -9,11 +9,11 @@ export type Command = { op: string; session?: string } & Record<string, unknown>
 
 /** A failure the handler throws: answered as `{ok: false, error, code}`. */
 export class FakeBridgeError extends Error {
-  constructor(
-    message: string,
-    readonly code = "failed",
-  ) {
+  readonly code: string;
+
+  constructor(message: string, code = "failed") {
     super(message);
+    this.code = code;
   }
 }
 
