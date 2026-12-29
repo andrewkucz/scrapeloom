@@ -1,0 +1,500 @@
+/* The Studio's page picker: the page on the left, the choice on the right. */
+
+.dialog.dialog-full {
+  width: min(1560px, calc(100vw - 32px));
+  height: calc(100dvh - 32px);
+}
+
+.pk {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+.pk-message {
+  width: min(560px, 100%);
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.pk-address {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-address label {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.pk-row {
+  display: flex;
+  gap: 8px;
+}
+
+.pk-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- The page ------------------------------------------------------------ */
+
+.pk-page {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+}
+
+.pk-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Pages without a background expect white. */
+  background: #fff;
+  color-scheme: light;
+}
+
+.pk-frame iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+.pk-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  cursor: crosshair;
+  overscroll-behavior: contain;
+}
+
+.pk-canvas {
+  position: relative;
+  min-height: 100%;
+  overflow: hidden;
+}
+
+/* Fixed colours: these sit on someone else's page, whatever the theme. */
+.pk-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.pk-box.scope {
+  outline: 1px dashed rgba(79, 70, 229, 0.65);
+}
+
+.pk-box.match {
+  background: rgba(22, 163, 74, 0.2);
+  box-shadow: 0 0 0 1px rgba(22, 163, 74, 0.75);
+}
+
+.pk-box.hover {
+  background: rgba(79, 70, 229, 0.12);
+  box-shadow: 0 0 0 1.5px #4f46e5;
+}
+
+.pk-box.hover.outside {
+  background: rgba(100, 100, 110, 0.12);
+  box-shadow: 0 0 0 1px #777;
+}
+
+.pk-box.selected {
+  box-shadow:
+    0 0 0 2px #4f46e5,
+    0 0 0 4px rgba(255, 255, 255, 0.85);
+}
+
+.pk-status {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: #17171f;
+  color: #c9c7d3;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.pk-status code {
+  flex: none;
+  color: #fff;
+}
+
+.pk-status span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Data ------------------------------------------------------------------ */
+
+.pk-tree {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 12px;
+  font: 12.5px/1.5 var(--mono);
+}
+
+.pk-children {
+  margin-left: 9px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+
+.pk-branch.scope > .pk-node {
+  background: var(--accent-bg);
+}
+
+.pk-node {
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+}
+
+.pk-node.match {
+  background: var(--ok-bg);
+}
+
+.pk-node.selected {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.pk-tree .pk-twist,
+.pk-tree .pk-value,
+.pk-tree .pk-twist:hover,
+.pk-tree .pk-value:hover {
+  border: 0;
+  background: none;
+  font: inherit;
+}
+
+.pk-twist {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+}
+
+.pk-value {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  min-height: 24px;
+  padding: 2px 6px 2px 0;
+  text-align: left;
+}
+
+.pk-key {
+  flex: none;
+  color: var(--syn-key);
+}
+
+.pk-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.pk-preview.string {
+  color: var(--syn-string);
+}
+
+.pk-preview.number,
+.pk-preview.boolean {
+  color: var(--syn-literal);
+}
+
+@media (hover: hover) {
+  .pk-node:hover {
+    background: var(--accent-bg);
+  }
+}
+
+/* ---- The choice ------------------------------------------------------------ */
+
+.pk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow: auto;
+  padding: 14px;
+}
+
+.pk-panel p {
+  margin: 0;
+}
+
+.pk-search .search {
+  width: 100%;
+}
+
+.pk-results {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  margin-top: 6px;
+  overflow: auto;
+}
+
+.pk-panel .pk-hit {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  padding: 5px 8px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.pk-panel .pk-hit.active {
+  background: var(--accent-bg);
+}
+
+.pk-hit code,
+.pk-hit-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pk-hit code {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.pk-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 12.5px;
+}
+
+.pk-scope strong {
+  color: var(--text-h);
+}
+
+/* Stays in the page so it is read out, without leaving a gap. */
+.pk-live:empty {
+  position: absolute;
+}
+
+.pk-live:not(:empty) {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ok-bg);
+  font-size: 12.5px;
+}
+
+.pk-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pk-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  font-size: 12px;
+}
+
+.pk-trail button {
+  min-height: 24px;
+  padding: 1px 5px;
+  border: 0;
+  background: none;
+  font: 12px var(--mono);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.pk-trail button + button::before {
+  content: "›";
+  margin-right: 7px;
+  color: var(--muted);
+}
+
+.pk-trail button.active {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.pk-takes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pk-takes legend {
+  margin-bottom: 5px;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.pk-take {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.pk-take.active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.pk-take input {
+  grid-row: 1 / 3;
+  margin: 0;
+}
+
+.pk-take strong {
+  color: var(--text-h);
+}
+
+.pk-take > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.pk-finds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.pk-finds > code {
+  overflow-wrap: anywhere;
+}
+
+.pk-finds ul,
+.pk-added ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-finds li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ok);
+}
+
+.pk-name {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.pk-added {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.pk-added h3 {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.pk-added li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.pk-added li code {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-h);
+}
+
+.pk-added li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+@media (max-width: 860px) {
+  .dialog.dialog-full {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .pk {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .pk-page {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* iOS zooms into smaller text boxes. */
+  .pk-panel input:not([type="radio"]),
+  .pk-address input {
+    font-size: 16px;
+  }
+}

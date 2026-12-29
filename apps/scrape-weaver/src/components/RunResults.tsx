@@ -92,6 +92,73 @@ export function FieldsTable({ fields }: { fields: FieldReport[] }) {
   );
 }
 
+/** Field coverage, or every extracted value behind it. */
+export function FieldsPanel({
+  fields,
+  trace,
+  truncated,
+}: {
+  fields: FieldReport[];
+  trace: TraceEntry[] | undefined;
+  truncated?: boolean;
+}) {
+  const [view, setView] = useState<"coverage" | "trace">("coverage");
+  return (
+    <div className="stack">
+      <div>
+        <div className="segmented" role="group" aria-label="Show fields as">
+          <button
+            type="button"
+            className={view === "coverage" ? "active" : ""}
+            aria-pressed={view === "coverage"}
+            onClick={() => setView("coverage")}
+          >
+            Coverage
+          </button>
+          <button
+            type="button"
+            className={view === "trace" ? "active" : ""}
+            aria-pressed={view === "trace"}
+            onClick={() => setView("trace")}
+            title="Every value each field extracted, in order"
+          >
+            Trace
+          </button>
+        </div>
+      </div>
+      {view === "coverage" ? (
+        <FieldsTable fields={fields} />
+      ) : (
+        <TraceTable trace={trace} truncated={truncated} />
+      )}
+    </div>
+  );
+}
+
+/** What happened during the run: diagnostics, then requests. */
+export function LogPanel({
+  diagnostics,
+  requests,
+}: {
+  diagnostics: Diagnostic[];
+  requests: RequestRecord[];
+}) {
+  return (
+    <div className="stack">
+      {diagnostics.length > 0 && (
+        <section>
+          <h3>Diagnostics</h3>
+          <DiagnosticsList diagnostics={diagnostics} />
+        </section>
+      )}
+      <section>
+        <h3>Requests</h3>
+        <RequestsTable requests={requests} />
+      </section>
+    </div>
+  );
+}
+
 const TRACE_STATUSES = ["found", "missing", "default", "omitted"] as const;
 const MAX_TRACE_ROWS = 1500;
 

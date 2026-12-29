@@ -10,7 +10,7 @@ import { JobStatus } from "../components/JobStatus.tsx";
 import { NetworkPanel } from "../components/NetworkPanel.tsx";
 import { PreviewPanel, VerdictPill } from "../components/PreviewPanel.tsx";
 import { PayloadExplorer } from "../components/PayloadExplorer.tsx";
-import { useStoredState } from "../lib/storage.ts";
+import { load, useStoredState } from "../lib/storage.ts";
 import { useAiStatus } from "../lib/ai.ts";
 import { useJob } from "../lib/useJob.ts";
 
@@ -66,20 +66,20 @@ const EXAMPLES = [
   "https://hnrss.org/frontpage",
 ];
 
+/** Inspect and the Studio once shared the Studio's key: start from what was saved there. */
+const INITIAL_HEADERS = load<[string, string][]>("playground:headers", []);
+
 export function InspectView({
-  headers,
-  onHeadersChange,
   onOpen,
   onOpenDraft,
 }: {
-  headers: [string, string][];
-  onHeadersChange: (rows: [string, string][]) => void;
   onOpen: (open: OpenInStudio) => void;
   onOpenDraft: (draft: StudioDraft) => void;
 }) {
   const [input, setInput] = useState("");
   const [intent, setIntent] = useState("");
   const [showOptions, setShowOptions] = useState(false);
+  const [headers, setHeaders] = useStoredState("playground:inspectHeaders", INITIAL_HEADERS);
   const [fetchEndpoints, setFetchEndpoints] = useStoredState("playground:fetchEndpoints", true);
   const [limit, setLimit] = useStoredState("playground:limit", 12);
   const [recent, setRecent] = useStoredState<string[]>("playground:recent", []);
@@ -272,10 +272,8 @@ export function InspectView({
             </label>
           </div>
           <div className="field">
-            <span>
-              Request headers <span className="muted">(shared with the Studio)</span>
-            </span>
-            <HeadersEditor value={headers} onChange={onHeadersChange} />
+            <span>Request headers</span>
+            <HeadersEditor value={headers} onChange={setHeaders} />
           </div>
         </section>
       )}

@@ -38,6 +38,31 @@ export function toValues(
   return values;
 }
 
+interface DeclaredInputs {
+  inputs?: InputsSchema;
+  exampleInputs?: Record<string, unknown>;
+}
+
+/**
+ * Editor values after the definition changed: they follow its examples and
+ * drop inputs it no longer has, but keep what was typed over an example.
+ */
+export function followExamples(
+  values: InputValues,
+  before: DeclaredInputs,
+  after: DeclaredInputs,
+): InputValues {
+  const old = toValues(before.inputs, before.exampleInputs);
+  const next = toValues(after.inputs, after.exampleInputs);
+  const has = (definition: DeclaredInputs, examples: InputValues, name: string) =>
+    Object.hasOwn(definition.inputs?.properties ?? {}, name) || Object.hasOwn(examples, name);
+  for (const [name, value] of Object.entries(values)) {
+    const typed = value !== old[name];
+    if (typed && (has(after, next, name) || !has(before, old, name))) next[name] = value;
+  }
+  return next;
+}
+
 /** Inputs to send: blanks are left out, numbers and JSON are parsed. */
 export function fromValues(
   schema: InputsSchema | undefined,

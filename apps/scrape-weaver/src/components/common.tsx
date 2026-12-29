@@ -72,6 +72,14 @@ export function StatusBadge({ status }: { status: ScraperCheckStatus }) {
   );
 }
 
+/** A check status as a coloured dot, where a badge would be too loud. */
+export function StatusDot({ status }: { status: ScraperCheckStatus }) {
+  const label = `${status}: ${STATUS_HINTS[status]}`;
+  return (
+    <span className={`status-dot dot-${status}`} role="img" aria-label={label} title={label} />
+  );
+}
+
 /** A labelled 0–1 bar. */
 export function CoverageBar({ value }: { value: number }) {
   const pct = Math.round(value * 100);
@@ -159,8 +167,8 @@ export function Dialog({
   title: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
-  /** `large` fills most of the screen (editors, results); `form` fits its content. */
-  size?: "large" | "form";
+  /** `large` fills most of the screen (editors, results), `full` all of it; `form` fits its content. */
+  size?: "large" | "full" | "form";
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -175,7 +183,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={size === "form" ? "dialog dialog-form" : "dialog"}
+      className={size === "large" ? "dialog" : `dialog dialog-${size}`}
       // Escape: let React unmount the dialog rather than closing it natively.
       onCancel={(e) => {
         e.preventDefault();

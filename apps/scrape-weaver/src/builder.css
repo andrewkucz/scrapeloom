@@ -1,0 +1,823 @@
+/*
+ * The Studio's visual builder. Uses the tokens and controls from style.css;
+ * everything is under `.vb` or named `vb-…`.
+ */
+
+.vb {
+  /* Hidden labels are positioned: without this they would stretch the page, not this. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size;
+  padding: 0 16px 24px;
+  /* Room for the sticky header when an issue is scrolled to. */
+  scroll-padding-block: 16px;
+}
+
+.vb-unreadable {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 24px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.vb-unreadable strong {
+  color: var(--text-h);
+}
+
+/* ---- Sections ------------------------------------------------------------ */
+
+.vb-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 0;
+}
+
+.vb-section + .vb-section {
+  border-top: 1px solid var(--border);
+}
+
+.vb-section > h3 {
+  font-size: 14px;
+}
+
+.vb-fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: -6px 0;
+  text-align: left;
+}
+
+.vb button.vb-fold,
+.vb button.vb-fold:hover:not(:disabled) {
+  background: none;
+  padding: 6px 0;
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vb-fold-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.vb-fold-body,
+.vb-block,
+.vb-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vb-block {
+  gap: 8px;
+}
+
+.vb-block h4 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Controls ------------------------------------------------------------ */
+
+.vb-control {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.vb-control > label,
+.vb-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.vb-control > .segmented {
+  align-self: flex-start;
+}
+
+.vb input[type="text"],
+.vb select,
+.vb textarea {
+  width: 100%;
+  min-height: 32px;
+}
+
+.vb input[type="text"].mono,
+.vb textarea {
+  font-size: 12.5px;
+}
+
+.vb textarea {
+  display: block;
+  /* Grows with its text where the browser can; `rows` covers the others. */
+  field-sizing: content;
+  max-height: 220px;
+  resize: none;
+  overflow-wrap: anywhere;
+}
+
+.vb select {
+  padding-inline: 8px 4px;
+  text-overflow: ellipsis;
+}
+
+.vb ::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.vb [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* Hidden from view, still read out. */
+.vb-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.vb-hint {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.vb-issue {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.vb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.vb-section > .vb-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+}
+
+.vb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.vb-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.vb-link {
+  border: none;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.vb-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Lines a text toggle up with the text around it. */
+.vb-section > div > .vb-toggle {
+  margin-left: -9px;
+}
+
+.vb-chevron {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px 0 1px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  transition: transform 120ms ease-out;
+}
+
+.vb-chevron.open {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.vb-icon {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+.vb button.vb-danger:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.vb-add {
+  align-self: flex-start;
+}
+
+/* ---- Rows ---------------------------------------------------------------- */
+
+.vb-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vb-fields > ul,
+.vb-inputs,
+.vb-advanced,
+.vb-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.vb-fields > ul,
+.vb-inputs {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.vb-none {
+  padding: 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  text-align: center;
+}
+
+.vb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  min-width: 0;
+}
+
+.vb-field + .vb-field {
+  border-top: 1px solid var(--border);
+}
+
+.vb-field-head {
+  display: grid;
+  grid-template-columns: auto minmax(80px, 150px) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+
+.vb-name input[type="text"] {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.vb-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vb-line > .vb-grow,
+.vb-item-head > .vb-line,
+.vb-root > .vb-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Quiet until used: the selector next to it is what matters. */
+.vb-method {
+  flex: 0 1 auto;
+  max-width: 130px;
+}
+
+.vb .vb-method select {
+  field-sizing: content;
+  border-color: transparent;
+  background: var(--code-bg);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.vb .vb-method select:hover {
+  border-color: var(--border-strong);
+}
+
+.vb-take {
+  flex: none;
+  width: 104px;
+}
+
+.vb-attr {
+  flex: none;
+  width: 92px;
+}
+
+.vb-take select {
+  font-size: 12.5px;
+}
+
+.vb-selectors {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vb-selector {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.vb-selector > .vb-control {
+  flex: 1;
+}
+
+.vb-summary {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.vb-count {
+  flex: none;
+  padding: 7px 2px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.vb-field-toggle,
+.vb-item-head > .vb-toggle {
+  min-width: 28px;
+  min-height: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.vb button.vb-inside {
+  align-self: flex-start;
+  color: var(--danger);
+}
+
+.vb-found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding-left: 10px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.vb-sample {
+  color: var(--ok);
+}
+
+.vb-options {
+  gap: 14px;
+  margin: 4px 0 4px 6px;
+  padding: 6px 0 2px 14px;
+  border-left: 2px solid var(--border);
+}
+
+.vb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: -9px;
+}
+
+/* A part opened as code takes the row under its button. */
+.vb-wide {
+  flex-basis: 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+.vb-root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.vb-root > .vb-control {
+  flex: 0 1 190px;
+}
+
+.vb-root > .vb-grow {
+  flex: 1 1 280px;
+}
+
+/* ---- Alternatives and steps ---------------------------------------------- */
+
+.vb-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vb-item-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.vb-item-head > .vb-code {
+  flex: 1;
+}
+
+.vb-index {
+  flex: none;
+  min-width: 14px;
+  padding: 7px 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.vb-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vb-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 8px;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+}
+
+.vb-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.vb-step-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.vb-step > .vb-grid {
+  padding: 0 6px 8px 0;
+}
+
+.vb select.vb-add-step,
+.vb-fold-body > select {
+  align-self: flex-start;
+  width: auto;
+  max-width: 100%;
+}
+
+/* ---- Code and advanced parts --------------------------------------------- */
+
+.vb-code {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.vb-code-editor {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.vb-code-editor .code-editor {
+  height: 100%;
+}
+
+.vb-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 8px;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.vb-other-keys {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vb-other-keys strong {
+  margin-right: 4px;
+  color: var(--text-h);
+}
+
+.vb-other .vb-wide {
+  padding: 2px 6px 6px 0;
+}
+
+.vb-advanced > li {
+  padding: 8px 0;
+}
+
+.vb-advanced > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.vb-advanced-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.vb-advanced-head > code {
+  font-weight: 600;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.vb-advanced-head > .vb-hint {
+  flex: 1 1 160px;
+}
+
+.vb-advanced-head > .vb-advanced-actions {
+  order: 1;
+}
+
+.vb-advanced-head > .vb-wide {
+  order: 2;
+}
+
+/* ---- Around the builder, in the Studio ----------------------------------- */
+
+.undo-buttons {
+  display: inline-flex;
+}
+
+.builder-notice:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--info-bg);
+  font-size: 12.5px;
+}
+
+.builder-notice > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The page scrolls on small screens, not a box inside it. */
+@media (max-width: 960px) {
+  .studio .studio-editor.visual {
+    height: auto;
+  }
+}
+
+/* ---- Narrow -------------------------------------------------------------- */
+
+/* The name and its toggle share a line, and what finds the value goes under them. */
+@container (max-width: 520px) {
+  .vb-field-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .vb-field-head > .vb-line,
+  .vb-field-head > .vb-summary {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .vb-field-head > .vb-line,
+  .vb-item-head > .vb-line {
+    flex-wrap: wrap;
+  }
+
+  .vb-line > .vb-grow {
+    flex-basis: 160px;
+  }
+
+  .vb-options {
+    margin-left: 0;
+    padding-left: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  /* The buttons go on their own line instead of wrapping one by one. */
+  .studio .editor-toolbar {
+    gap: 6px 4px;
+  }
+
+  .studio .editor-toolbar > .spacer {
+    flex-basis: 100%;
+  }
+
+  /* iOS zooms into smaller text boxes. */
+  .vb input[type="text"],
+  .vb input[type="text"].mono,
+  .vb textarea,
+  .vb select,
+  .vb .vb-method select,
+  .vb-take select {
+    font-size: 16px;
+  }
+
+  .vb-take {
+    width: 124px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vb-chevron {
+    transition: none;
+  }
+}
+
+/* ---- Picking and dragging ------------------------------------------------- */
+
+button > .vb-pick-icon {
+  vertical-align: -2px;
+}
+
+.vb-pick svg {
+  display: block;
+  margin: auto;
+}
+
+.vb .vb-line > .vb-pick {
+  min-height: 32px;
+  color: var(--accent);
+}
+
+.vb-start {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--accent-bg);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  font-size: 13px;
+}
+
+.vb .vb-handle,
+.vb .vb-handle:hover:not(:disabled) {
+  position: relative;
+  min-width: 18px;
+  min-height: 32px;
+  margin-right: -4px;
+  background: none;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* A target a finger can hit, without taking the room. */
+.vb-handle::before {
+  content: "";
+  position: absolute;
+  inset: -6px -4px -6px -12px;
+}
+
+.vb-handle svg {
+  display: block;
+  margin: auto;
+}
+
+ul.reordering {
+  user-select: none;
+}
+
+ul.reordering > .vb-field:not(.dragged) {
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.vb-field.dragged {
+  position: relative;
+  z-index: 1;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 8px 24px -8px rgba(0, 0, 0, 0.3);
+}
+
+.vb-field.dragged .vb-handle {
+  cursor: grabbing;
+}
+
+.vb-field.settling {
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ul.reordering > .vb-field:not(.dragged),
+  .vb-field.settling {
+    transition: none;
+  }
+}
+
+/* ---- Examples --------------------------------------------------------------- */
+
+.dialog:has(.presets) {
+  height: auto;
+  max-height: calc(100dvh - 48px);
+}
+
+.dialog:has(.presets) .dialog-inner {
+  max-height: inherit;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.preset {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  text-align: left;
+  white-space: normal;
+}
+
+.preset .small-text {
+  margin-top: auto;
+}
+
+.preset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-h);
+}

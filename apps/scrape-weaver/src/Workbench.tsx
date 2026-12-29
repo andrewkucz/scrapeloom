@@ -3,7 +3,8 @@ import type { DefinitionFormat } from "../server/types.ts";
 import { Brand } from "./components/Brand.tsx";
 import { UserMenu } from "./components/UserMenu.tsx";
 import type { SessionUser } from "./lib/auth.ts";
-import { EMPTY_DEFINITION, toText } from "./lib/definitionText.ts";
+import { BLANK_DEFINITION } from "./lib/builder.ts";
+import { refreshStarter, toText } from "./lib/definitionText.ts";
 import { Link, navigate, useLocation } from "./lib/router.tsx";
 import { useStoredState } from "./lib/storage.ts";
 import { ExploreView } from "./views/ExploreView.tsx";
@@ -72,11 +73,16 @@ export function Workbench({ user }: { user: SessionUser }) {
     if (pathname === "/app/catalog") navigate("/app/explore/curated", { replace: true });
   }, [pathname]);
   const [draft, setDraft] = useStoredState<StudioDraft>("playground:draft", {
-    text: toText(EMPTY_DEFINITION, "json"),
+    text: toText(BLANK_DEFINITION, "json"),
     format: "json",
   });
+  useEffect(() => {
+    setDraft((current) => {
+      const text = refreshStarter(current.text, current.format);
+      return text === current.text ? current : { ...current, text };
+    });
+  }, [setDraft]);
   const [preset, setPreset] = useState<StudioPreset | null>(null);
-  const [headers, setHeaders] = useStoredState<[string, string][]>("playground:headers", []);
 
   const openInStudio = useCallback(
     ({ definition, url, inputs }: OpenInStudio) => {
@@ -132,21 +138,10 @@ export function Workbench({ user }: { user: SessionUser }) {
       <main className="main">
         {/* Views stay mounted so switching tabs keeps their results. */}
         <div hidden={view !== "inspect"} className="view">
-          <InspectView
-            headers={headers}
-            onHeadersChange={setHeaders}
-            onOpen={openInStudio}
-            onOpenDraft={openDraft}
-          />
+          <InspectView onOpen={openInStudio} onOpenDraft={openDraft} />
         </div>
         <div hidden={view !== "studio"} className="view">
-          <StudioView
-            draft={draft}
-            onDraftChange={setDraft}
-            preset={preset}
-            headers={headers}
-            onHeadersChange={setHeaders}
-          />
+          <StudioView draft={draft} onDraftChange={setDraft} preset={preset} />
         </div>
         {view === "scrapers" && (
           <div className="view">

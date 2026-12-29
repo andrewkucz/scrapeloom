@@ -1,7 +1,20 @@
+import type { DefinitionIssue } from "@scrapeloom/core";
 import { useQuery } from "@tanstack/react-query";
-import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from "react";
+import {
+  type Dispatch,
+  type KeyboardEvent,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { DefinitionFormat, ScraperDetail } from "../../server/types.ts";
 import { ApiError, errorDetails, isCancellation, validateDefinition } from "../api.ts";
+import type { EditOptions } from "../components/builder/context.ts";
+import { VisualBuilder } from "../components/builder/VisualBuilder.tsx";
+import { PresetsDialog } from "../components/PresetsDialog.tsx";
 import { LibraryDialog } from "../components/LibraryDialog.tsx";
 import { SaveDialog } from "../components/SaveDialog.tsx";
 import { Link } from "../lib/router.tsx";
@@ -20,32 +33,28 @@ import {
   HeadersEditor,
   headersRecord,
   plural,
-  StatusBadge,
+  StatusDot,
 } from "../components/common.tsx";
 import {
+  followExamples,
   fromValues,
   InputsForm,
   toValues,
   type InputsSchema,
   type InputValues,
 } from "../components/InputsForm.tsx";
-import {
-  DiagnosticsList,
-  FieldsTable,
-  HealthPanel,
-  OutputPanel,
-  RequestsTable,
-  TraceTable,
-} from "../components/RunResults.tsx";
+import { FieldsPanel, HealthPanel, LogPanel, OutputPanel } from "../components/RunResults.tsx";
 import {
   convert,
-  EMPTY_DEFINITION,
   parameterizeUrl,
   parseLoose,
   setProperty,
   toText,
 } from "../lib/definitionText.ts";
+import { BLANK_DEFINITION, fieldResult, type ResultPath, sameExtraction } from "../lib/builder.ts";
 import { useStoredState } from "../lib/storage.ts";
+import { type Edit, isObject, type JsonObject, type Path } from "../lib/textEdits.ts";
+import { useTextHistory } from "../lib/useTextHistory.ts";
 import { useDebounced } from "../lib/useDebounced.ts";
 import { useJob } from "../lib/useJob.ts";
 import { JobStatus } from "../components/JobStatus.tsx";
@@ -89,7 +98,9 @@ export interface StudioPreset {
   nonce: number;
 }
 
-type ResultTab = "output" | "fields" | "trace" | "diagnostics" | "requests" | "health";
+const NO_ISSUES: DefinitionIssue[] = [];
+
+type ResultTab = "output" | "fields" | "log" | "health";
 type InputMode = "inputs" | "url";
 
 interface LooseDefinition {
@@ -105,17 +116,17 @@ export function StudioView({
   draft,
   onDraftChange,
   preset,
-  headers,
-  onHeadersChange,
 }: {
   draft: StudioDraft;
   onDraftChange: Dispatch<SetStateAction<StudioDraft>>;
   preset: StudioPreset | null;
-  headers: [string, string][];
-  onHeadersChange: (rows: [string, string][]) => void;
 }) {
   const { text, format } = draft;
-  const setText = (next: string) => onDraftChange((current) => ({ ...current, text: next }));
+  const setText = useCallback(
+    (next: string) => onDraftChange((current) => ({ ...current, text: next })),
+    [onDraftChange],
+  );
+  const [view, setView] = useStoredState<"visual" | "code">("playground:studioView", "visual");
 
   // --- Parsing and validation -------------------------------------------------
   const loose = useMemo(() => {
@@ -156,8 +167,20 @@ export function StudioView({
   const [url, setUrl] = useState(definition?.exampleUrl ?? "");
   const name = definition?.name;
 
+  // Example inputs edited in the definition show up in the form, except over values typed there.
+  const formDefinition = useRef(definition);
+  useEffect(() => {
+    const before = formDefinition.current;
+    formDefinition.current = definition;
+    if (before && definition && before !== definition) {
+      setValues((current) => followExamples(current, before, definition));
+    }
+  }, [definition]);
+
   // A different definition: start from its examples, or from what another view handed over.
   const [appliedPreset, setAppliedPreset] = useState(preset?.nonce);
+  const [loads, setLoads] = useState(0);
+  const appliedLoads = useRef(loads);
   useEffect(() => {
     if (preset && preset.nonce !== appliedPreset) {
       setAppliedPreset(preset.nonce);
@@ -166,9 +189,13 @@ export function StudioView({
       setMode(preset.inputs || !preset.url ? "inputs" : "url");
       return;
     }
+    const loaded = appliedLoads.current !== loads;
+    appliedLoads.current = loads;
+    // Typing a new name in the visual builder is not another definition.
+    if (!loaded && view === "visual") return;
     setValues(toValues(definition?.inputs, definition?.exampleInputs));
     setUrl(definition?.exampleUrl ?? "");
-  }, [name, preset?.nonce]);
+  }, [name, preset?.nonce, loads]);
 
   const fillExamples = () => {
     setValues(toValues(definition?.inputs, definition?.exampleInputs));
@@ -182,19 +209,25 @@ export function StudioView({
     "shape",
   );
   const [minCoverage, setMinCoverage] = useStoredState<string>("playground:minCoverage", "");
+  const [headers, setHeaders] = useStoredState<[string, string][]>("playground:headers", []);
   const [showHeaders, setShowHeaders] = useState(false);
   const [tab, setTab] = useState<ResultTab>("output");
 
   const run = useJob("run", { onSuccess: () => setTab((t) => (t === "health" ? "output" : t)) });
   const check = useJob("check", { onSuccess: () => setTab("health") });
-  const startRun = () =>
-    run.mutate({
-      text,
-      format,
+  /** The definition the last run used, to tell which of its results still apply. */
+  const [ran, setRan] = useState<JsonObject>();
+  const runWith = useMemo(
+    () => ({
       ...(mode === "url" ? { url } : { inputs: fromValues(definition?.inputs, values) }),
       headers: headersRecord(headers),
-      trace,
-    });
+    }),
+    [mode, url, definition?.inputs, values, headers],
+  );
+  const startRun = () => {
+    setRan(isObject(loose) ? loose : undefined);
+    run.mutate({ text, format, ...runWith, trace });
+  };
   const startCheck = () =>
     check.mutate({
       text,
@@ -264,46 +297,134 @@ export function StudioView({
   const openSaved = async (id: string) => {
     const scraper = await getScraper(id);
     onDraftChange(draftFromScraper(scraper));
+    setLoads((n) => n + 1);
     setShowLibrary(false);
     setSaveError(null);
   };
 
   const parameterized = useMemo(() => parameterizeUrl(text, format), [text, format]);
 
+  // --- Visual builder ---------------------------------------------------------
+  const history = useTextHistory(text, format, setText);
+  const [notice, setNotice] = useState<{ message: string; undo?: () => void } | null>(null);
+  const [reveal, setReveal] = useState<{ pointer: string } | null>(null);
+  const { edit: editText, undo: undoText } = history;
+  const edit = useCallback(
+    (edits: readonly Edit[], options: EditOptions = {}) => {
+      const done = editText(edits, options.key);
+      setNotice(
+        !done
+          ? {
+              message:
+                "That can't be changed here without changing something else. Use the code view.",
+            }
+          : options.notice
+            ? { message: options.notice, undo: undoText }
+            : null,
+      );
+      return done;
+    },
+    [editText, undoText],
+  );
+  const step = (move: () => void) => {
+    move();
+    setNotice(null);
+  };
+  const [showPresets, setShowPresets] = useState(false);
+  /** Starts another definition, with a way back to unsaved work. */
+  const startFrom = (next: unknown, message: string) => {
+    const before = draft;
+    onDraftChange({ text: toText(next, format), format });
+    setLoads((n) => n + 1);
+    setMode("inputs");
+    setTab("output");
+    setSaveError(null);
+    run.cancel();
+    check.cancel();
+    setNotice(
+      unsaved && text.trim() !== "" && text !== toText(BLANK_DEFINITION, format)
+        ? {
+            message,
+            undo: () => {
+              onDraftChange(before);
+              setLoads((n) => n + 1);
+            },
+          }
+        : null,
+    );
+  };
+  const onEditorKeyDown = (e: KeyboardEvent) => {
+    if (view !== "visual" || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+    // Text boxes and code editors undo their own typing.
+    if (e.target instanceof Element && e.target.closest("input, textarea, .cm-editor")) return;
+    e.preventDefault();
+    step(e.shiftKey ? history.redo : history.undo);
+  };
+
   const report = run.data?.report;
+  const resultOf = useCallback(
+    (path: Path, result: ResultPath) =>
+      report && ran && isObject(loose) && sameExtraction(ran, loose, path)
+        ? fieldResult(report, result)
+        : undefined,
+    [report, ran, loose],
+  );
   const warnings = report?.diagnostics.filter((d) => d.level === "warning").length ?? 0;
 
   const resultTabs: [ResultTab, string, number | null][] = [
     ["output", "Output", null],
     ["fields", "Fields", report?.fields.length ?? null],
-    ["trace", "Trace", report?.trace?.length ?? null],
-    ["diagnostics", "Diagnostics", report?.diagnostics.length ?? null],
-    ["requests", "Requests", report?.requests.length ?? null],
+    ["log", "Log", report?.diagnostics.length ?? null],
     ["health", "Health", null],
   ];
 
   return (
     <div className="studio">
-      <section className="studio-editor panel">
+      <section
+        className={view === "visual" ? "studio-editor visual panel" : "studio-editor panel"}
+        onKeyDown={onEditorKeyDown}
+      >
         <div className="editor-toolbar">
-          <div className="segmented" role="group" aria-label="Definition format">
-            {(["json", "yaml"] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                className={format === f ? "active" : ""}
-                disabled={format !== f && loose === undefined}
-                title={
-                  format !== f && loose === undefined
-                    ? "Fix the syntax first"
-                    : `Edit as ${f.toUpperCase()}`
-                }
-                onClick={() => switchFormat(f)}
-              >
-                {f.toUpperCase()}
-              </button>
-            ))}
+          <div className="segmented" role="group" aria-label="Edit with">
+            <button
+              type="button"
+              className={view === "visual" ? "active" : ""}
+              aria-pressed={view === "visual"}
+              onClick={() => setView("visual")}
+            >
+              Visual
+            </button>
+            <button
+              type="button"
+              className={view === "code" ? "active" : ""}
+              aria-pressed={view === "code"}
+              onClick={() => setView("code")}
+              title="Edit the definition as JSON or YAML"
+            >
+              Code
+            </button>
           </div>
+          {view === "code" && (
+            <div className="segmented" role="group" aria-label="Definition format">
+              {(["json", "yaml"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className={format === f ? "active" : ""}
+                  aria-pressed={format === f}
+                  disabled={format !== f && loose === undefined}
+                  title={
+                    format !== f && loose === undefined
+                      ? "Fix the syntax first"
+                      : `Edit as ${f.toUpperCase()}`
+                  }
+                  onClick={() => switchFormat(f)}
+                >
+                  {f.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          )}
           <span className="definition-name">
             {draft.scraper ? (
               <Link to={`/app/scrapers/${draft.scraper.id}`} title="Open the scraper's page">
@@ -324,7 +445,27 @@ export function StudioView({
             )}
           </span>
           <span className="spacer" />
-          {parameterized !== undefined && (
+          {view === "visual" && (
+            <span className="undo-buttons">
+              <button
+                type="button"
+                className="ghost small"
+                disabled={!history.canUndo}
+                onClick={() => step(history.undo)}
+              >
+                Undo
+              </button>
+              <button
+                type="button"
+                className="ghost small"
+                disabled={!history.canRedo}
+                onClick={() => step(history.redo)}
+              >
+                Redo
+              </button>
+            </span>
+          )}
+          {view === "code" && parameterized !== undefined && (
             <button
               type="button"
               className="small"
@@ -363,9 +504,12 @@ export function StudioView({
           <button
             type="button"
             className="small"
-            onClick={() => onDraftChange({ text: toText(EMPTY_DEFINITION, format), format })}
+            onClick={() => startFrom(BLANK_DEFINITION, "Started a new scraper.")}
           >
             New
+          </button>
+          <button type="button" className="small" onClick={() => setShowPresets(true)}>
+            Examples…
           </button>
           <CopyButton text={text} />
         </div>
@@ -391,14 +535,44 @@ export function StudioView({
             </button>
           </div>
         )}
-        <CodeEditor
-          className="definition-editor"
-          value={text}
-          language={format}
-          onChange={setText}
-          issues={issues}
-          ariaLabel="Definition"
-        />
+        {view === "visual" ? (
+          <VisualBuilder
+            text={text}
+            format={format}
+            issues={validation.data?.issues ?? NO_ISSUES}
+            edit={edit}
+            resultOf={resultOf}
+            reveal={reveal}
+            onReplace={setText}
+            onOpenCode={() => setView("code")}
+            onOpenExamples={() => setShowPresets(true)}
+            runWith={runWith}
+          />
+        ) : (
+          <CodeEditor
+            className="definition-editor"
+            value={text}
+            language={format}
+            onChange={(next) => {
+              setText(next);
+              setNotice(null);
+            }}
+            issues={issues}
+            ariaLabel="Definition"
+          />
+        )}
+        <div className="builder-notice" role="status">
+          {notice && (
+            <>
+              <span>{notice.message}</span>
+              {notice.undo && (
+                <button type="button" className="small" onClick={() => step(notice.undo!)}>
+                  Undo
+                </button>
+              )}
+            </>
+          )}
+        </div>
         <div className={`validation-bar ${issues.length > 0 ? "has-issues" : ""}`}>
           {validation.isError ? (
             <span className="danger-text">
@@ -407,12 +581,21 @@ export function StudioView({
           ) : issues.length > 0 ? (
             <span className="danger-text">
               {plural(issues.length, "issue")}: {issues[0]!.message}
-              {issues[0]!.line !== undefined && ` (line ${issues[0]!.line})`}
+              {issues[0]!.line !== undefined && view === "code" && ` (line ${issues[0]!.line})`}
             </span>
           ) : validation.data ? (
             <span className="ok-text">✓ Valid definition</span>
           ) : (
             <span className="muted">Validating…</span>
+          )}
+          {view === "visual" && loose && validation.data?.issues[0]?.pointer && (
+            <button
+              type="button"
+              className="ghost small"
+              onClick={() => setReveal({ pointer: validation.data.issues[0]!.pointer })}
+            >
+              Show
+            </button>
           )}
           {stale && <span className="muted"> · checking…</span>}
           <span className="spacer" />
@@ -484,7 +667,7 @@ export function StudioView({
               {showHeaders ? "▴" : "▾"}
             </button>
           </div>
-          {showHeaders && <HeadersEditor value={headers} onChange={onHeadersChange} />}
+          {showHeaders && <HeadersEditor value={headers} onChange={setHeaders} />}
 
           <div className="run-actions">
             <button
@@ -541,16 +724,12 @@ export function StudioView({
                 {label}
                 {count !== null && count > 0 && (
                   <span
-                    className={
-                      key === "diagnostics" && warnings > 0 ? "chip-count warn" : "chip-count"
-                    }
+                    className={key === "log" && warnings > 0 ? "chip-count warn" : "chip-count"}
                   >
                     {count}
                   </span>
                 )}
-                {key === "health" && check.data && (
-                  <StatusBadge status={check.data.result.status} />
-                )}
+                {key === "health" && check.data && <StatusDot status={check.data.result.status} />}
               </button>
             ))}
             {report && <span className="muted run-time">{formatMs(report.durationMs)}</span>}
@@ -588,18 +767,27 @@ export function StudioView({
             ) : tab === "output" ? (
               <OutputPanel data={report.data} onUseAsExample={saveAsExample} />
             ) : tab === "fields" ? (
-              <FieldsTable fields={report.fields} />
-            ) : tab === "trace" ? (
-              <TraceTable trace={report.trace} truncated={report.traceTruncated} />
-            ) : tab === "diagnostics" ? (
-              <DiagnosticsList diagnostics={report.diagnostics} />
+              <FieldsPanel
+                fields={report.fields}
+                trace={report.trace}
+                truncated={report.traceTruncated}
+              />
             ) : (
-              <RequestsTable requests={report.requests} />
+              <LogPanel diagnostics={report.diagnostics} requests={report.requests} />
             )}
           </div>
         </div>
       </section>
 
+      {showPresets && (
+        <PresetsDialog
+          onPick={(preset) => {
+            setShowPresets(false);
+            startFrom(preset.definition, `Opened the example “${preset.title}”.`);
+          }}
+          onClose={() => setShowPresets(false)}
+        />
+      )}
       {showLibrary && (
         <LibraryDialog
           onOpen={(scraper) => void openSaved(scraper.id)}
