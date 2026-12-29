@@ -1,6 +1,6 @@
 {
   "name": "@scrapeloom/client",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "A typed client for the Scrape Weaver API: run site capabilities as a signed-in connection, send requests through a connection's session or OAuth token, connect OAuth accounts, and run saved scrapers.",
   "keywords": [
     "api-client",
