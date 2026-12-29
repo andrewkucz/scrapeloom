@@ -1,6 +1,6 @@
 {
   "name": "@scrapeloom/bridge",
-  "version": "1.5.0",
+  "version": "2.0.0",
   "description": "A browser on your own computer for Scrape Weaver: it signs in to your sites, records tasks and runs browser capabilities, so the server can reach what sits behind a sign-in without seeing what you type.",
   "keywords": [
     "bridge",
