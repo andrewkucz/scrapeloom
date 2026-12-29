@@ -15,6 +15,9 @@ const ConnectSignedOut = lazy(() =>
   import("./pages/Connect.tsx").then((m) => ({ default: m.ConnectSignedOut })),
 );
 
+// So does the API reference.
+const ApiDocs = lazy(() => import("./pages/ApiDocs.tsx").then((m) => ({ default: m.ApiDocs })));
+
 /** Old playground links (`/#/studio`) open the same view in the workbench. */
 function legacyHashRoute(): string | null {
   const name = window.location.hash.replace(/^#\/?/, "").split("?")[0] ?? "";
@@ -83,6 +86,13 @@ export function Root() {
   if (legacy) return <Redirect to={legacy} />;
 
   if (pathname === "/") return <Landing />;
+  if (pathname === "/docs" || pathname === "/docs/api") {
+    return (
+      <Suspense fallback={<Loading />}>
+        <ApiDocs />
+      </Suspense>
+    );
+  }
   if (pathname === "/sign-in") {
     return (
       <GuestOnly>

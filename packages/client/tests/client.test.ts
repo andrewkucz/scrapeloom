@@ -47,6 +47,29 @@ describe("createWeaverClient", () => {
     expect(await server.seen[1]!.json()).toEqual({ connection: "c1", input: { n: 1 } });
   });
 
+  it("lists scrapers by page, or all of them", async () => {
+    const server = fakeServer((req) =>
+      new URL(req.url).searchParams.get("cursor") === "c2"
+        ? json({ scrapers: [{ id: "b" }], nextCursor: null })
+        : json({ scrapers: [{ id: "a" }], nextCursor: "c2" }),
+    );
+    const weaver = createWeaverClient({
+      url: "https://weaver.test",
+      token: "t",
+      fetch: server.fetch,
+    });
+    const page = await weaver.scrapers.list({ limit: 1 });
+    expect(page).toEqual({ scrapers: [{ id: "a" }], nextCursor: "c2" });
+    const ids: string[] = [];
+    for await (const scraper of weaver.scrapers.listAll({ scope: "public" })) ids.push(scraper.id);
+    expect(ids).toEqual(["a", "b"]);
+    expect(server.seen.map((req) => new URL(req.url).search)).toEqual([
+      "?limit=1",
+      "?scope=public&limit=100",
+      "?scope=public&cursor=c2&limit=100",
+    ]);
+  });
+
   it("throws WeaverError with the API's code", async () => {
     const server = fakeServer(() =>
       json(

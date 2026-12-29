@@ -456,6 +456,7 @@ describe("scoped tokens", () => {
       ["/api/v1/sites", { body: { name: "x", startUrl: "https://x.example/" } }],
       ["/api/v1/oauth-apps", {}],
       [`/api/v1/oauth-apps/${w.app.slug}`, {}],
+      ["/api/v1/scrapers", {}],
       ["/api/v1/scrapers/anything/run", { body: {} }],
     ] as const) {
       const res = await as(path, init);

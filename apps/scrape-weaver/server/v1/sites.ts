@@ -43,12 +43,14 @@ async function scopedSites(c: Context<V1Env>, sites: Site[]): Promise<Site[]> {
   });
 }
 
+export const siteInput = siteCreateInput.omit({ signIn: true });
+
 export const v1Sites = new Hono<V1Env>()
   .get("/", async (c) => {
     const sites = await listSites(c.get("user").id, c.req.url);
     return c.json({ sites: await scopedSites(c, sites.map(publicSite)) });
   })
-  .post("/", personalOnly, jsonBody(siteCreateInput.omit({ signIn: true })), async (c) =>
+  .post("/", personalOnly, jsonBody(siteInput), async (c) =>
     c.json(publicSite(await createSite(c.get("user").id, c.req.valid("json"), c.req.url)), 201),
   )
   .get("/:site", async (c) => {

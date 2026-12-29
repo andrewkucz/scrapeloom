@@ -82,6 +82,9 @@ export const connectSessionInput = z.object({
   maxEffect: effect.optional(),
 }) satisfies z.ZodType<ConnectSessionInput>;
 
+/** `wait` is in seconds; clamped to 0–25 (`MAX_WAIT_SECONDS`). */
+export const connectSessionQuery = z.object({ wait: z.coerce.number().optional() });
+
 const unauthenticated = (message: string) => new ApiError(401, "UNAUTHENTICATED", message);
 
 /** Who may read or cancel a session: the token that made it, or its poll token. */
@@ -120,21 +123,16 @@ export const v1ConnectSessions = new Hono<V1Env>()
     c.header("Cache-Control", "no-store");
     return c.json(created, 201);
   })
-  .get(
-    "/:id",
-    // Seconds; clamped to 0–25 (`MAX_WAIT_SECONDS`).
-    queryOf(z.object({ wait: z.coerce.number().optional() })),
-    async (c) => {
-      const reader = await readerOf(c.req.header("authorization"));
-      const session = await readConnectSession(c.req.param("id"), reader, {
-        wait: c.req.valid("query").wait,
-        signal: c.req.raw.signal,
-        requestUrl: c.req.url,
-      });
-      c.header("Cache-Control", "no-store");
-      return c.json(session);
-    },
-  )
+  .get("/:id", queryOf(connectSessionQuery), async (c) => {
+    const reader = await readerOf(c.req.header("authorization"));
+    const session = await readConnectSession(c.req.param("id"), reader, {
+      wait: c.req.valid("query").wait,
+      signal: c.req.raw.signal,
+      requestUrl: c.req.url,
+    });
+    c.header("Cache-Control", "no-store");
+    return c.json(session);
+  })
   .delete("/:id", async (c) => {
     const reader = await readerOf(c.req.header("authorization"));
     return c.json(await cancelConnectSession(c.req.param("id"), reader, c.req.url));

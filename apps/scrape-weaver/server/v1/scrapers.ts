@@ -1,20 +1,79 @@
-/** `/api/v1/scrapers`: run saved scrapers, optionally as a connection (personal tokens only). */
-import type { ScraperRunResult, WeaverErrorCode } from "@scrapeloom/client";
+/**
+ * `/api/v1/scrapers`: list saved scrapers, and run them, optionally as a connection (personal
+ * tokens only).
+ */
+import type {
+  JsonSchema,
+  SavedScraper,
+  ScraperPage,
+  ScraperRunResult,
+  WeaverErrorCode,
+} from "@scrapeloom/client";
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
-import { ApiError, jsonBody, notFound } from "../api-error.ts";
+import { ApiError, badRequest, jsonBody, notFound, queryOf } from "../api-error.ts";
 import { ownedConnection } from "../connections/store.ts";
 import { db } from "../db/database.ts";
 import { queue } from "../jobs/index.ts";
 import { oauthCredentialFor } from "../oauth/flow.ts";
 import type { ApiRunInput } from "../scrapers/connected-run.ts";
+import { listPage } from "../scrapers/store.ts";
 import { sessionFor } from "../sites/sessions.ts";
 import type { RunResult, SerializedError } from "../types.ts";
+import { isoOf, PAGES, pageUrl } from "../urls.ts";
 import type { V1Env } from "./auth.ts";
 import { personalOnly } from "./scope.ts";
 
-const runInput = z.object({
+export const scraperListInput = z
+  .object({
+    scope: z.enum(["mine", "public"]).default("mine"),
+    visibility: z.enum(["private", "unlisted", "public"]).optional(),
+    q: z.string().max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    cursor: z.string().min(1).max(200).optional(),
+  })
+  .refine((query) => query.scope === "mine" || query.visibility === undefined, {
+    path: ["visibility"],
+    message: 'Only with scope "mine"',
+  });
+
+/** A cursor names the last scraper of a page: base64url of `<createdAt>:<id>`. */
+const cursorOf = (last: { createdAt: number; id: string }) =>
+  Buffer.from(`${last.createdAt}:${last.id}`).toString("base64url");
+
+function parseCursor(cursor: string): { createdAt: number; id: string } {
+  const match = /^(\d{1,15}):([\w-]+)$/.exec(Buffer.from(cursor, "base64url").toString());
+  if (!match) {
+    throw badRequest("The request is invalid", [
+      { path: "cursor", message: "Not a cursor from this endpoint" },
+    ]);
+  }
+  return { createdAt: Number(match[1]), id: match[2]! };
+}
+
+type Listed = Awaited<ReturnType<typeof listPage>>["scrapers"][number];
+
+const toSavedScraper = (row: Listed, requestUrl: string): SavedScraper => ({
+  id: row.id,
+  slug: row.slug,
+  title: row.title,
+  description: row.description,
+  visibility: row.visibility,
+  owner: row.owner,
+  mine: row.mine,
+  inputs: row.inputs as JsonSchema | null,
+  urlPatterns: row.urlPatterns,
+  sourceHost: row.sourceHost,
+  tags: row.tags,
+  revision: row.revision,
+  lastCheck: row.lastCheck ? { status: row.lastCheck.status, at: isoOf(row.lastCheck.at) } : null,
+  url: pageUrl(PAGES.scraper(row.id), requestUrl),
+  createdAt: isoOf(row.createdAt),
+  updatedAt: isoOf(row.updatedAt),
+});
+
+export const scraperRunInput = z.object({
   inputs: z.record(z.string(), z.unknown()).optional(),
   url: z.string().trim().min(1).max(8_000).optional(),
   connection: z.string().min(1).max(100).optional(),
@@ -66,7 +125,19 @@ export function runError(error: SerializedError): ApiError {
 /** Personal tokens only: a scraper's definition decides where requests go, outside any grant. */
 export const v1Scrapers = new Hono<V1Env>()
   .use(personalOnly)
-  .post("/:id/run", jsonBody(runInput), async (c) => {
+  .get("/", queryOf(scraperListInput), async (c) => {
+    const { cursor, ...query } = c.req.valid("query");
+    const { scrapers, more } = await listPage(c.get("user").id, {
+      ...query,
+      ...(cursor ? { after: parseCursor(cursor) } : {}),
+    });
+    const page: ScraperPage = {
+      scrapers: scrapers.map((row) => toSavedScraper(row, c.req.url)),
+      nextCursor: more ? cursorOf(scrapers.at(-1)!) : null,
+    };
+    return c.json(page);
+  })
+  .post("/:id/run", jsonBody(scraperRunInput), async (c) => {
     const user = c.get("user");
     const id = c.req.param("id");
     const body = c.req.valid("json");

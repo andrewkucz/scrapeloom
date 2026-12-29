@@ -306,6 +306,61 @@ export interface ProxyResponse {
   bodyEncoding: "utf8" | "base64";
 }
 
+/** A saved scraper: yours, or one someone on this server made public. */
+export interface SavedScraper {
+  id: string;
+  /** Unique per owner. Your own scrapers run by id or slug, others' by id. */
+  slug: string;
+  title: string;
+  description: string;
+  /** `private`: only its owner. `unlisted`: anyone with the link. `public`: listed for everyone. */
+  visibility: "private" | "unlisted" | "public";
+  owner: { id: string; name: string };
+  /** Whether it's yours. */
+  mine: boolean;
+  /** JSON Schema of the `inputs` a run takes; null when it takes none. */
+  inputs: JsonSchema | null;
+  /** Page URLs it accepts as a run's `url`. */
+  urlPatterns: string[];
+  /** The host it reads from, when that's fixed. */
+  sourceHost: string | null;
+  tags: string[];
+  /** Goes up each time its definition changes. */
+  revision: number;
+  /** The latest health check; null when it was never checked. */
+  lastCheck: {
+    status: "ok" | "degraded" | "broken" | "blocked" | "unreachable" | "invalid";
+    at: string;
+  } | null;
+  /** The scraper's page in Scrape Weaver. */
+  url: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ScraperFilter {
+  /** `mine` (default): your scrapers. `public`: everyone's public ones, yours included. */
+  scope?: "mine" | "public";
+  /** Only with this visibility. Not with `scope: "public"`. */
+  visibility?: SavedScraper["visibility"];
+  /** Matches the title, description, slug, host and tags. */
+  q?: string;
+}
+
+export interface ScraperListInput extends ScraperFilter {
+  /** Scrapers per page, 1 to 100. Default 50. */
+  limit?: number;
+  /** The previous page's `nextCursor`. Keep the other parameters the same. */
+  cursor?: string;
+}
+
+/** Newest first, by when they were created. */
+export interface ScraperPage {
+  scrapers: SavedScraper[];
+  /** Pass it as `cursor` for the next page; null on the last one. */
+  nextCursor: string | null;
+}
+
 export interface ScraperRunInput {
   inputs?: Record<string, unknown>;
   /** A page URL, turned into inputs by the definition. */

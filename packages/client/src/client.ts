@@ -22,6 +22,10 @@ import type {
   OAuthApp,
   ProxyRequest,
   ProxyResponse,
+  SavedScraper,
+  ScraperFilter,
+  ScraperListInput,
+  ScraperPage,
   ScraperRunInput,
   ScraperRunResult,
   Site,
@@ -133,6 +137,12 @@ export function createWeaverClient(options: WeaverClientOptions) {
     return s ? `?${s}` : "";
   };
 
+  const listScrapers = ({ limit, ...input }: ScraperListInput = {}) =>
+    call<ScraperPage>(
+      "GET",
+      `/scrapers${query({ ...input, limit: limit === undefined ? undefined : String(limit) })}`,
+    );
+
   return {
     /** Who the token acts for. */
     me: () => call<Me>("GET", "/me"),
@@ -234,6 +244,17 @@ export function createWeaverClient(options: WeaverClientOptions) {
     },
 
     scrapers: {
+      /** One page of your scrapers, or of everyone's public ones (`scope: "public"`). */
+      list: listScrapers,
+      /** Every scraper the filter matches, fetching pages as they're needed. */
+      async *listAll(filter: ScraperFilter = {}): AsyncGenerator<SavedScraper, void, undefined> {
+        let cursor: string | undefined;
+        do {
+          const page = await listScrapers({ ...filter, limit: 100, cursor });
+          yield* page.scrapers;
+          cursor = page.nextCursor ?? undefined;
+        } while (cursor);
+      },
       /** Runs a saved scraper, optionally as a site connection. */
       run: (id: string, input: ScraperRunInput = {}) =>
         call<ScraperRunResult>("POST", `/scrapers/${enc(id)}/run`, input),

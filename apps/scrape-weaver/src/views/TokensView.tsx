@@ -46,7 +46,10 @@ export function TokensView() {
       </section>
 
       <section className="panel stack">
-        <h2>Using the API</h2>
+        <div className="section-row">
+          <h2>Using the API</h2>
+          <Link to="/docs/api">API reference →</Link>
+        </div>
         <p className="muted">
           Send the token as a bearer token to <code>{origin}/api/v1</code>. Answers are plain JSON;
           errors are <code>{"{ error: { code, message } }"}</code>.

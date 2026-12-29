@@ -4,10 +4,11 @@
  */
 import { matchDefinitionUrl, type ScraperDefinition } from "@scrapeloom/core";
 import { parseDefinition } from "@scrapeloom/core/yaml";
-import { sql, type Selectable } from "kysely";
+import { type ExpressionBuilder, sql, type Selectable } from "kysely";
 import { db } from "../db/database.ts";
 import type {
   CheckMode,
+  Database,
   DefinitionFormat,
   Scraper,
   ScraperTable,
@@ -178,28 +179,76 @@ export async function listMine(ownerId: string): Promise<ScraperSummary[]> {
   return summaries;
 }
 
-/** Public scrapers from everyone, newest first; `q` matches title, description, slug, host and tags. */
+/** Whether a scraper's title, description, slug, host or tags contain `q`. */
+function matchesText(eb: ExpressionBuilder<Database, "scraper">, q: string) {
+  const like = `%${q
+    .trim()
+    .toLowerCase()
+    .replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return eb.or(
+    (
+      [
+        "scraper.title",
+        "scraper.description",
+        "scraper.slug",
+        "scraper.sourceHost",
+        "scraper.tags",
+      ] as const
+    ).map((column) => eb(sql`lower(${sql.ref(column)})`, "like", sql`${like} escape '\\'`)),
+  );
+}
+
+/** Public scrapers from everyone, newest first; `q` as in `matchesText`. */
 export async function listPublic(viewerId: string, q = "", limit = 100): Promise<ScraperSummary[]> {
   let query = withOwner().where("scraper.visibility", "=", "public");
-  const needle = q.trim().toLowerCase();
-  if (needle) {
-    const like = `%${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    query = query.where((eb) =>
-      eb.or(
-        (
-          [
-            "scraper.title",
-            "scraper.description",
-            "scraper.slug",
-            "scraper.sourceHost",
-            "scraper.tags",
-          ] as const
-        ).map((column) => eb(sql`lower(${sql.ref(column)})`, "like", sql`${like} escape '\\'`)),
-      ),
-    );
-  }
+  if (q.trim()) query = query.where((eb) => matchesText(eb, q));
   const rows = await query.orderBy("scraper.updatedAt", "desc").limit(limit).execute();
   return rows.map((row) => summarize(row, viewerId));
+}
+
+export interface PageQuery {
+  scope: "mine" | "public";
+  visibility?: Visibility;
+  q?: string;
+  limit: number;
+  /** The last scraper of the previous page. */
+  after?: { createdAt: number; id: string };
+}
+
+/**
+ * One page of the viewer's scrapers, or of everyone's public ones, for the public API. Ordered
+ * by creation, which never changes: a scraper saved between two pages is neither skipped nor
+ * repeated.
+ */
+export async function listPage(viewerId: string, page: PageQuery) {
+  const { scope, visibility, q, limit, after } = page;
+  let query =
+    scope === "public"
+      ? withOwner().where("scraper.visibility", "=", "public")
+      : withOwner().where("scraper.ownerId", "=", viewerId);
+  if (visibility) query = query.where("scraper.visibility", "=", visibility);
+  if (q?.trim()) query = query.where((eb) => matchesText(eb, q));
+  if (after) {
+    query = query.where((eb) =>
+      eb.or([
+        eb("scraper.createdAt", "<", after.createdAt),
+        eb.and([eb("scraper.createdAt", "=", after.createdAt), eb("scraper.id", "<", after.id)]),
+      ]),
+    );
+  }
+  // One more than asked, to know whether there's a next page.
+  const rows = await query
+    .orderBy("scraper.createdAt", "desc")
+    .orderBy("scraper.id", "desc")
+    .limit(limit + 1)
+    .execute();
+  return {
+    scrapers: rows.slice(0, limit).map((row) => ({
+      ...summarize(row, viewerId),
+      inputs: parseJson<Partial<ScraperDefinition>>(row.definition, {}).inputs ?? null,
+    })),
+    more: rows.length > limit,
+  };
 }
 
 export async function getDetail(id: string, viewerId: string): Promise<ScraperDetail> {

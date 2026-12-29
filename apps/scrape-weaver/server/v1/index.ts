@@ -11,6 +11,7 @@ import { type V1Env, v1Auth } from "./auth.ts";
 import { v1ConnectSessions } from "./connect-sessions.ts";
 import { v1Connections } from "./connections.ts";
 import { v1Grant } from "./grant.ts";
+import { openApiJson } from "./openapi.ts";
 import { v1OAuthApps } from "./oauth-apps.ts";
 import { v1Scrapers } from "./scrapers.ts";
 import { v1Sites } from "./sites.ts";
@@ -24,6 +25,11 @@ export const v1 = new Hono<V1Env>()
     }),
   )
   .onError((error, c) => v1Error(c, error))
+  // Public, and readable from any page, so API tools can import it.
+  .get("/openapi.json", (c) => {
+    c.header("Access-Control-Allow-Origin", "*");
+    return c.body(openApiJson(c.req.url), 200, { "content-type": "application/json" });
+  })
   // Authenticates on its own: pairing needs no token, and poll tokens only read their session.
   .route("/connect-sessions", v1ConnectSessions)
   .use(v1Auth)

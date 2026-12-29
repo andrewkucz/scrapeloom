@@ -85,6 +85,9 @@ export function UserMenu({ user }: { user: SessionUser }) {
           >
             Bridge
           </Link>
+          <Link role="menuitem" className="menu-item" to="/docs/api" onClick={() => setOpen(false)}>
+            API reference
+          </Link>
           <Link role="menuitem" className="menu-item" to="/" onClick={() => setOpen(false)}>
             Home
           </Link>

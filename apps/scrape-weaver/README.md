@@ -18,6 +18,7 @@ The dev server resolves `@scrapeloom/core`, `definitions`, `sites` and `client` 
 | Path                                         | What it is                                                                   |
 | -------------------------------------------- | ---------------------------------------------------------------------------- |
 | `/`                                          | Landing page                                                                 |
+| `/docs/api`                                  | The API reference: every `/api/v1` endpoint, with examples (no sign-in)      |
 | `/sign-in`, `/sign-up`                       | Email and password; sign-up only works for addresses on the list             |
 | `/app/inspect`, `/app/studio`                | The workbench (signed in only). Old `/#/studio` links redirect here          |
 | `/app/scrapers`, `/app/scrapers/:id`         | Your saved scrapers and their health, and one scraper's page                 |
@@ -122,7 +123,7 @@ Every request to another site goes through a job queue, so a burst of users can'
 
 ## The API
 
-`/api/v1` is for other apps. There are two kinds of API token, both `swk_…`:
+`/api/v1` is for other apps. Every server has the full reference at `/docs/api`; its content is `server/v1/reference.ts`, and a test fails when a route is missing from it. The same content makes the OpenAPI 3.1 document at `/api/v1/openapi.json` (no token needed), for API tools and client generators. There are two kinds of API token, both `swk_…`:
 
 - **Personal** tokens act as you, with everything you can reach. Make one in Settings › API tokens (it's shown once). Use them for your own scripts.
 - **Scoped** tokens are what an app gets by pairing with your account ([Connect sessions](#connect-sessions)). They use only the connections you granted, up to an effect (`read`, `write` or `destructive`), and can't add, change or delete anything. See and revoke them under Settings › Connected apps.
@@ -160,6 +161,7 @@ const fetch = connectionFetch(weaver, login.id);
 | `GET /sites/:site/capabilities`                                 | A site's active capabilities                                                     |
 | `POST /sites/:site/capabilities/:key/run`                       | Runs one as a login (`{connection, input?}`)                                     |
 | `GET /oauth-apps`; `GET /oauth-apps/:app`                       | Personal tokens: OAuth apps (by id or slug); the client secret is never returned |
+| `GET /scrapers`                                                 | Personal tokens: your scrapers, or public ones (`?scope=public`), in pages       |
 | `POST /scrapers/:id/run`                                        | Personal tokens: runs a saved scraper (`{inputs?, url?, connection?}`)           |
 
 A scoped token sees only its granted connections (any other id answers 404) and the sites they belong to; anything it may not do answers 403 `NOT_ALLOWED`, and so does a capability above its effect. A capability's effect is the stronger of what it declares and what its request implies (a `POST` is at least `write`), and saving one raises it to that. The proxy judges methods the same way: `GET` and `HEAD` read, `DELETE` is `destructive`, every other method writes (and `X-HTTP-Method-Override` and its variants are dropped). `POST /connections/:id/token` hands a granted OAuth account's access token to the app itself, and what the app does with it directly is up to the provider, not these limits.

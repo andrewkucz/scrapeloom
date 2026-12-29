@@ -40,6 +40,7 @@ export const PAGES = {
   connections: "/app/connections",
   connection: (id: string) => `/app/connections/${encodeURIComponent(id)}`,
   site: (id: string) => `/app/sites/${encodeURIComponent(id)}`,
+  scraper: (id: string) => `/app/scrapers/${encodeURIComponent(id)}`,
   bridge: "/app/settings/bridge",
   tokens: "/app/settings/tokens",
   connectedApps: "/app/settings/connected-apps",

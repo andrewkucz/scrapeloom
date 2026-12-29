@@ -23,6 +23,7 @@ export function SiteLayout({
             <nav className="site-nav" aria-label="Site">
               <a href="/#features">Features</a>
               <a href="/#how-it-works">How it works</a>
+              <Link to="/docs/api">API</Link>
               <a href="https://github.com/andrewkucz/scrapeloom" target="_blank" rel="noreferrer">
                 ScrapeLoom ↗
               </a>
@@ -59,7 +60,9 @@ export function SiteLayout({
             </a>
             , the standards-first toolkit for declarative web data extraction.
           </span>
-          <span className="muted">Invite-only. MIT licensed.</span>
+          <span className="muted">
+            <Link to="/docs/api">API reference</Link> · Invite-only. MIT licensed.
+          </span>
         </div>
       </footer>
     </div>

@@ -96,7 +96,14 @@ Wait for each one as above (`pollToken` isn't needed when you have a token). `co
 
 - **Check sessions.** `connections.check(id)` checks whether a login's session still works.
 
-- **Run saved scrapers** (personal tokens). `scrapers.run(id, { inputs, connection })`.
+- **Find and run saved scrapers** (personal tokens). `scrapers.list()` answers one page of yours, or of everyone's public ones with `scope: "public"`. `scrapers.listAll()` goes through every page:
+
+  ```ts
+  for await (const scraper of weaver.scrapers.listAll({ q: "orders" })) {
+    console.log(scraper.slug, scraper.inputs); // `inputs` is a JSON Schema
+  }
+  const { data } = await weaver.scrapers.run("orders", { inputs: { page: 1 } });
+  ```
 
 ## Errors
 
