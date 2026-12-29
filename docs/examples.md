@@ -1234,7 +1234,7 @@ The URL a person copies from the browser maps onto the API the definition actual
 ## 34. A definition in YAML
 
 ```yaml
-# yaml-language-server: $schema=https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json
+# yaml-language-server: $schema=https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json
 name: job-board
 description: Open positions for one team, newest first.
 inputs:

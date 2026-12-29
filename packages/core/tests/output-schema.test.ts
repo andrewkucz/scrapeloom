@@ -362,7 +362,7 @@ describe("definition format version", () => {
     expect(definitionFormatVersion(null)).toBeUndefined();
   });
 
-  test("current, unversioned, and foreign $schema URLs are valid", () => {
+  test("current, version 1, unversioned, and foreign $schema URLs are valid", () => {
     for (const $schema of [
       DEFINITION_SCHEMA_URL,
       unpkg("1.0.0"),
@@ -374,9 +374,9 @@ describe("definition format version", () => {
   });
 
   test("newer and older format versions are rejected with a clear issue", async () => {
-    const newer = validateDefinition({ ...scraper, $schema: unpkg("2") });
+    const newer = validateDefinition({ ...scraper, $schema: unpkg("3") });
     expect(newer).toEqual([{ pointer: "/$schema", message: expect.any(String) }]);
-    expect(newer[0]!.message).toContain("format version 2");
+    expect(newer[0]!.message).toContain("format version 3");
     expect(newer[0]!.message).toContain("Upgrade @scrapeloom/core");
 
     const older = validateDefinition({ ...scraper, $schema: unpkg("0.3.0") });
@@ -384,7 +384,7 @@ describe("definition format version", () => {
     expect(older[0]!.message).toContain(DEFINITION_SCHEMA_URL);
 
     const { fetch, calls } = fixtureFetch({});
-    const error = await failure(run({ ...scraper, $schema: unpkg("2") }, { fetch }));
+    const error = await failure(run({ ...scraper, $schema: unpkg("3") }, { fetch }));
     expect(error).toBeInstanceOf(ScraperDefinitionError);
     expect(calls).toHaveLength(0);
   });

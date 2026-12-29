@@ -5,16 +5,16 @@
  * `$schema` URL, the JSON Schema way of naming the vocabulary a document
  * uses (as `https://json-schema.org/draft/2020-12/schema` does for schemas).
  * The version is the major version of `@scrapeloom/core` in the URL:
- * `https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json`.
+ * `https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json`.
  * The format only changes incompatibly in a major release, so stored
  * definitions can be recognized and migrated by later majors.
  */
 
-/** The definition format version this release reads (the major version of `@scrapeloom/core`). */
-export const DEFINITION_FORMAT_VERSION = 1;
+/** The current definition format version (the major version of `@scrapeloom/core`). */
+export const DEFINITION_FORMAT_VERSION = 2;
 
-/** The definition format versions this release can run. */
-const SUPPORTED_VERSIONS: readonly number[] = [DEFINITION_FORMAT_VERSION];
+/** The definition format versions this release can run. Format 2 is format 1 unchanged. */
+const SUPPORTED_VERSIONS: readonly number[] = [1, DEFINITION_FORMAT_VERSION];
 
 /**
  * The `$schema` URL for definitions written in the current format. Stamp it
@@ -34,7 +34,7 @@ export const DEFINITION_SCHEMA_URL = `https://unpkg.com/@scrapeloom/core@${DEFIN
  *
  * @example
  * ```ts
- * definitionFormatVersion({ $schema: "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json" }); // 1
+ * definitionFormatVersion({ $schema: "https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json" }); // 2
  * ```
  */
 export function definitionFormatVersion(definition: unknown): number | undefined {
