@@ -1,8 +1,10 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { InspectRequest, NetworkResult, Payload, RequestSpec } from "../../server/types.ts";
 import { errorDetails, isCancellation } from "../api.ts";
 import type { OpenInStudio } from "../Workbench.tsx";
 import type { StudioDraft } from "./StudioView.tsx";
+import { AiButton, AiIcon, AiUsage } from "../components/Ai.tsx";
 import { AiPanel } from "../components/AiPanel.tsx";
 import { ErrorBox, formatMs, HeadersEditor, headersRecord, plural } from "../components/common.tsx";
 import { Detected, Suggestions } from "../components/InspectReport.tsx";
@@ -11,7 +13,7 @@ import { NetworkPanel } from "../components/NetworkPanel.tsx";
 import { PreviewPanel, VerdictPill } from "../components/PreviewPanel.tsx";
 import { PayloadExplorer } from "../components/PayloadExplorer.tsx";
 import { load, useStoredState } from "../lib/storage.ts";
-import { useAiStatus } from "../lib/ai.ts";
+import { AI_STATUS_KEY, useAi } from "../lib/ai.ts";
 import { useJob } from "../lib/useJob.ts";
 
 type Tab = "suggestions" | "ai" | "preview" | "detected" | "network" | "payloads";
@@ -66,13 +68,35 @@ const EXAMPLES = [
   "https://hnrss.org/frontpage",
 ];
 
+/** Prompts to start from: a page, and what to ask for. */
+const AI_EXAMPLES = [
+  {
+    label: "Front page stories",
+    url: "https://news.ycombinator.com/",
+    intent: "the stories with title, link, points, author and number of comments",
+  },
+  {
+    label: "An article's outline",
+    url: "https://en.wikipedia.org/wiki/Web_scraping",
+    intent: "the title, the first paragraph and the section headings",
+  },
+  {
+    label: "Repository facts",
+    url: "https://github.com/andrewkucz/scrapeloom",
+    intent: "the description, stars, main language and latest release",
+  },
+];
+
 /** Inspect and the Studio once shared the Studio's key: start from what was saved there. */
 const INITIAL_HEADERS = load<[string, string][]>("playground:headers", []);
 
 export function InspectView({
+  aiRequest,
   onOpen,
   onOpenDraft,
 }: {
+  /** Counts the times another view sent the user here to build with AI. */
+  aiRequest: number;
   onOpen: (open: OpenInStudio) => void;
   onOpenDraft: (draft: StudioDraft) => void;
 }) {
@@ -99,7 +123,21 @@ export function InspectView({
   });
   const capture = useJob("network");
   const ai = useJob("generate");
-  const aiStatus = useAiStatus();
+  const { enabled: aiEnabled, loading: aiLoading, left: aiLeft } = useAi();
+  /** A generation is running, or its result or error is there to see. */
+  const aiActive =
+    ai.isPending || ai.data !== undefined || (ai.isError && !isCancellation(ai.error));
+  const urlInput = useRef<HTMLInputElement>(null);
+  const intentInput = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
+  // A generation that started or ended changes how many are left today.
+  useEffect(() => {
+    if (!ai.isPending) void queryClient.invalidateQueries({ queryKey: AI_STATUS_KEY });
+  }, [ai.isPending, queryClient]);
+  useEffect(() => {
+    if (aiRequest === 0) return;
+    (urlInput.current?.value.trim() ? intentInput : urlInput).current?.focus();
+  }, [aiRequest]);
 
   const hasBody = !BODYLESS.has(method);
   const requestSpec: RequestSpec | undefined =
@@ -114,27 +152,29 @@ export function InspectView({
   const startCapture = (request: InspectRequest) =>
     capture.mutate({ ...request, scroll, blockTrackers, compareStatic: true });
 
-  const generate = () => {
-    if (!last) return;
+  const generate = (request: InspectRequest) => {
     setTab("ai");
     ai.mutate({
-      url: last.url,
+      url: request.url,
       intent,
-      headers: last.headers,
-      ...(last.request ? { request: last.request } : {}),
+      headers: request.headers,
+      ...(request.request ? { request: request.request } : {}),
     });
   };
 
+  const requestFor = (url: string): InspectRequest => ({
+    url,
+    headers: headersRecord(headers),
+    ...(requestSpec ? { request: requestSpec } : {}),
+    fetchEndpoints,
+    limit,
+  });
+
   const run = (url: string) => {
     setInput(url);
-    const request: InspectRequest = {
-      url,
-      headers: headersRecord(headers),
-      ...(requestSpec ? { request: requestSpec } : {}),
-      fetchEndpoints,
-      limit,
-    };
+    const request = requestFor(url);
     setLast(request);
+    setTab((current) => (current === "ai" ? "suggestions" : current));
     capture.cancel();
     ai.cancel();
     inspect.mutate(request);
@@ -146,6 +186,21 @@ export function InspectView({
     if (input.trim()) run(input.trim());
   };
 
+  /** Builds with AI from the form, inspecting the page too unless that was just done. */
+  const build = () => {
+    const url = input.trim();
+    if (!url) {
+      urlInput.current?.focus();
+      return;
+    }
+    const request = requestFor(url);
+    const inspected =
+      (inspect.isPending || inspect.data !== undefined) &&
+      JSON.stringify(last) === JSON.stringify(request);
+    if (!inspected) run(url);
+    generate(request);
+  };
+
   const data = inspect.data;
   const report = data?.report;
   const activeOptions =
@@ -155,48 +210,97 @@ export function InspectView({
     [data, capture.data],
   );
 
+  /** The prompt row holds its place while the server says whether AI is set up. */
+  const showPrompt = aiEnabled || aiLoading;
+  const aiPanel = (
+    <AiPanel
+      ai={ai}
+      intent={intent}
+      onGenerate={() => last && generate(last)}
+      onOpenDraft={onOpenDraft}
+    />
+  );
+
   return (
     <div className="inspect">
-      <form className="url-form" onSubmit={submit}>
-        <select
-          className="method-select"
-          value={method}
-          onChange={(e) => setMethod(e.target.value)}
-          aria-label="Request method"
-        >
-          {METHODS.map((m) => (
-            <option key={m}>{m}</option>
-          ))}
-        </select>
-        <input
-          type="text"
-          inputMode="url"
-          placeholder="https://example.com/any/page, feed, API, sitemap…"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          autoFocus
-          aria-label="URL to inspect"
-        />
-        <input
-          type="text"
-          className="intent-input"
-          placeholder="What do you want from it? (optional)"
-          value={intent}
-          onChange={(e) => setIntent(e.target.value)}
-          aria-label="What you want to scrape"
-          title="e.g. “the latest posts” or “product prices”: ranks the suggestions, and guides AI generation"
-        />
-        <button
-          type="button"
-          className={activeOptions > 0 ? "toggle active" : "toggle"}
-          aria-expanded={showOptions}
-          onClick={() => setShowOptions((v) => !v)}
-        >
-          Options {activeOptions > 0 && <span className="chip-count">{activeOptions}</span>}
-        </button>
-        <button type="submit" className="primary" disabled={inspect.isPending}>
-          {inspect.isPending ? "Inspecting…" : "Inspect"}
-        </button>
+      <form className={showPrompt ? "inspect-form with-ai" : "inspect-form"} onSubmit={submit}>
+        <div className="url-form">
+          <select
+            className="method-select"
+            value={method}
+            onChange={(e) => setMethod(e.target.value)}
+            aria-label="Request method"
+          >
+            {METHODS.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+          <input
+            ref={urlInput}
+            type="text"
+            inputMode="url"
+            placeholder="https://example.com/any/page, feed, API, sitemap…"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            autoFocus
+            aria-label="URL to inspect"
+          />
+          {!showPrompt && (
+            <input
+              type="text"
+              className="intent-input"
+              placeholder="What do you want from it? (optional)"
+              value={intent}
+              onChange={(e) => setIntent(e.target.value)}
+              aria-label="What you want to scrape"
+              title="e.g. “the latest posts” or “product prices”: ranks the suggestions"
+            />
+          )}
+          <button
+            type="button"
+            className={activeOptions > 0 ? "toggle active" : "toggle"}
+            aria-expanded={showOptions}
+            onClick={() => setShowOptions((v) => !v)}
+          >
+            Options {activeOptions > 0 && <span className="chip-count">{activeOptions}</span>}
+          </button>
+          <button
+            type="submit"
+            className={showPrompt ? "" : "primary"}
+            disabled={inspect.isPending}
+            title="See everything the page offers, without AI"
+          >
+            {inspect.isPending ? "Inspecting…" : "Inspect"}
+          </button>
+        </div>
+        {showPrompt && (
+          <div className="ai-prompt">
+            <AiIcon />
+            <input
+              ref={intentInput}
+              type="text"
+              placeholder="Tell AI what you want: “the latest posts with title, link and date”"
+              value={intent}
+              onChange={(e) => setIntent(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter here asks the AI, not the form's plain Inspect.
+                if (e.key !== "Enter" || e.nativeEvent.isComposing || !intent.trim()) return;
+                e.preventDefault();
+                if (aiEnabled && aiLeft !== 0 && !ai.isPending) build();
+              }}
+              aria-label="What you want from the page"
+            />
+            <AiUsage />
+            <AiButton
+              primary
+              busy={ai.isPending ? "Building…" : null}
+              title="A model writes a scraper for what you asked for, and runs it until it works"
+              onClick={build}
+            >
+              Build with AI
+            </AiButton>
+          </div>
+        )}
       </form>
 
       {hasBody && (
@@ -331,7 +435,12 @@ export function InspectView({
                 className={tab === key ? "subtab active" : "subtab"}
                 onClick={() => setTab(key)}
               >
+                {key === "ai" && <AiIcon />}
                 {label}
+                {key === "ai" && ai.isPending && (
+                  <span className="job-dot" role="img" aria-label="Working" />
+                )}
+                {key === "ai" && ai.data && <span className="chip-count">ready</span>}
                 {count !== null && <span className="chip-count">{count}</span>}
               </button>
             ))}
@@ -345,18 +454,10 @@ export function InspectView({
               intent={intent}
               onOpen={onOpen}
               onOpenDraft={onOpenDraft}
-              {...(aiStatus.data?.enabled ? { onGenerate: generate } : {})}
+              {...(aiEnabled && !aiActive && last ? { onGenerate: () => generate(last) } : {})}
             />
           )}
-          {tab === "ai" && (
-            <AiPanel
-              ai={ai}
-              intent={intent}
-              onIntentChange={setIntent}
-              onGenerate={generate}
-              onOpenDraft={onOpenDraft}
-            />
-          )}
+          {tab === "ai" && aiPanel}
           {tab === "preview" && (
             <PreviewPanel
               capture={capture}
@@ -380,9 +481,44 @@ export function InspectView({
         </>
       )}
 
-      {!data && !inspect.isPending && !inspect.isError && (
+      {/* The AI doesn't wait for the inspection, and can work where it failed. */}
+      {aiActive && (!report || inspect.isPending) && aiPanel}
+
+      {!data && !inspect.isPending && !inspect.isError && !aiActive && (
         <div className="intro">
-          <h1>See everything ScrapeLoom can extract from a page.</h1>
+          {aiEnabled && (
+            <section className="ai-intro">
+              <h1>Say what you want. AI builds the scraper.</h1>
+              <p className="muted">
+                Enter a page and describe the data. A model reads the page, writes a definition and
+                runs it until it returns what you asked for. You get a working scraper to save, or
+                to refine in the Studio.
+              </p>
+              <div className="ai-examples">
+                {AI_EXAMPLES.map((example) => (
+                  <button
+                    key={example.url}
+                    type="button"
+                    className="ai-example"
+                    onClick={() => {
+                      setInput(example.url);
+                      setIntent(example.intent);
+                      intentInput.current?.focus();
+                    }}
+                  >
+                    <strong>{example.label}</strong>
+                    <span className="muted small-text">{example.intent}</span>
+                    <code>{example.url.replace(/^https?:\/\//, "")}</code>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {aiEnabled ? (
+            <h2>Or inspect a page yourself</h2>
+          ) : (
+            <h1>See everything ScrapeLoom can extract from a page.</h1>
+          )}
           <p className="muted">
             <code>inspect()</code> fetches the URL once, detects embedded framework state, JSON-LD,
             microdata, Open Graph, React Server Components, lists, tables, pagination, feeds and

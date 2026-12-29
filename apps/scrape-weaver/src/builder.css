@@ -709,6 +709,11 @@ button > .vb-pick-icon {
   color: var(--accent);
 }
 
+.vb-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .vb-start {
   margin-top: 16px;
   padding: 12px 14px;

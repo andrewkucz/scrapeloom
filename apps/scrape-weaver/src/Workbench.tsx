@@ -35,7 +35,7 @@ export const VIEWS = [
 export type View = (typeof VIEWS)[number];
 
 const VIEW_LABELS: Record<View, { label: string; hint: string }> = {
-  inspect: { label: "Inspect", hint: "See everything ScrapeLoom can extract from a URL" },
+  inspect: { label: "Inspect", hint: "See what a URL offers, or have AI build a scraper for it" },
   studio: { label: "Studio", hint: "Edit, run, trace and health-check a definition" },
   scrapers: { label: "Scrapers", hint: "Your saved scrapers and their health" },
   explore: { label: "Explore", hint: "Scrapers others shared, and the curated catalog" },
@@ -83,6 +83,13 @@ export function Workbench({ user }: { user: SessionUser }) {
     });
   }, [setDraft]);
   const [preset, setPreset] = useState<StudioPreset | null>(null);
+
+  const [aiRequest, setAiRequest] = useState(0);
+  /** Goes to where AI builds a scraper, ready to type. */
+  const buildWithAi = useCallback(() => {
+    setAiRequest((n) => n + 1);
+    navigate("/app/inspect");
+  }, []);
 
   const openInStudio = useCallback(
     ({ definition, url, inputs }: OpenInStudio) => {
@@ -138,14 +145,19 @@ export function Workbench({ user }: { user: SessionUser }) {
       <main className="main">
         {/* Views stay mounted so switching tabs keeps their results. */}
         <div hidden={view !== "inspect"} className="view">
-          <InspectView onOpen={openInStudio} onOpenDraft={openDraft} />
+          <InspectView aiRequest={aiRequest} onOpen={openInStudio} onOpenDraft={openDraft} />
         </div>
         <div hidden={view !== "studio"} className="view">
-          <StudioView draft={draft} onDraftChange={setDraft} preset={preset} />
+          <StudioView
+            draft={draft}
+            onDraftChange={setDraft}
+            preset={preset}
+            onBuildWithAi={buildWithAi}
+          />
         </div>
         {view === "scrapers" && (
           <div className="view">
-            <ScrapersView id={sub} onOpenDraft={openDraft} />
+            <ScrapersView id={sub} onOpenDraft={openDraft} onBuildWithAi={buildWithAi} />
           </div>
         )}
         {view === "explore" && (

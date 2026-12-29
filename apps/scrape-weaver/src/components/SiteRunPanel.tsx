@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import type { RecordedCandidate, SiteRun } from "../../server/sites/types.ts";
-import { useAiStatus } from "../lib/ai.ts";
 import { Link } from "../lib/router.tsx";
 import {
   controlRun,
@@ -12,6 +11,7 @@ import {
   useRun,
 } from "../lib/sites-api.ts";
 import { Notice } from "./AccountBits.tsx";
+import { AiButton, AiCallout } from "./Ai.tsx";
 import { JsonBlock, RunStatusBadge, SiteError } from "./SiteBits.tsx";
 
 interface Observations {
@@ -39,7 +39,6 @@ export function SiteRunPanel({
   onClose: () => void;
 }) {
   const run = useRun(runId);
-  const ai = useAiStatus();
   const invalidate = useInvalidateSites();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -72,8 +71,13 @@ export function SiteRunPanel({
     }
   };
 
-  const aiEnabled = ai.data?.enabled ?? false;
   const obs = (data?.observations ?? {}) as Observations;
+  /** Asks the AI for drafts, and says what came back. */
+  const propose = (ask: () => Promise<string>) =>
+    void act("propose", async () => {
+      setNotice(await ask());
+      await invalidate();
+    });
 
   return (
     <section className="panel stack run-panel-live" ref={panel} aria-live="polite">
@@ -112,66 +116,6 @@ export function SiteRunPanel({
                 Cancel
               </button>
             )}
-            {!active && data.kind === "record" && data.status === "succeeded" && aiEnabled && (
-              <button
-                type="button"
-                className="small"
-                disabled={busy !== null}
-                onClick={() =>
-                  void act("propose", async () => {
-                    const versions = await proposeCapabilities(siteId, { runId });
-                    setNotice(
-                      `AI drafted ${versions.map((v) => `${v.key} v${v.version}`).join(", ")}. Test a draft to make it active.`,
-                    );
-                    await invalidate();
-                  })
-                }
-              >
-                {busy === "propose" ? "Asking…" : "Ask AI for drafts"}
-              </button>
-            )}
-            {!active && data.kind === "sign-in" && data.status === "failed" && aiEnabled && (
-              <button
-                type="button"
-                className="small"
-                disabled={busy !== null}
-                onClick={() =>
-                  void act("propose", async () => {
-                    const version = await proposeSignIn(siteId, { runId });
-                    setNotice(
-                      `AI drafted sign-in v${version.version}${version.note ? `: ${version.note}` : ""}. Test it with a login.`,
-                    );
-                    await invalidate();
-                  })
-                }
-              >
-                {busy === "propose" ? "Asking…" : "Ask AI to fix the sign-in"}
-              </button>
-            )}
-            {!active &&
-              data.kind === "test" &&
-              data.status === "failed" &&
-              data.capabilityVersionId &&
-              aiEnabled && (
-                <button
-                  type="button"
-                  className="small"
-                  disabled={busy !== null}
-                  onClick={() =>
-                    void act("propose", async () => {
-                      const versions = await proposeCapabilities(siteId, {
-                        versionId: data.capabilityVersionId,
-                      });
-                      setNotice(
-                        `AI drafted ${versions.map((v) => `${v.key} v${v.version}`).join(", ")}. Test it to make it active.`,
-                      );
-                      await invalidate();
-                    })
-                  }
-                >
-                  {busy === "propose" ? "Asking…" : "Ask AI to repair it"}
-                </button>
-              )}
             <button type="button" className="ghost small" onClick={onClose}>
               Close
             </button>
@@ -182,6 +126,9 @@ export function SiteRunPanel({
             <p className="muted small-text">Waiting for the bridge to start it…</p>
           )}
           {data.error && <div className="error-box run-error">{data.error}</div>}
+          {!active && !notice && (
+            <RunAiOffer siteId={siteId} run={data} obs={obs} busy={busy} propose={propose} />
+          )}
           {error !== null && <SiteError error={error} />}
           {notice && (
             <Notice tone="info" onDismiss={() => setNotice(null)}>
@@ -216,6 +163,76 @@ export function SiteRunPanel({
       )}
     </section>
   );
+}
+
+/** What AI can do with a run that ended: fix what failed, or draft from what was recorded. */
+function RunAiOffer({
+  siteId,
+  run,
+  obs,
+  busy,
+  propose,
+}: {
+  siteId: string;
+  run: SiteRun;
+  obs: Observations;
+  busy: string | null;
+  propose: (ask: () => Promise<string>) => void;
+}) {
+  const button = (label: string, ask: () => Promise<string>) => (
+    <AiButton
+      primary
+      busy={busy === "propose" ? "Drafting…" : null}
+      disabled={busy !== null}
+      onClick={() => propose(ask)}
+    >
+      {label}
+    </AiButton>
+  );
+  const capabilities = async (body: { runId: string } | { versionId: string }) => {
+    const versions = await proposeCapabilities(siteId, body);
+    return `AI drafted ${versions.map((v) => `${v.key} v${v.version}`).join(", ")}. Test a draft to make it active.`;
+  };
+
+  if (run.kind === "sign-in" && run.status === "failed") {
+    return (
+      <AiCallout
+        title="AI can fix this sign-in"
+        action={button("Fix with AI", async () => {
+          const version = await proposeSignIn(siteId, { runId: run.id });
+          return `AI drafted sign-in v${version.version}${version.note ? `: ${version.note}` : ""}. Test it with a login.`;
+        })}
+      >
+        A model looks at where this run stopped and drafts a corrected version.
+      </AiCallout>
+    );
+  }
+  const { capabilityVersionId } = run;
+  if (run.kind === "test" && run.status === "failed" && capabilityVersionId) {
+    return (
+      <AiCallout
+        title="AI can repair this capability"
+        action={button("Repair with AI", () => capabilities({ versionId: capabilityVersionId }))}
+      >
+        A model compares the definition with the site's response and drafts a corrected version.
+      </AiCallout>
+    );
+  }
+  if (run.kind === "record" && run.status === "succeeded") {
+    return (
+      <AiCallout
+        title={
+          obs.aiDrafts?.length
+            ? "Not the drafts you wanted?"
+            : "Turn this recording into capabilities"
+        }
+        action={button("Draft with AI", () => capabilities({ runId: run.id }))}
+      >
+        A model drafts them from the requests it made. It sees their shapes, never their values.
+      </AiCallout>
+    );
+  }
+  return null;
 }
 
 function WaitingBox({

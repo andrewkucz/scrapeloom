@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { AiButton } from "../Ai.tsx";
 import type { DefinitionFormat } from "../../../server/types.ts";
 import { BLANK_DEFINITION } from "../../lib/builder.ts";
 import { toText } from "../../lib/definitionText.ts";
@@ -31,6 +32,7 @@ export function VisualBuilder({
   onReplace,
   onOpenCode,
   onOpenExamples,
+  onBuildWithAi,
   runWith,
 }: Omit<BuilderState, "definition" | "pick"> & {
   text: string;
@@ -39,6 +41,7 @@ export function VisualBuilder({
   onReplace: (text: string) => void;
   onOpenCode: () => void;
   onOpenExamples: () => void;
+  onBuildWithAi: () => void;
   /** What a run would use, to load the page the same way for the picker. */
   runWith: RunWith;
 }) {
@@ -127,9 +130,14 @@ export function VisualBuilder({
         {untouched(state.definition) && (
           <div className="vb-start">
             <span>Fill in the form, or change a scraper that already works.</span>
-            <button type="button" className="small" onClick={onOpenExamples}>
-              Start from an example…
-            </button>
+            <span className="vb-start-actions">
+              <button type="button" className="small" onClick={onOpenExamples}>
+                Start from an example…
+              </button>
+              <AiButton small onClick={onBuildWithAi}>
+                Build it with AI
+              </AiButton>
+            </span>
           </div>
         )}
         <BasicsSection />

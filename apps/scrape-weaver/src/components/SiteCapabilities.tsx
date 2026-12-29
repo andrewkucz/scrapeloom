@@ -8,7 +8,7 @@ import type {
   SiteLogin,
   SiteRun,
 } from "../../server/sites/types.ts";
-import { useAiStatus } from "../lib/ai.ts";
+import { useAi } from "../lib/ai.ts";
 import { timeAgo } from "../lib/scrapers.ts";
 import {
   activateCapability,
@@ -27,13 +27,14 @@ import {
   useLogins,
 } from "../lib/sites-api.ts";
 import { Notice } from "./AccountBits.tsx";
+import { AiButton, AiCallout } from "./Ai.tsx";
 import { CopyButton, Dialog, Empty, formatMs } from "./common.tsx";
 import {
   DefinitionDialog,
   IssueList,
   JsonBlock,
   SiteError,
-  sourceLabel,
+  SourceTag,
   VersionStatusBadge,
 } from "./SiteBits.tsx";
 
@@ -56,6 +57,7 @@ export function SiteCapabilities({
   onRecord: () => void;
 }) {
   const capabilities = useCapabilities(site.id);
+  const { enabled: aiEnabled } = useAi();
   const invalidate = useInvalidateSites();
   const [writing, setWriting] = useState<{ initial: unknown; title: string } | null>(null);
 
@@ -90,7 +92,21 @@ export function SiteCapabilities({
       ) : capabilities.isPending ? (
         <p className="muted">Loading…</p>
       ) : capabilities.data.length === 0 ? (
-        <Empty>No capabilities yet. Record a task to draft some.</Empty>
+        aiEnabled ? (
+          <AiCallout
+            title="Do it once, and AI drafts the capability"
+            action={
+              <AiButton primary onClick={onRecord}>
+                Record a task
+              </AiButton>
+            }
+          >
+            A model turns the requests your recording made into capabilities you can test and call
+            over the API. It sees their shapes, never their values.
+          </AiCallout>
+        ) : (
+          <Empty>No capabilities yet. Record a task to draft some.</Empty>
+        )
       ) : (
         <div className="stack">
           {capabilities.data.map((capability) => (
@@ -142,7 +158,6 @@ function CapabilityCard({
   onRun: (runId: string) => void;
   onEdit: (version: CapabilityVersion) => void;
 }) {
-  const ai = useAiStatus();
   const invalidate = useInvalidateSites();
   const [open, setOpen] = useState<string | null>(null);
   const [trying, setTrying] = useState<Trying | null>(null);
@@ -153,7 +168,6 @@ function CapabilityCard({
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const active = capability.active;
-  const aiEnabled = ai.data?.enabled ?? false;
 
   const act = async (name: string, action: () => Promise<unknown>) => {
     setBusy(name);
@@ -224,18 +238,17 @@ function CapabilityCard({
               <JsonBlock value={active.healthShape} label="Response shape" />
             </details>
           )}
-          {aiEnabled && (
-            <div className="panel-actions">
-              <button
-                type="button"
-                className="small"
-                disabled={busy !== null}
-                onClick={() => void repair(active)}
-              >
-                {busy === `repair-${active.id}` ? "Asking…" : "Ask AI to repair it"}
-              </button>
-            </div>
-          )}
+          <div className="panel-actions">
+            <AiButton
+              small
+              primary
+              busy={busy === `repair-${active.id}` ? "Repairing…" : null}
+              disabled={busy !== null}
+              onClick={() => void repair(active)}
+            >
+              Repair with AI
+            </AiButton>
+          </div>
         </div>
       )}
       {active && (
@@ -269,7 +282,7 @@ function CapabilityCard({
                   <span className="status-badge status-degraded">degraded</span>
                 )}
                 {v.issues.length > 0 && <span className="code-pill danger">problems</span>}
-                <span className="muted small-text">{sourceLabel(v.source)}</span>
+                <SourceTag source={v.source} />
                 <span className="version-note muted small-text">{v.note ?? ""}</span>
                 <span className="muted small-text">{timeAgo(Date.parse(v.createdAt))}</span>
               </button>
@@ -354,16 +367,14 @@ function CapabilityCard({
                     <button type="button" className="small" onClick={() => onEdit(v)}>
                       Edit as a new draft
                     </button>
-                    {aiEnabled && (
-                      <button
-                        type="button"
-                        className="small"
-                        disabled={busy !== null}
-                        onClick={() => void repair(v)}
-                      >
-                        Revise with AI
-                      </button>
-                    )}
+                    <AiButton
+                      small
+                      busy={busy === `repair-${v.id}` ? "Revising…" : null}
+                      disabled={busy !== null}
+                      onClick={() => void repair(v)}
+                    >
+                      Revise with AI
+                    </AiButton>
                     {v.status !== "active" && (
                       <button
                         type="button"

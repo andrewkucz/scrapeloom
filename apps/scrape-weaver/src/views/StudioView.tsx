@@ -13,6 +13,7 @@ import {
 import type { DefinitionFormat, ScraperDetail } from "../../server/types.ts";
 import { ApiError, errorDetails, isCancellation, validateDefinition } from "../api.ts";
 import type { EditOptions } from "../components/builder/context.ts";
+import { AiButton } from "../components/Ai.tsx";
 import { VisualBuilder } from "../components/builder/VisualBuilder.tsx";
 import { PresetsDialog } from "../components/PresetsDialog.tsx";
 import { LibraryDialog } from "../components/LibraryDialog.tsx";
@@ -116,10 +117,12 @@ export function StudioView({
   draft,
   onDraftChange,
   preset,
+  onBuildWithAi,
 }: {
   draft: StudioDraft;
   onDraftChange: Dispatch<SetStateAction<StudioDraft>>;
   preset: StudioPreset | null;
+  onBuildWithAi: () => void;
 }) {
   const { text, format } = draft;
   const setText = useCallback(
@@ -511,6 +514,13 @@ export function StudioView({
           <button type="button" className="small" onClick={() => setShowPresets(true)}>
             Examples…
           </button>
+          <AiButton
+            small
+            title="Name a page and what you want from it; AI writes the definition"
+            onClick={onBuildWithAi}
+          >
+            New with AI
+          </AiButton>
           <CopyButton text={text} />
         </div>
         {saveError !== null && (
@@ -546,6 +556,7 @@ export function StudioView({
             onReplace={setText}
             onOpenCode={() => setView("code")}
             onOpenExamples={() => setShowPresets(true)}
+            onBuildWithAi={onBuildWithAi}
             runWith={runWith}
           />
         ) : (

@@ -5,6 +5,7 @@ import { GenerationFailed, Session } from "../server/ai/session.ts";
 import type { JobContext } from "../server/jobs/queue.ts";
 import { pageVerdict } from "../server/network.ts";
 import type { PageDocument } from "../server/types.ts";
+import { aiState } from "../src/lib/ai.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -17,6 +18,16 @@ const doc = (over: Partial<PageDocument> = {}): PageDocument => ({
   title: "Shop",
   bytes: 1000,
   ...over,
+});
+
+describe("aiState", () => {
+  it("offers AI only when it is set up, and never counts below zero", () => {
+    const status = { enabled: true, model: "a/b", dailyLimit: 25, usedToday: 3 };
+    expect(aiState(undefined)).toEqual({ enabled: false, model: null, left: null });
+    expect(aiState({ ...status, enabled: false }).left).toBeNull();
+    expect(aiState(status)).toEqual({ enabled: true, model: "a/b", left: 22 });
+    expect(aiState({ ...status, usedToday: 30 }).left).toBe(0);
+  });
 });
 
 describe("pageVerdict", () => {

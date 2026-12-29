@@ -2046,6 +2046,165 @@ a.wrap {
 
 /* ---- AI generation ------------------------------------------------------------ */
 
+/* The mark for AI, and the ways a view offers it. */
+.ai-icon {
+  flex: none;
+}
+button.ai-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+button.ai-button:not(.primary) {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+button.ai-button:not(.primary):hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.primary > .ai-icon {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+.ai-button.primary > .ai-icon {
+  margin-right: 0;
+}
+.ai-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+}
+.ai-badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--primary-text);
+}
+.ai-usage {
+  white-space: nowrap;
+}
+.ai-callout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: var(--radius);
+  background: var(--accent-bg);
+}
+.ai-callout-text {
+  flex: 1;
+  min-width: 0;
+}
+.ai-callout-text strong {
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+.ai-callout-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.inspect-form {
+  margin-bottom: 16px;
+}
+.inspect-form .url-form {
+  margin-bottom: 0;
+}
+.inspect-form.with-ai .url-form {
+  margin-bottom: 8px;
+}
+.ai-prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.ai-prompt:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+.ai-prompt > .ai-icon {
+  color: var(--accent);
+}
+.ai-prompt input[type="text"] {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: none;
+  padding: 8px 0;
+  font-size: 15px;
+}
+.ai-prompt button {
+  padding: 8px 16px;
+}
+.ai-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+.ai-examples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.ai-example {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  text-align: left;
+  white-space: normal;
+}
+.ai-example strong {
+  color: var(--text-h);
+}
+.ai-example code {
+  margin-top: auto;
+  padding-top: 6px;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .ai-prompt {
+    flex-wrap: wrap;
+  }
+  .ai-prompt input[type="text"] {
+    flex: 1 1 calc(100% - 40px);
+  }
+  .ai-prompt .ai-button {
+    margin-left: auto;
+  }
+  .ai-examples {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ai-callout {
+    flex-wrap: wrap;
+  }
+  .ai-callout-text {
+    flex-basis: calc(100% - 42px);
+  }
+  .ai-callout-action {
+    flex-direction: row;
+    gap: 10px;
+  }
+}
+
 .ai-head {
   display: flex;
   flex-direction: column;
@@ -2053,12 +2212,6 @@ a.wrap {
 }
 .ai-head p {
   margin: 0;
-}
-.ai-intent {
-  font-family: var(--sans);
-  font-size: 14px;
-  resize: vertical;
-  min-height: 56px;
 }
 .ai-result {
   display: flex;

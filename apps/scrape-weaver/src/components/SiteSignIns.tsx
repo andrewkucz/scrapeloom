@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { SignInVersion, SiteInfo, SiteLogin } from "../../server/sites/types.ts";
-import { useAiStatus } from "../lib/ai.ts";
+import { useAi } from "../lib/ai.ts";
 import { timeAgo } from "../lib/scrapers.ts";
 import {
   activateSignIn,
@@ -9,19 +9,22 @@ import {
   proposeSignIn,
   retireSignIn,
   saveSignIn,
+  startInspect,
   startSignIn,
   useInvalidateSites,
   useLogins,
+  useRuns,
   useSignIns,
 } from "../lib/sites-api.ts";
 import { Notice } from "./AccountBits.tsx";
+import { AiButton, AiCallout } from "./Ai.tsx";
 import { Empty } from "./common.tsx";
 import {
   DefinitionDialog,
   IssueList,
   JsonBlock,
   SiteError,
-  sourceLabel,
+  SourceTag,
   VersionStatusBadge,
 } from "./SiteBits.tsx";
 
@@ -126,14 +129,16 @@ function SignInSummary({ site, version }: { site: SiteInfo; version: SignInVersi
 export function SiteSignIns({ site, onRun }: { site: SiteInfo; onRun: (runId: string) => void }) {
   const versions = useSignIns(site.id);
   const logins = useLogins(site.id);
-  const ai = useAiStatus();
   const invalidate = useInvalidateSites();
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ initial: unknown; from?: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const aiEnabled = ai.data?.enabled ?? false;
+  const { enabled: aiEnabled } = useAi();
+  const runs = useRuns(site.id);
+  /** AI drafts from the pages the last inspection saw. */
+  const inspected = (runs.data ?? []).some((r) => r.kind === "inspect" && r.status === "succeeded");
 
   const act = async (name: string, action: () => Promise<unknown>) => {
     setBusy(name);
@@ -170,6 +175,30 @@ export function SiteSignIns({ site, onRun }: { site: SiteInfo; onRun: (runId: st
       onRun(run.id);
     });
 
+  const empty = versions.data?.length === 0;
+  const draftWithAi = (
+    <AiButton
+      small={!empty}
+      primary={empty}
+      busy={busy === "propose" ? "Drafting…" : null}
+      disabled={busy !== null || runs.isPending}
+      title="Drafts a sign-in from what the last inspection saw (value-free outlines only)"
+      onClick={() =>
+        void act("propose", async () => {
+          if (!inspected) {
+            onRun((await startInspect(site.id, true)).id);
+            return;
+          }
+          const v = await proposeSignIn(site.id, {});
+          setNotice(`AI drafted v${v.version}${v.note ? `: ${v.note}` : ""}.`);
+          setOpen(v.id);
+        })
+      }
+    >
+      {inspected ? "Draft with AI" : "Inspect and draft with AI"}
+    </AiButton>
+  );
+
   return (
     <section className="panel stack">
       <div className="section-row">
@@ -182,23 +211,7 @@ export function SiteSignIns({ site, onRun }: { site: SiteInfo; onRun: (runId: st
           <span className="code-pill warn">none in use</span>
         )}
         <span className="spacer" />
-        {aiEnabled && (
-          <button
-            type="button"
-            className="small"
-            disabled={busy !== null}
-            title="Drafts a sign-in from what the last inspection saw (value-free outlines only)"
-            onClick={() =>
-              void act("propose", async () => {
-                const v = await proposeSignIn(site.id, {});
-                setNotice(`AI drafted v${v.version}${v.note ? `: ${v.note}` : ""}.`);
-                setOpen(v.id);
-              })
-            }
-          >
-            {busy === "propose" ? "Asking…" : "Draft with AI"}
-          </button>
-        )}
+        {versions.data && !empty && draftWithAi}
         <button
           type="button"
           className="small"
@@ -221,8 +234,15 @@ export function SiteSignIns({ site, onRun }: { site: SiteInfo; onRun: (runId: st
         <SiteError error={versions.error} title="Could not load the sign-in versions" />
       ) : versions.isPending ? (
         <p className="muted">Loading…</p>
-      ) : versions.data.length === 0 ? (
-        <Empty>No sign-in definitions yet.</Empty>
+      ) : empty ? (
+        aiEnabled ? (
+          <AiCallout title="Let AI work out the sign-in" action={draftWithAi}>
+            Your bridge opens the site, and a model drafts the steps from outlines of its pages. It
+            never sees your credentials.
+          </AiCallout>
+        ) : (
+          <Empty>No sign-in definitions yet.</Empty>
+        )
       ) : (
         <ul className="version-list">
           {versions.data.map((v) => (
@@ -236,7 +256,7 @@ export function SiteSignIns({ site, onRun }: { site: SiteInfo; onRun: (runId: st
                 <strong>v{v.version}</strong>
                 <VersionStatusBadge status={v.status} />
                 {v.issues.length > 0 && <span className="code-pill danger">problems</span>}
-                <span className="muted small-text">{sourceLabel(v.source)}</span>
+                <SourceTag source={v.source} />
                 <span className="version-note muted small-text">{v.note ?? ""}</span>
                 <span className="muted small-text">{timeAgo(Date.parse(v.createdAt))}</span>
               </button>
@@ -292,24 +312,22 @@ export function SiteSignIns({ site, onRun }: { site: SiteInfo; onRun: (runId: st
                     >
                       Edit as a new draft
                     </button>
-                    {aiEnabled && (
-                      <button
-                        type="button"
-                        className="small"
-                        disabled={busy !== null}
-                        onClick={() =>
-                          void act("propose", async () => {
-                            const next = await proposeSignIn(site.id, { versionId: v.id });
-                            setNotice(
-                              `AI drafted v${next.version}${next.note ? `: ${next.note}` : ""}.`,
-                            );
-                            setOpen(next.id);
-                          })
-                        }
-                      >
-                        Revise with AI
-                      </button>
-                    )}
+                    <AiButton
+                      small
+                      busy={busy === `revise-${v.id}` ? "Revising…" : null}
+                      disabled={busy !== null}
+                      onClick={() =>
+                        void act(`revise-${v.id}`, async () => {
+                          const next = await proposeSignIn(site.id, { versionId: v.id });
+                          setNotice(
+                            `AI drafted v${next.version}${next.note ? `: ${next.note}` : ""}.`,
+                          );
+                          setOpen(next.id);
+                        })
+                      }
+                    >
+                      Revise with AI
+                    </AiButton>
                     {v.status !== "active" && (
                       <button
                         type="button"

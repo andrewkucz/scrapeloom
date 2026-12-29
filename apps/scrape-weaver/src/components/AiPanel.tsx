@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { GenerateStep, ScraperDetail } from "../../server/types.ts";
 import { errorDetails, isCancellation } from "../api.ts";
@@ -7,6 +6,7 @@ import { Link } from "../lib/router.tsx";
 import { createScraper, useInvalidateScrapers } from "../lib/scrapers.ts";
 import type { JobMutation } from "../lib/useJob.ts";
 import type { StudioDraft } from "../views/StudioView.tsx";
+import { AiButton, AiIcon } from "./Ai.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { CopyButton, ErrorBox, formatMs, formatNumber, plural } from "./common.tsx";
 import { JobStatus } from "./JobStatus.tsx";
@@ -29,29 +29,22 @@ const formatCost = (cost: number) =>
 export function AiPanel({
   ai,
   intent,
-  onIntentChange,
   onGenerate,
   onOpenDraft,
 }: {
   ai: JobMutation<"generate">;
   intent: string;
-  onIntentChange: (intent: string) => void;
   onGenerate: () => void;
   onOpenDraft: (draft: StudioDraft) => void;
 }) {
   const status = useAiStatus();
-  const queryClient = useQueryClient();
   const invalidateScrapers = useInvalidateScrapers();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<ScraperDetail | null>(null);
   const result = ai.data;
   const steps = result?.steps ?? stepsOf(ai.progress?.log ?? []);
 
-  // A new generation (or a finished one) changes how many are left today.
-  useEffect(() => {
-    if (!ai.isPending) void queryClient.invalidateQueries({ queryKey: ["ai-status"] });
-    setSaved(null);
-  }, [ai.isPending, queryClient]);
+  useEffect(() => setSaved(null), [ai.isPending]);
 
   if (status.data && !status.data.enabled) {
     return (
@@ -65,40 +58,45 @@ export function AiPanel({
       </section>
     );
   }
-  const left = status.data ? Math.max(0, status.data.dailyLimit - status.data.usedToday) : null;
+  // The prompt can change after a build; the result keeps what it was asked for.
+  const asked = ai.variables?.intent ?? intent;
+  const failed = ai.isError && !isCancellation(ai.error);
 
   return (
     <div className="stack">
       <section className="panel ai-head">
-        <label className="field">
-          <span>What do you want from this page?</span>
-          <textarea
-            className="ai-intent"
-            value={intent}
-            onChange={(e) => onIntentChange(e.target.value)}
-            placeholder="e.g. the latest posts with title, link, author and date"
-            rows={2}
-          />
-        </label>
-        <div className="network-controls">
-          <button
-            type="button"
-            className="primary"
-            onClick={onGenerate}
-            disabled={ai.isPending || left === 0}
-          >
-            {result || ai.isError ? "Generate again" : "Generate a definition"}
-          </button>
-          <span className="muted small-text">
-            {status.data?.model && <code>{status.data.model}</code>}
-            {left !== null && ` · ${plural(left, "generation")} left today`}
+        <div className="section-row">
+          <span className="ai-badge">
+            <AiIcon />
           </span>
+          <h2>
+            {ai.isPending
+              ? "Building your scraper"
+              : result
+                ? "Your scraper is ready"
+                : "Build a scraper with AI"}
+          </h2>
+          <span className="spacer" />
+          {!ai.isPending && (
+            <AiButton primary={!result} onClick={onGenerate}>
+              {result ? "Build again" : failed ? "Try again" : "Build with AI"}
+            </AiButton>
+          )}
         </div>
-        {!result && !ai.isPending && !ai.isError && (
+        <p>
+          <span className="muted">Asked for: </span>
+          {asked.trim() || "the page's main content"}
+        </p>
+        {!result && !failed && (
           <p className="muted">
             A model looks at the page the way you would here (the suggestions, the markup, the API
             calls in a browser), writes a definition, and runs it until it returns what you asked
             for. It only finishes with a definition that worked. It takes a minute or two.
+          </p>
+        )}
+        {status.data?.model && (
+          <p className="muted small-text">
+            Model: <code>{status.data.model}</code>
           </p>
         )}
       </section>
@@ -108,9 +106,7 @@ export function AiPanel({
           <JobStatus progress={ai.progress} running="Working on it…" onCancel={ai.cancel} />
         </div>
       )}
-      {ai.isError && !isCancellation(ai.error) && (
-        <ErrorBox error={errorDetails(ai.error)} title="No definition this time" />
-      )}
+      {failed && <ErrorBox error={errorDetails(ai.error)} title="No definition this time" />}
 
       {result && !ai.isPending && (
         <section className="panel ai-result">

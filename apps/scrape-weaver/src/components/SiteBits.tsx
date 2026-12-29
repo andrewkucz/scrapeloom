@@ -8,6 +8,7 @@ import type {
 import { errorDetails } from "../api.ts";
 import { Link } from "../lib/router.tsx";
 import { RUN_STATUS_CLASS, VERSION_SOURCE_LABEL, VERSION_STATUS_CLASS } from "../lib/sites-api.ts";
+import { AiIcon } from "./Ai.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { Dialog, ErrorBox } from "./common.tsx";
 
@@ -42,6 +43,18 @@ export function VersionStatusBadge({ status }: { status: VersionStatus }) {
 
 export function sourceLabel(source: VersionSource): string {
   return VERSION_SOURCE_LABEL[source] ?? source;
+}
+
+/** Where a version came from; what a model wrote carries the AI mark. */
+export function SourceTag({ source }: { source: VersionSource }) {
+  return source === "ai" ? (
+    <span className="ai-tag small-text">
+      <AiIcon />
+      {sourceLabel(source)}
+    </span>
+  ) : (
+    <span className="muted small-text">{sourceLabel(source)}</span>
+  );
 }
 
 /** A definition's problems, by path. */

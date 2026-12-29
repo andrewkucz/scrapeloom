@@ -3,6 +3,7 @@ import type { SiteInfo } from "../../server/sites/types.ts";
 import { Empty, plural } from "../components/common.tsx";
 import { CreateSiteDialog } from "../components/CreateSiteDialog.tsx";
 import { RunStatusBadge, SiteError } from "../components/SiteBits.tsx";
+import { useAi } from "../lib/ai.ts";
 import { Link, navigate } from "../lib/router.tsx";
 import { timeAgo } from "../lib/scrapers.ts";
 import { runLabel, useSites } from "../lib/sites-api.ts";
@@ -16,6 +17,7 @@ export function SitesView({ id }: { id: string | null }) {
 
 function SiteList() {
   const sites = useSites();
+  const { enabled: aiEnabled } = useAi();
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState("");
 
@@ -55,7 +57,8 @@ function SiteList() {
       ) : sites.data.length === 0 ? (
         <Empty>
           <strong>No sites yet.</strong> Add one with its start page; then inspect it with your{" "}
-          <Link to="/app/settings/bridge">bridge</Link> to draft a sign-in.
+          <Link to="/app/settings/bridge">bridge</Link> to draft a sign-in
+          {aiEnabled && " with AI"}.
         </Empty>
       ) : (
         <>

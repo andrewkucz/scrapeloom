@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { CheckStatus, ScraperSummary } from "../../server/types.ts";
 import { errorDetails } from "../api.ts";
+import { AiButton, AiCallout } from "../components/Ai.tsx";
 import { Empty, ErrorBox, plural, StatusBadge } from "../components/common.tsx";
 import { BrowserLibraryImport } from "../components/LibraryDialog.tsx";
 import { Link } from "../lib/router.tsx";
@@ -20,12 +21,14 @@ import type { StudioDraft } from "./StudioView.tsx";
 export function ScrapersView({
   id,
   onOpenDraft,
+  onBuildWithAi,
 }: {
   id: string | null;
   onOpenDraft: (draft: StudioDraft) => void;
+  onBuildWithAi: () => void;
 }) {
   if (id) return <ScraperDetailView id={id} onOpenDraft={onOpenDraft} />;
-  return <Dashboard />;
+  return <Dashboard onBuildWithAi={onBuildWithAi} />;
 }
 
 const STATUS_ORDER: (CheckStatus | "unchecked")[] = [
@@ -38,7 +41,7 @@ const STATUS_ORDER: (CheckStatus | "unchecked")[] = [
   "unchecked",
 ];
 
-function Dashboard() {
+function Dashboard({ onBuildWithAi }: { onBuildWithAi: () => void }) {
   const scrapers = useMyScrapers();
   const invalidate = useInvalidateScrapers();
   const [filter, setFilter] = useState("");
@@ -110,6 +113,12 @@ function Dashboard() {
           <Link to="/app/studio" className="button primary">
             New in Studio
           </Link>
+          <AiButton
+            title="Name a page and what you want from it; AI writes the scraper"
+            onClick={onBuildWithAi}
+          >
+            New with AI
+          </AiButton>
         </div>
       </div>
 
@@ -121,11 +130,24 @@ function Dashboard() {
       ) : scrapers.isPending ? (
         <Empty>Loading…</Empty>
       ) : scrapers.data.length === 0 ? (
-        <Empty>
-          <strong>No saved scrapers yet.</strong> Inspect a page, open a suggestion in the{" "}
-          <Link to="/app/studio">Studio</Link>, and use <em>Save…</em> to keep it here. Or{" "}
-          <Link to="/app/explore">explore</Link> what others have shared and fork it.
-        </Empty>
+        <div className="stack">
+          <AiCallout
+            title="Let AI build your first scraper"
+            action={
+              <AiButton primary onClick={onBuildWithAi}>
+                Build with AI
+              </AiButton>
+            }
+          >
+            Name a page and say what you want from it. You get a scraper that already ran and
+            returned data.
+          </AiCallout>
+          <Empty>
+            <strong>No saved scrapers yet.</strong> Inspect a page, open a suggestion in the{" "}
+            <Link to="/app/studio">Studio</Link>, and use <em>Save…</em> to keep it here. Or{" "}
+            <Link to="/app/explore">explore</Link> what others have shared and fork it.
+          </Empty>
+        </div>
       ) : (
         <>
           <div className="toolbar">

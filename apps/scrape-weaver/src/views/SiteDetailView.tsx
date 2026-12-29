@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import type { SiteInfo } from "../../server/sites/types.ts";
 import { Facts } from "../components/AccountBits.tsx";
+import { AiIcon } from "../components/Ai.tsx";
 import { CopyButton, Dialog, Empty } from "../components/common.tsx";
 import { SiteCapabilities } from "../components/SiteCapabilities.tsx";
 import { RunStatusBadge, SiteError } from "../components/SiteBits.tsx";
@@ -123,16 +124,24 @@ export function SiteDetailView({ id }: { id: string }) {
             title="Opens the site in your bridge, finds the way in and drafts sign-in definitions"
             onClick={() => void inspect()}
           >
-            {busy === "inspect" ? "Starting…" : "Inspect"}
+            {aiEnabled && inspectWithAi && <AiIcon />}
+            {busy === "inspect"
+              ? "Starting…"
+              : aiEnabled && inspectWithAi
+                ? "Inspect with AI"
+                : "Inspect"}
           </button>
           {aiEnabled && (
-            <label className="check inline small-text" title="Also ask the AI for a draft">
+            <label
+              className="check inline small-text"
+              title="A model drafts a sign-in from the pages, next to the detected one"
+            >
               <input
                 type="checkbox"
                 checked={inspectWithAi}
                 onChange={(e) => setInspectWithAi(e.target.checked)}
               />
-              with AI
+              AI draft
             </label>
           )}
           <button type="button" onClick={() => setRecording(true)} disabled={busy !== null}>
@@ -416,7 +425,13 @@ function RecordDialog({
         {aiEnabled && (
           <label className="check">
             <input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
-            <span>Also ask the AI for drafts (it sees request shapes, never values)</span>
+            <span>
+              <strong className="ai-tag">
+                <AiIcon />
+                Draft capabilities with AI
+              </strong>{" "}
+              <span className="muted">It sees request shapes, never values.</span>
+            </span>
           </label>
         )}
         {error !== null && <SiteError error={error} title="Could not start recording" />}

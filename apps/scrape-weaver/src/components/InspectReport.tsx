@@ -8,6 +8,7 @@ import { Link } from "../lib/router.tsx";
 import { getScraper, matchScrapers } from "../lib/scrapers.ts";
 import type { OpenInStudio } from "../Workbench.tsx";
 import { draftFromScraper, type StudioDraft } from "../views/StudioView.tsx";
+import { AiButton, AiCallout } from "./Ai.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import { CopyButton, Dialog, Empty, formatNumber, plural, StatusBadge } from "./common.tsx";
 
@@ -118,6 +119,25 @@ export function Suggestions({
 
   return (
     <div className="stack">
+      {onGenerate && (
+        <AiCallout
+          usage={false}
+          title={
+            intent.trim() && !anyFit
+              ? `No suggestion mentions “${intent.trim()}”. AI can build it.`
+              : "Want exactly the data you have in mind?"
+          }
+          action={
+            <AiButton primary onClick={onGenerate}>
+              Build with AI
+            </AiButton>
+          }
+        >
+          {intent.trim()
+            ? "A model writes a definition for what you asked for, and runs it until it works."
+            : "Describe it at the top of the page. A model writes the definition, and runs it until it works."}
+        </AiCallout>
+      )}
       {(saved.data?.length ?? 0) > 0 && (
         <section className="panel">
           <h2>
@@ -161,17 +181,6 @@ export function Suggestions({
               </span>
             )}
           </h2>
-          <span className="spacer" />
-          {onGenerate && (
-            <button
-              type="button"
-              className="small"
-              onClick={onGenerate}
-              title="A model writes a definition for what you want, and runs it until it works"
-            >
-              {intent.trim() && !anyFit ? "Generate one with AI" : "Generate with AI"}
-            </button>
-          )}
         </div>
         {report.suggestions.length === 0 ? (
           <Empty>No verified suggestions for this response.</Empty>

@@ -6,8 +6,13 @@ const FEATURES = [
   {
     title: "Inspect",
     to: "/app/inspect",
-    body: "Point it at any URL (a page, an API, a feed, a sitemap) and see everything ScrapeLoom can extract: JSON-LD, microdata, embedded framework state, repeated lists, tables, and verified definitions ready to run.",
-    points: ["Verified suggestions", "Network capture in a real browser", "Searchable payloads"],
+    body: "Say what you want from a page and AI writes a scraper, running it until it works. Or see everything ScrapeLoom can extract from a URL yourself: structured data, embedded state, lists, tables, and verified definitions ready to run.",
+    points: [
+      "Scrapers built with AI",
+      "Verified suggestions",
+      "Network capture in a real browser",
+      "Searchable payloads",
+    ],
   },
   {
     title: "Studio",
@@ -34,7 +39,7 @@ const STEPS = [
   },
   {
     title: "Weave a definition",
-    body: "Start from a suggestion, then refine fields in the studio.",
+    body: "Tell AI what you want or start from a suggestion, then refine fields in the studio.",
   },
   {
     title: "Run and check it",
