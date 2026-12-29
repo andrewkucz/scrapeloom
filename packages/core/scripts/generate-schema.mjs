@@ -1,19 +1,24 @@
 #!/usr/bin/env node
 /**
- * Generates schema/scraper-definition.schema.json from the TypeScript
- * definition types, so the published JSON Schema cannot drift from them.
+ * Generates the definition JSON Schema from the TypeScript definition types,
+ * so it cannot drift from them. Writes two identical copies:
+ * - schema/scraper-definition.schema.json, shipped in the npm package;
+ * - docs/schema/v<format version>/definition.json at the repository root,
+ *   served by GitHub Pages at DEFINITION_SCHEMA_URL. Earlier versions' files
+ *   stay in place: stored definitions point at them.
  *
  * Usage: node scripts/generate-schema.mjs [--check]
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, relative, resolve } from "node:path";
 import { createGenerator } from "ts-json-schema-generator";
+import { DEFINITION_FORMAT_VERSION, DEFINITION_SCHEMA_URL } from "../src/definition/format.ts";
 
 const root = resolve(import.meta.dirname, "..");
-const output = resolve(root, "schema/scraper-definition.schema.json");
-// The definition format version is the package's major version (DEFINITION_FORMAT_VERSION in
-// src/definition/format.ts; a test keeps the two in sync).
-const major = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).version.split(".")[0];
+const outputs = [
+  resolve(root, "schema/scraper-definition.schema.json"),
+  resolve(root, `../../docs/schema/v${DEFINITION_FORMAT_VERSION}/definition.json`),
+];
 
 export function generateSchema() {
   const schema = createGenerator({
@@ -39,7 +44,7 @@ export function generateSchema() {
 
   return {
     $schema: "http://json-schema.org/draft-07/schema#",
-    $id: `https://unpkg.com/@scrapeloom/core@${major}/schema/scraper-definition.schema.json`,
+    $id: DEFINITION_SCHEMA_URL,
     title: "ScrapeLoom scraper definition",
     description: "A declarative, JSON-serializable scraper definition for @scrapeloom/core.",
     ...Object.fromEntries(Object.entries(schema).filter(([key]) => key !== "$schema")),
@@ -48,15 +53,17 @@ export function generateSchema() {
 
 const text = `${JSON.stringify(generateSchema(), null, 2)}\n`;
 if (process.argv.includes("--check")) {
-  const current = readFileSync(output, "utf8");
-  if (current !== text) {
-    console.error(
-      "schema/scraper-definition.schema.json is out of date; run `vp run generate:schema`",
-    );
+  const stale = outputs.filter((path) => !existsSync(path) || readFileSync(path, "utf8") !== text);
+  if (stale.length > 0) {
+    for (const path of stale) console.error(`${relative(root, path)} is out of date`);
+    console.error("Run `vp run generate:schema`");
     process.exit(1);
   }
   console.log("Definition schema is up to date");
 } else {
-  writeFileSync(output, text);
-  console.log(`Wrote ${output}`);
+  for (const path of outputs) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text);
+    console.log(`Wrote ${path}`);
+  }
 }

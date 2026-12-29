@@ -34,7 +34,7 @@ Node.js 22.18 or later is required.
 
 Some conventions to know:
 
-- **Definition types:** after editing `packages/core/src/types/definition.ts`, run `vp run generate:schema`. A test fails if the published schema drifts from the types.
+- **Definition types:** after editing `packages/core/src/types/definition.ts`, run `vp run generate:schema`. It also writes `docs/schema/v<format version>/definition.json`, which GitHub Pages serves as the `$schema` URL. A test fails if either drifts from the types. For an incompatible format change, raise `DEFINITION_FORMAT_VERSION` in `src/definition/format.ts` and keep the earlier versions' files.
 - **Docs are tested:** JSON code blocks in the docs and READMEs are validated and run by `packages/core/tests/docs.test.ts`, so keep examples complete and correct.
 - **Curated definitions** in `packages/definitions` are tested against hand-written fixtures, and each definition's `example` must match its output exactly. After a deliberate change, regenerate with `vp run update:examples <name>` and review the diff.
 - **Vendored fixtures** under `tests/fixtures/` must stay byte-identical to their sources; the formatter ignores them.

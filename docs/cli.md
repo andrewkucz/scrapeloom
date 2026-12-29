@@ -53,16 +53,16 @@ scrapeloom check lamp.yaml
 
 Every `<definition>` argument is resolved in this order:
 
-| Argument                                    | Read as                                                                                   |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `-`                                         | JSON or YAML from standard input                                                          |
-| Text starting with `{`                      | Inline JSON                                                                               |
-| `curated:<name>`                            | A definition from [`@scrapeloom/definitions`](../packages/definitions/README.md)          |
-| `curated:*`                                 | Every curated definition (for `validate` and `check`, which take several)                 |
-| An `http://` or `https://` URL              | Fetched: JSON or YAML by content type or extension, otherwise detected from the content   |
-| A file path                                 | `.yaml`/`.yml` is YAML, `.json` is JSON, and any other extension is detected from content |
-| Text containing a line break (no such file) | Inline YAML                                                                               |
-| A bare curated name (no such file)          | The curated definition, e.g. `npm-package`                                                |
+| Argument                                    | Read as                                                                                                                          |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `-`                                         | JSON or YAML from standard input                                                                                                 |
+| Text starting with `{`                      | Inline JSON                                                                                                                      |
+| `curated:<name>`                            | A definition from [`@scrapeloom/definitions`](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md) |
+| `curated:*`                                 | Every curated definition (for `validate` and `check`, which take several)                                                        |
+| An `http://` or `https://` URL              | Fetched: JSON or YAML by content type or extension, otherwise detected from the content                                          |
+| A file path                                 | `.yaml`/`.yml` is YAML, `.json` is JSON, and any other extension is detected from content                                        |
+| Text containing a line break (no such file) | Inline YAML                                                                                                                      |
+| A bare curated name (no such file)          | The curated definition, e.g. `npm-package`                                                                                       |
 
 Every definition is parsed and validated with [`parseDefinition()`](./definitions.md#writing-definitions-in-yaml) before anything runs, so a broken definition fails with each problem and its line and column (`lamp.yaml:12:7 /extract/fields/price ...`).
 
@@ -409,7 +409,7 @@ scrapeloom bot-check blocked.html --status 403 -H 'cf-mitigated: challenge'
 scrapeloom definitions [list | show <name>] [options]
 ```
 
-Lists the [curated definitions](../packages/definitions/README.md) with their category and inputs (a `?` marks an optional input), or prints one.
+Lists the [curated definitions](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md) with their category and inputs (a `?` marks an optional input), or prints one.
 
 | Option                  | Meaning                                                                            |
 | ----------------------- | ---------------------------------------------------------------------------------- |
@@ -570,7 +570,7 @@ while read -r url; do scrapeloom run product.yaml --url "$url" -f compact; done 
 
 ## Using the CLI from code
 
-`@scrapeloom/cli` also exports `main(argv, io)`, which runs a command in-process and returns its exit code. `io` provides stdout, stderr, stdin, the file system, and `fetch`, so you can embed the CLI or test scripts that drive it. For everything else, use [`@scrapeloom/core`](../packages/core/README.md) directly.
+`@scrapeloom/cli` also exports `main(argv, io)`, which runs a command in-process and returns its exit code. `io` provides stdout, stderr, stdin, the file system, and `fetch`, so you can embed the CLI or test scripts that drive it. For everything else, use [`@scrapeloom/core`](https://github.com/andrewkucz/scrapeloom/blob/main/packages/core/README.md) directly.
 
 ```ts
 import { main, processIo } from "@scrapeloom/cli";

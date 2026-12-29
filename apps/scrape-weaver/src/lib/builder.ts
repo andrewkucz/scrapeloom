@@ -128,7 +128,7 @@ export function setDescription(definition: JsonObject, value: string): Edit[] {
 
 /** The format new definitions are written in. A test keeps it equal to core's `DEFINITION_SCHEMA_URL`. */
 export const DEFINITION_SCHEMA =
-  "https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json";
+  "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json";
 
 /** The least a definition needs: what New starts from. */
 export const BLANK_DEFINITION = {

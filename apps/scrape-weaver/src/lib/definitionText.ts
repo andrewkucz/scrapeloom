@@ -74,10 +74,13 @@ export const EMPTY_DEFINITION = {
   example: null,
 };
 
-/** Moves an untouched starter from before format 2 to the current one; other text is returned as is. */
+const OLD_SCHEMAS = [1, 2].map(
+  (major) => `https://unpkg.com/@scrapeloom/core@${major}/schema/scraper-definition.schema.json`,
+);
+
+/** Moves an untouched starter with an old `$schema` to the current one; other text is returned as is. */
 export function refreshStarter(text: string, format: DefinitionFormat): string {
-  const $schema = EMPTY_DEFINITION.$schema.replace("core@2/", "core@1/");
-  return text === toText({ ...EMPTY_DEFINITION, $schema }, format)
+  return OLD_SCHEMAS.some(($schema) => text === toText({ ...EMPTY_DEFINITION, $schema }, format))
     ? toText(EMPTY_DEFINITION, format)
     : text;
 }

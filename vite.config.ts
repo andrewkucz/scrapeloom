@@ -7,7 +7,7 @@ export default defineConfig({
   fmt: {
     // Vendored test fixtures must stay byte-identical to their upstream sources;
     // generated JSON Schemas are checked against their generator instead.
-    ignorePatterns: ["**/tests/fixtures/**", "**/schema/*.schema.json"],
+    ignorePatterns: ["**/tests/fixtures/**", "**/schema/*.schema.json", "docs/schema/**"],
   },
   lint: {
     ignorePatterns: ["**/tests/fixtures/**"],

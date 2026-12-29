@@ -18,10 +18,12 @@ describe("the Studio's old starter definition", () => {
   });
 
   it.each(["json", "yaml"] as const)("refreshes only an untouched old starter (%s)", (format) => {
-    const $schema = "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json";
-    const old = toText({ ...EMPTY_DEFINITION, $schema }, format);
-    expect(refreshStarter(old, format)).toBe(toText(EMPTY_DEFINITION, format));
-    const edited = toText({ ...EMPTY_DEFINITION, $schema, name: "mine" }, format);
-    expect(refreshStarter(edited, format)).toBe(edited);
+    for (const major of [1, 2]) {
+      const $schema = `https://unpkg.com/@scrapeloom/core@${major}/schema/scraper-definition.schema.json`;
+      const old = toText({ ...EMPTY_DEFINITION, $schema }, format);
+      expect(refreshStarter(old, format)).toBe(toText(EMPTY_DEFINITION, format));
+      const edited = toText({ ...EMPTY_DEFINITION, $schema, name: "mine" }, format);
+      expect(refreshStarter(edited, format)).toBe(edited);
+    }
   });
 });

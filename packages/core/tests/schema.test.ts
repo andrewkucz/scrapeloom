@@ -12,7 +12,7 @@ const validator = new Validator(schema, "7", false);
 
 const valid = [
   {
-    $schema: "https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json",
+    $schema: "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json",
     name: "products",
     inputs: { type: "object", properties: { q: { type: "string" } } },
     source: {

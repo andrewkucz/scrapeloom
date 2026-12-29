@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "$schema": "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json",
   "name": "ical-events",
   "description": "Events from any iCalendar (.ics) file or webcal:// subscription feed (Google Calendar, Outlook, Meetup, event plugins): calendar name and time zone, and every event with title, description, start/end (ISO 8601, UTC when the time zone is known), all-day flag, location, URL, status, organizer, categories, and its raw recurrence rule and excluded dates (recurrences are not expanded).",
   "version": "1.0.0",

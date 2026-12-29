@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "$schema": "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json",
   "name": "npm-package",
   "description": "An npm package from the public registry: latest version, description, license, repository, homepage, keywords, maintainers, version count, publish dates, and weekly downloads (from the npm downloads API).",
   "version": "1.1.0",

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "$schema": "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json",
   "name": "activitypub-outbox",
   "description": "The public posts of a fediverse account (Mastodon, Pleroma, Misskey, Pixelfed, ...) through ActivityPub: the actor profile, then its ActivityStreams outbox, following first/next pages. Each activity has its type (Create, Announce), date, and the post's URL, HTML content, content warning, attachments, and hashtags. Servers in authorized-fetch mode reject unsigned requests.",
   "version": "1.0.0",

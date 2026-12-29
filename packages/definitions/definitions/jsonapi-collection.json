@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "$schema": "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json",
   "name": "jsonapi-collection",
   "description": "Every resource from any JSON:API (jsonapi.org) endpoint, following links.next pages (string or link-object links): each resource as { id, type, ...attributes }, with relationships replaced by the included resources (or { id, type } identifiers when not included). Put include, fields, filter, sort, and page parameters in the URL.",
   "version": "1.0.1",

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "$schema": "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json",
   "name": "github-repository",
   "description": "A GitHub repository via the official REST API: description, stars, forks, issues, language, license, topics, dates, and latest release. Pass a token for private repositories or higher rate limits; it is sent as an Authorization header and never logged.",
   "version": "1.1.0",

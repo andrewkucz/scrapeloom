@@ -3,7 +3,7 @@
 A ScrapeLoom definition is a JSON document that describes **where data comes from** (`source`, `sources`) and **how to turn it into output** (`extract`). Definitions contain no functions, so they can be stored, versioned, generated, and validated like any other data.
 
 - TypeScript types: `ScraperDefinition` and friends, exported from `@scrapeloom/core`.
-- JSON Schema (draft-07, generated from the types): `@scrapeloom/core/schema.json`, also published at `https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json`. Reference it with `"$schema"` for editor autocomplete and to declare the [format version](#format-version).
+- JSON Schema (draft-07, generated from the types): `@scrapeloom/core/schema.json`, also published at `https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json`. Reference it with `"$schema"` for editor autocomplete and to declare the [format version](#format-version).
 - Runtime validation: `validateDefinition(definition)` returns every issue with an RFC 6901 JSON Pointer. `run()` validates automatically and throws `ScraperDefinitionError`.
 - YAML: definitions can also be written in YAML and loaded with `parseDefinition()` from `@scrapeloom/core/yaml`. See [Writing definitions in YAML](#writing-definitions-in-yaml).
 
@@ -32,7 +32,7 @@ Contents:
 
 ```json
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json",
+  "$schema": "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json",
   "name": "product-page",
   "description": "Product details from a shop page",
   "version": "1",
@@ -75,17 +75,17 @@ Any key starting with `x-` is allowed anywhere, as a vendor extension (as in Ope
 
 ### Format version
 
-A definition declares the format it is written in through its `"$schema"` URL, the way a JSON Schema names its dialect (`https://json-schema.org/draft/2020-12/schema`). The format version is the **major version of `@scrapeloom/core`** in the URL:
+A definition declares the format it is written in through its `"$schema"` URL, the way a JSON Schema names its dialect (`https://json-schema.org/draft/2020-12/schema`). The format version is the `v2` in the URL:
 
 ```text
-https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json
+https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json
 ```
 
-The format changes incompatibly only in a major release. When you store definitions (in a database, a repository, or a registry), keep a versioned `$schema` on them, so a later major can recognize the format and migrate them.
+It is separate from the version of `@scrapeloom/core`, and changes only when the format changes incompatibly, which happens only in a major release. A published version keeps its URL and stays compatible. When you store definitions (in a database, a repository, or a registry), keep a versioned `$schema` on them, so a later release can recognize the format and migrate them.
 
-- Format 2 (`@scrapeloom/core` 2.x) is format 1 unchanged, so 2.x also runs definitions that declare version 1.
+- Format 2 is format 1 unchanged, so definitions that declare version 1 run too.
 - A definition whose `$schema` declares an unsupported version fails validation with an issue at `/$schema`: a newer version asks you to upgrade `@scrapeloom/core`, an older one to migrate the definition.
-- The version is read from any URL or path containing `@scrapeloom/core@<version>/` (unpkg, jsDelivr, esm.sh, ...). `<version>` can be a major (`1`), an exact version (`1.4.0`), or a range (`^1.2`).
+- Definitions written before the format had its own URL name the npm package instead, such as `https://unpkg.com/@scrapeloom/core@1/schema/…`. They keep working: in any URL or path containing `@scrapeloom/core@<version>/` (unpkg, jsDelivr, esm.sh, ...), the major version is the format version. `<version>` can be a major (`1`), an exact version (`1.4.0`), or a range (`^1.2`).
 - A definition with no `$schema`, an unversioned URL (`https://unpkg.com/@scrapeloom/core/schema/…`, used before 1.x declared versions), a dist-tag (`@latest`), or any other URL is read as the current format. Existing definitions keep working unchanged.
 - `DEFINITION_FORMAT_VERSION` (`2`) and `DEFINITION_SCHEMA_URL` are exported to stamp definitions you generate: `{ $schema: DEFINITION_SCHEMA_URL, ...definition }`. `definitionFormatVersion(definition)` returns the declared version, or `undefined`. [`inspect()`](./inspect.md) suggestions already carry the current `$schema`.
 
@@ -1139,7 +1139,7 @@ For each extractor: `from` → `let` → kind selection → `all` (array-ify) �
 A definition is JSON data, and YAML 1.2 is a superset of JSON, so any definition can be written in YAML: with comments, without quotes, and with multi-line JSONata in block scalars. The top-level example above, in YAML:
 
 ```yaml
-# yaml-language-server: $schema=https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json
+# yaml-language-server: $schema=https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json
 name: product-page
 description: Product details from a shop page
 version: "1" # quoted: a bare 1 would be a number

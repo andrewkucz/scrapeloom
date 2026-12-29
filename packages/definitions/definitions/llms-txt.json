@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "$schema": "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json",
   "name": "llms-txt",
   "description": "A site's llms.txt file (llmstxt.org), parsed: project title, blockquote summary, free-form details, and each H2 section's links with title, absolute URL, and notes. The \"Optional\" section is flagged, so callers can skip secondary links for a shorter context.",
   "version": "1.0.0",

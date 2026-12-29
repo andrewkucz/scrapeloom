@@ -62,7 +62,7 @@ The same definition is plain JSON: store it in a database, generate it, or edit 
 
 ```json
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json",
+  "$schema": "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json",
   "name": "…"
 }
 ```

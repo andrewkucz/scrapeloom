@@ -1196,7 +1196,7 @@ const repo = await run<OutputOf<typeof githubRepository>>(githubRepository, {
 catalog.map((entry) => entry.name); // article, article-text, breadcrumbs, event, feed, github-repository, …
 ```
 
-See the [`@scrapeloom/definitions` catalog](../packages/definitions/README.md).
+See the [`@scrapeloom/definitions` catalog](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md).
 
 ## 33. Running with a URL
 
@@ -1234,7 +1234,7 @@ The URL a person copies from the browser maps onto the API the definition actual
 ## 34. A definition in YAML
 
 ```yaml
-# yaml-language-server: $schema=https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json
+# yaml-language-server: $schema=https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json
 name: job-board
 description: Open positions for one team, newest first.
 inputs:
@@ -1404,7 +1404,7 @@ The stream ends at the `data: [DONE]` sentinel, which is not returned. For APIs 
 
 - After `jsonApi`, each article is `{ id, type, title, ..., author: { id, type, name }, comments: [...] }`, with nested includes (`comments.author`) resolved too. See [JSON:API documents](./definitions.md#jsonapi-documents) for the exact rules.
 - `links.next` may be a URL or a v1.1 link object (`{ "href": "...", "meta": {...} }`); `next` pagination accepts both, and `null` on the last page ends it.
-- The curated [`jsonapi-collection`](../packages/definitions/README.md) definition does this for any JSON:API URL.
+- The curated [`jsonapi-collection`](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md) definition does this for any JSON:API URL.
 
 ## 38. ActivityPub and ActivityStreams collections
 
@@ -1455,7 +1455,7 @@ ActivityPub servers (Mastodon, Pleroma, Misskey, Pixelfed, ...) publish an accou
 - `first` and `next` may be URLs or embedded objects; [link objects](./definitions.md#link-objects) with an absolute `id` or an `href` are followed, so both forms work.
 - The `Accept` header asks for ActivityStreams. Without it, some servers return the HTML profile page.
 - An empty page (`orderedItems: []`) ends pagination, as does a page without `next`.
-- The curated [`activitypub-outbox`](../packages/definitions/README.md) definition adds the actor profile, boosts (`Announce`), content warnings, attachments, and hashtags, and also reads collections that list their items inline.
+- The curated [`activitypub-outbox`](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md) definition adds the actor profile, boosts (`Announce`), content warnings, attachments, and hashtags, and also reads collections that list their items inline.
 
 ## 39. Hydra collections (API Platform)
 
@@ -1546,7 +1546,7 @@ A [Web App Manifest](https://www.w3.org/TR/appmanifest/) is found through the pa
 }
 ```
 
-The curated [`llms-txt`](../packages/definitions/README.md) and [`web-app-manifest`](../packages/definitions/README.md) definitions return the complete documents; `web-app-manifest` also applies the manifest spec's processing rules (a cross-origin `start_url` falls back to the page, `id` and `scope` defaults, `display` defaults to `browser`).
+The curated [`llms-txt`](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md) and [`web-app-manifest`](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md) definitions return the complete documents; `web-app-manifest` also applies the manifest spec's processing rules (a cross-origin `start_url` falls back to the page, `id` and `scope` defaults, `display` defaults to `browser`).
 
 ## 41. Laravel Livewire components
 

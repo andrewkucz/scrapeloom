@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@scrapeloom/core@1/schema/scraper-definition.schema.json",
+  "$schema": "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json",
   "name": "web-app-manifest",
   "description": "The Web App Manifest of any installable site (PWA), discovered through the page's <link rel=\"manifest\">: name, description, id, start URL and scope (processed as browsers do, with W3C defaults), display mode, colors, categories, icons, screenshots, shortcuts, and related native apps, with every URL resolved against the manifest.",
   "version": "1.0.0",

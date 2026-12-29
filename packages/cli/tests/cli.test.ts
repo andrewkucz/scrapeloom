@@ -277,7 +277,7 @@ describe("validate and convert", () => {
     expect(stdout).toContain("✗ bad.yaml");
     expect(stdout).toMatch(/bad\.yaml:3:\d+ \/source\/type/);
     expect(stdout).toContain("/example");
-    expect(stdout).toContain("✓ curated:feed feed · format v1");
+    expect(stdout).toContain("✓ curated:feed feed · format v2");
 
     const json = JSON.parse((await cli(["validate", "bad.yaml", "--json"])).stdout);
     expect(json[0]).toMatchObject({ source: "bad.yaml", valid: false });
@@ -460,7 +460,7 @@ describe("catalog and URLs", () => {
 
   test("schema prints the definition JSON Schema", async () => {
     const schema = JSON.parse((await cli(["schema"])).stdout);
-    expect(schema.$id).toContain("scraper-definition.schema.json");
+    expect(schema.$id).toContain("/scrapeloom/schema/v");
   });
 });
 

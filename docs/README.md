@@ -2,22 +2,22 @@
 
 ## Start here
 
-1. **[`@scrapeloom/core` README](../packages/core/README.md)**: install, quick start, and the API at a glance.
+1. **[`@scrapeloom/core` README](https://github.com/andrewkucz/scrapeloom/blob/main/packages/core/README.md)**: install, quick start, and the API at a glance.
 2. **[Examples](./examples.md)**: 38 tested examples, from a single JSON API call to RSC pages, crawls, GraphQL, JSON:API, and ActivityPub.
 3. **[Inspecting pages](./inspect.md)**: point `inspect()` at a URL and start from a definition that already works.
 4. **[Command line](./cli.md)**: do all of the above from a terminal with `scrapeloom`, using definition files, inline JSON or YAML, or the catalog.
 
 ## Guides
 
-| Guide                                                    | When you need to...                                                                                        |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [Requests, headers, and authentication](./requests.md)   | send headers, user agents, API tokens, cookies, POST bodies, or `fetch` options; tune retries and timeouts |
-| [Inspecting pages](./inspect.md)                         | find out what a page contains and get draft definitions                                                    |
-| [Run reports, coverage, and tracing](./reports.md)       | understand why a field is `null`, monitor scraper health, read diagnostics                                 |
-| [Testing definitions](./testing.md)                      | snapshot-test definitions against their `example`, and record and replay fixtures                          |
-| [Health checks](./health-checks.md)                      | check that a definition still works against the live site, from a canary, a cron job, or a health endpoint |
-| [Command line](./cli.md)                                 | run, validate, check, test, and inspect from a shell script, a terminal, or CI                             |
-| [Curated definitions](../packages/definitions/README.md) | reuse ready-made definitions (metadata, products, recipes, feeds, Shopify, GitHub, JSON:API, ...)          |
+| Guide                                                                                                    | When you need to...                                                                                        |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [Requests, headers, and authentication](./requests.md)                                                   | send headers, user agents, API tokens, cookies, POST bodies, or `fetch` options; tune retries and timeouts |
+| [Inspecting pages](./inspect.md)                                                                         | find out what a page contains and get draft definitions                                                    |
+| [Run reports, coverage, and tracing](./reports.md)                                                       | understand why a field is `null`, monitor scraper health, read diagnostics                                 |
+| [Testing definitions](./testing.md)                                                                      | snapshot-test definitions against their `example`, and record and replay fixtures                          |
+| [Health checks](./health-checks.md)                                                                      | check that a definition still works against the live site, from a canary, a cron job, or a health endpoint |
+| [Command line](./cli.md)                                                                                 | run, validate, check, test, and inspect from a shell script, a terminal, or CI                             |
+| [Curated definitions](https://github.com/andrewkucz/scrapeloom/blob/main/packages/definitions/README.md) | reuse ready-made definitions (metadata, products, recipes, feeds, Shopify, GitHub, JSON:API, ...)          |
 
 ## Reference
 

@@ -69,7 +69,7 @@ Before designing ScrapeLoom's definition format, we studied five open-source scr
 
 **Weaknesses.**
 
-- **Proprietary placeholders** (`{PL}`, `{{{FromExp=…}}}`, `{{{FromURL=…}}}`) do no URL encoding and splice values into expressions before compilation (an injection risk). They can also perform file and network I/O during string formatting.
+- **Proprietary placeholders** (`{PL}`, <code>&#123;&#123;&#123;FromExp=…&#125;&#125;&#125;</code>, <code>&#123;&#123;&#123;FromURL=…&#125;&#125;&#125;</code>) do no URL encoding and splice values into expressions before compilation (an injection risk). They can also perform file and network I/O during string formatting.
 - **"One of" is expressed through several nullable keys.** Nothing enforces it, and the last key silently wins.
 - **Lossy types.** `int` is parsed as a float, `string` deletes newlines, and `length_limit` pads arrays with nulls.
 - **Errors silently become null.**

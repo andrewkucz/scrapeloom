@@ -21,12 +21,11 @@ export interface ScraperDefinition {
   /**
    * The definition format this document is written against, as the URL of the
    * published definition schema (also used by editors for autocomplete). A
-   * versioned URL pins the format version, the major version of
-   * `@scrapeloom/core` (`…/@scrapeloom/core@2/…`): `validateDefinition()`
+   * versioned URL (`…/schema/v2/…`) pins the format version: `validateDefinition()`
    * rejects versions this release cannot read. Unversioned and other URLs are
    * accepted and read as the current format.
    *
-   * @example "https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json"
+   * @example "https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json"
    */
   $schema?: string;
   /** Human-readable identifier. Included in errors and diagnostics. */

@@ -118,12 +118,12 @@ ScrapeLoom prefers established open standards to inventing new syntax. This docu
 - **Version:** **draft-07**, the dialect with the broadest editor support (VS Code and JetBrains).
 - **Purpose:**
   - the published schema `@scrapeloom/core/schema.json` (`schema/scraper-definition.schema.json`). It gives editors autocomplete and validation for `.json` definitions that use `"$schema"`;
-  - the **format version** of a definition. Its `$id` is versioned by the major version of `@scrapeloom/core` (`https://unpkg.com/@scrapeloom/core@2/schema/scraper-definition.schema.json`), and a definition's `"$schema"` names the format it was written against, the way a JSON Schema's `$schema` names its dialect.
+  - the **format version** of a definition. Its `$id` is a versioned URL served by GitHub Pages from [`docs/schema/`](https://github.com/andrewkucz/scrapeloom/tree/main/docs/schema) (`https://andrewkucz.github.io/scrapeloom/schema/v2/definition.json`), and a definition's `"$schema"` names the format it was written against, the way a JSON Schema's `$schema` names its dialect.
 - **Implementation:** generated from the TypeScript types with `ts-json-schema-generator` (`vp run generate:schema`). A test fails if the published file is stale, or if its `$id` disagrees with `DEFINITION_SCHEMA_URL`.
 - **Versioning:**
-  - The version is read from `@scrapeloom/core@<version>/` in the `$schema` URL (any CDN or path). A major this release does not read is a definition issue at `/$schema`.
+  - The version is read from the published URL (`…/scrapeloom/schema/v<version>/`), or from `@scrapeloom/core@<version>/` in the npm URLs used before it (any CDN or path). A version this release does not read is a definition issue at `/$schema`.
   - Unversioned URLs, dist-tags, other URLs, and a missing `$schema` are read as the current format, so definitions written before versioned URLs keep working.
-  - The format changes incompatibly only in a major release. A future major can recognize older definitions by their `$schema` and migrate them.
+  - The version belongs to the format, not to the package: it changes only when the format changes incompatibly, which happens only in a major release. A future major can recognize older definitions by their `$schema` and migrate them.
   - Alternatives considered: a dedicated field (like OpenAPI's `"openapi": "3.1.0"`). Rejected because `$schema` already identifies the document's vocabulary in JSON Schema-based formats, every curated definition already carries it, and editors use the same URL to load the matching schema. A second marker could disagree with it. The user's own `version` field stays free for versioning the definition itself.
 - **Rationale:** generating the schema from the types prevents the drift the research found in Scrapit, whose schema and code disagree.
 - **Deviations and limitations:**

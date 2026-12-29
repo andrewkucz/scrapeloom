@@ -332,10 +332,14 @@ describe("definition format version", () => {
   const unpkg = (version: string) =>
     `https://unpkg.com/@scrapeloom/core@${version}/schema/scraper-definition.schema.json`;
 
-  test("the current version is the package major, and the published schema's $id", () => {
-    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-    expect(DEFINITION_FORMAT_VERSION).toBe(Number(pkg.version.split(".")[0]));
-    expect(DEFINITION_SCHEMA_URL).toBe(unpkg(String(DEFINITION_FORMAT_VERSION)));
+  const published = (version: number) =>
+    `https://andrewkucz.github.io/scrapeloom/schema/v${version}/definition.json`;
+
+  test("the schema URL names the current version, and is the published schema's $id", () => {
+    expect(DEFINITION_SCHEMA_URL).toBe(published(DEFINITION_FORMAT_VERSION));
+    expect(definitionFormatVersion({ $schema: DEFINITION_SCHEMA_URL })).toBe(
+      DEFINITION_FORMAT_VERSION,
+    );
     const schema = JSON.parse(
       readFileSync(new URL("../schema/scraper-definition.schema.json", import.meta.url), "utf8"),
     );
@@ -343,6 +347,9 @@ describe("definition format version", () => {
   });
 
   test.each([
+    [published(2), 2],
+    [published(10), 10],
+    ["https://example.com/scrapeloom/schema/v9/definition.json", undefined],
     [unpkg("1"), 1],
     [unpkg("1.4.0"), 1],
     [unpkg("^1.2"), 1],
@@ -362,10 +369,11 @@ describe("definition format version", () => {
     expect(definitionFormatVersion(null)).toBeUndefined();
   });
 
-  test("current, version 1, unversioned, and foreign $schema URLs are valid", () => {
+  test("current, npm, unversioned, and foreign $schema URLs are valid", () => {
     for (const $schema of [
       DEFINITION_SCHEMA_URL,
       unpkg("1.0.0"),
+      unpkg("2"),
       "https://unpkg.com/@scrapeloom/core/schema/scraper-definition.schema.json",
       "./schema.json",
     ]) {
@@ -374,17 +382,19 @@ describe("definition format version", () => {
   });
 
   test("newer and older format versions are rejected with a clear issue", async () => {
-    const newer = validateDefinition({ ...scraper, $schema: unpkg("3") });
-    expect(newer).toEqual([{ pointer: "/$schema", message: expect.any(String) }]);
-    expect(newer[0]!.message).toContain("format version 3");
-    expect(newer[0]!.message).toContain("Upgrade @scrapeloom/core");
+    for (const $schema of [published(3), unpkg("3")]) {
+      const newer = validateDefinition({ ...scraper, $schema });
+      expect(newer).toEqual([{ pointer: "/$schema", message: expect.any(String) }]);
+      expect(newer[0]!.message).toContain("format version 3");
+      expect(newer[0]!.message).toContain("Upgrade @scrapeloom/core");
+    }
 
     const older = validateDefinition({ ...scraper, $schema: unpkg("0.3.0") });
     expect(older[0]!.message).toContain("no longer supported");
     expect(older[0]!.message).toContain(DEFINITION_SCHEMA_URL);
 
     const { fetch, calls } = fixtureFetch({});
-    const error = await failure(run({ ...scraper, $schema: unpkg("3") }, { fetch }));
+    const error = await failure(run({ ...scraper, $schema: published(3) }, { fetch }));
     expect(error).toBeInstanceOf(ScraperDefinitionError);
     expect(calls).toHaveLength(0);
   });

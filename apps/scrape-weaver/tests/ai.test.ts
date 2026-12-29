@@ -208,7 +208,7 @@ describe("Session", () => {
       { name: "Chair", url: "https://shop.example/p/2", sku: null },
     ]);
     expect(session.finished?.text).toMatch(
-      /^\$schema: https:\/\/unpkg\.com\/@scrapeloom\/core@2\//,
+      /^\$schema: https:\/\/andrewkucz\.github\.io\/scrapeloom\/schema\/v2\//,
     );
     expect(session.finished?.text).toContain("exampleUrl: https://shop.example/");
 

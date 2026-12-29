@@ -1,0 +1,6 @@
+# GitHub Pages: https://andrewkucz.github.io/scrapeloom/ (Settings > Pages: main, /docs).
+# README.md is the home page. schema/ holds the published definition schemas: stored
+# definitions point at those URLs, so never move or delete a version.
+title: ScrapeLoom
+description: Declarative web data extraction, built on standards.
+theme: jekyll-theme-primer
