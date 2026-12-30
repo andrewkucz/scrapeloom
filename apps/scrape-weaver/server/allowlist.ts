@@ -71,7 +71,8 @@ export function currentAllowlist(env: NodeJS.ProcessEnv = process.env): Allowlis
       fileText = readFileSync(path, "utf8");
     } catch (error) {
       // A missing file is an empty list, not a crash: fail closed.
-      console.warn(`[scrape-weaver] Could not read ${ALLOWLIST_FILE_ENV} (${path}):`, error);
+      const reason = error instanceof Error ? error.message : String(error);
+      console.warn(`[scrape-weaver] Could not read ${ALLOWLIST_FILE_ENV}: ${reason}`);
       key += "\0missing";
     }
   }

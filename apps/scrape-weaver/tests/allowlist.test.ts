@@ -1,7 +1,7 @@
 import { mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { currentAllowlist, parseAllowlist } from "../server/allowlist.ts";
 
 describe("parseAllowlist", () => {
@@ -57,11 +57,18 @@ describe("currentAllowlist", () => {
     expect(second.allows("alan@example.net")).toBe(true);
   });
 
-  test("fails closed when the file is missing", () => {
+  test("fails closed when the file is missing, and says why in one line", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
     const list = currentAllowlist({
       SCRAPE_WEAVER_ALLOWED_EMAILS_FILE: "/nonexistent/allowed.txt",
     });
     expect(list.size).toBe(0);
     expect(list.allows("ada@example.com")).toBe(false);
+    expect(warn.mock.calls[0]).toEqual([
+      expect.stringMatching(
+        /^\[scrape-weaver\] Could not read SCRAPE_WEAVER_ALLOWED_EMAILS_FILE: ENOENT.*$/,
+      ),
+    ]);
   });
 });

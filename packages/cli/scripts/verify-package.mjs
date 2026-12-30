@@ -81,7 +81,8 @@ try {
     execFileSync(bin, args, {
       cwd: app,
       encoding: "utf8",
-      stdio: ["ignore", "pipe", "inherit"],
+      // Status lines go to stderr. If the command fails, the error thrown includes them.
+      stdio: ["ignore", "pipe", "pipe"],
       env: { ...plainEnv, NO_COLOR: "1" },
     });
 

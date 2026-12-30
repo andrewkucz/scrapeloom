@@ -80,6 +80,9 @@ export default defineConfig({
     ],
   },
   test: {
+    // The server logs the failures these tests cause on purpose. Show a test's output only
+    // when it fails.
+    silent: "passed-only",
     // Each test file gets its own in-memory database and a throwaway secrets key.
     env: {
       SCRAPE_WEAVER_DATABASE: ":memory:",
