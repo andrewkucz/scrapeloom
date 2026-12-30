@@ -4,9 +4,10 @@
  * Fetches a URL (or analyses content you already have), reports what can be
  * extracted — embedded framework data, JSON-LD, microdata, RDFa,
  * microformats, Open Graph, RSC payloads, repeated lists, tables, pagination
- * links, feeds, JSON arrays — and proposes ready-to-run definitions. Every
- * suggestion is executed against the fetched content, so its `example` is
- * real output and the definition is known to work on that page.
+ * links, feeds, JSON arrays — and proposes ready-to-run definitions for its
+ * structured data (never guessed CSS selectors). Every suggestion is executed
+ * against the fetched content, so its `example` is real output and the
+ * definition is known to work on that page.
  */
 import { discoverEmbedded, type DiscoveryResult } from "../embedded/discover.ts";
 import { documentBaseUrl } from "../extract/urls.ts";
@@ -161,7 +162,9 @@ export interface InspectReport {
   openGraph: Record<string, unknown>;
   feeds: PageLink[];
   rsc: { elements: number; props: number; root: string } | null;
+  /** Repeated elements, with guessed selectors and fields. Reported only, never suggested. */
   lists: ListCandidate[];
+  /** Tables, with guessed selectors. Reported only, never suggested. */
   tables: TableCandidate[];
   pagination: PaginationCandidate[];
   jsonArrays: JsonArrayCandidate[];
@@ -806,49 +809,13 @@ function analyseHtml(
     });
   }
 
-  // 5. Repeated lists, with pagination when a next link exists.
+  // Repeated lists, tables, and next links are only reported. Their selectors are guesses
+  // from the markup: a starting point for someone who checks them, not a suggestion.
   report.lists = detectLists($);
   report.pagination = detectPagination($, baseUrl);
-  const next = report.pagination[0];
-  for (const [index, list] of report.lists.entries()) {
-    proposals.push({
-      title: `List of ${list.count} items (${list.selector})`,
-      description: `Fields: ${Object.keys(list.fields).join(", ")}.`,
-      definition: draft(
-        `${name}-list${index ? `-${index + 1}` : ""}`,
-        { type: "html", url },
-        {
-          css: list.selector,
-          all: true,
-          fields: list.fields,
-        },
-      ),
-      ...(next && index === 0
-        ? { pagination: { type: "next" as const, next: next.next, maxPages: 5 } }
-        : {}),
-    });
-  }
-
-  // 6. Tables.
   report.tables = detectTables($);
-  for (const [index, table] of report.tables.entries()) {
-    proposals.push({
-      title: `Table with ${table.rows} rows (${table.selector})`,
-      description: table.columns.length
-        ? `Columns: ${table.columns.join(", ")}.`
-        : "Headerless rows.",
-      definition: draft(
-        `${name}-table${index ? `-${index + 1}` : ""}`,
-        { type: "html", url },
-        {
-          css: table.selector,
-          value: "table",
-        },
-      ),
-    });
-  }
 
-  // 7. Page metadata (always available).
+  // 5. Page metadata (always available).
   proposals.push({
     title: "Page metadata",
     description: "Title, description, image, canonical URL, and site name from meta tags.",

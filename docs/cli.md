@@ -293,7 +293,7 @@ scrapeloom convert curated:recipe --to yaml -o recipe.yaml
 scrapeloom inspect <url|file|-> [options]
 ```
 
-Reports what a page contains and proposes definitions that were run against it: [`inspect()`](./inspect.md). It fetches the URL once, or reads a saved file or stdin. The summary lists what was detected (embedded data, JSON-LD, microdata, RDFa, microformats, Open Graph, lists, tables, pagination, feeds, RSC, route data, linked endpoints, frameworks, JSON arrays), followed by numbered suggestions.
+Reports what a page contains and proposes definitions that were run against it: [`inspect()`](./inspect.md). It fetches the URL once, or reads a saved file or stdin. The summary lists what was detected (embedded data, JSON-LD, microdata, RDFa, microformats, Open Graph, lists, tables, pagination, feeds, RSC, route data, linked endpoints, frameworks, JSON arrays), followed by numbered suggestions. Lists and tables are only detected: suggestions read structured data, not [selectors guessed from the markup](./inspect.md#lists-and-tables).
 
 | Option                                      | Meaning                                                                                                                                                                                              |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -328,10 +328,9 @@ Detected
   Open Graph     2 properties
   lists          7× div.mw-content-ltr.mw-parser-output > section, …
 
-Suggestions (7)
+Suggestions (2)
    1. JSON-LD Article [embedded-json] en-wikipedia-org-article
-   2. List of 7 items (div.mw-content-ltr.mw-parser-output > section) [html] en-wikipedia-org-list
-   …
+   2. Page metadata [html] en-wikipedia-org-metadata
 ```
 
 ### embedded

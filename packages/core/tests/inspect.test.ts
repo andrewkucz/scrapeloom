@@ -52,36 +52,15 @@ describe("inspect", () => {
     expect(titles).toContain("Next.js __NEXT_DATA__ (__NEXT_DATA__)");
     expect(titles).toContain("Page metadata");
 
-    const list = report.suggestions.find((suggestion) => suggestion.title.startsWith("List of 3"))!;
-    expect(list.definition.example).toEqual([
-      {
-        title: "Small widget",
-        url: "https://shop.example/p/1",
-        image: "https://shop.example/1.jpg",
-        price: 5,
-      },
-      {
-        title: "Medium widget",
-        url: "https://shop.example/p/2",
-        image: "https://shop.example/2.jpg",
-        price: 7.5,
-      },
-      {
-        title: "Large widget",
-        url: "https://shop.example/p/3",
-        image: "https://shop.example/3.jpg",
-        price: 9,
-      },
-    ]);
-    expect(list.definition.source.pagination).toMatchObject({ type: "next", maxPages: 5 });
+    // Lists and tables are reported, but their guessed selectors are not suggested.
+    expect(titles.filter((title) => /^(?:List|Table) /.test(title))).toEqual([]);
+    expect(report.suggestions.filter(({ definition }) => "css" in definition.extract)).toEqual([]);
 
     // Every suggestion is a valid definition whose example is real output.
     for (const { definition } of report.suggestions) {
       expect(validateDefinition(definition)).toEqual([]);
-      if (!definition.source.pagination) {
-        const output = await run(definition, { fetch });
-        expect(JSON.stringify(output)).toContain(JSON.stringify(definition.example).slice(1, 20));
-      }
+      const output = await run(definition, { fetch });
+      expect(JSON.stringify(output)).toContain(JSON.stringify(definition.example).slice(1, 20));
     }
   });
 

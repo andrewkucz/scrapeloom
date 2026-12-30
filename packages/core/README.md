@@ -98,11 +98,11 @@ Takes the same arguments (plus `trace: true`) and returns `{ data, diagnostics, 
 
 ### `inspect(url | { content, url?, contentType? }, options?)`
 
-Fetches a page and reports what can be extracted from it: embedded payloads, JSON-LD, microdata, RDFa, microformats, Open Graph, RSC data, repeated lists, tables, pagination links, feeds, and JSON arrays. It also returns **suggestions**: complete definitions that were run against the page, with real `example` output. See [Inspecting pages](https://github.com/andrewkucz/scrapeloom/blob/main/docs/inspect.md).
+Fetches a page and reports what can be extracted from it: embedded payloads, JSON-LD, microdata, RDFa, microformats, Open Graph, RSC data, repeated lists, tables, pagination links, feeds, and JSON arrays. It also returns **suggestions**: complete definitions that were run against the page, with real `example` output. Suggestions read structured data; lists and tables in the markup are reported, not suggested. See [Inspecting pages](https://github.com/andrewkucz/scrapeloom/blob/main/docs/inspect.md).
 
 ```ts
 const report = await inspect("https://shop.example/collections/shoes");
-report.suggestions[0]?.definition; // e.g. the product grid, with fields and pagination
+report.suggestions[0]?.definition; // e.g. the page's JSON-LD ItemList
 ```
 
 ### `checkScraper(definition, options?)`

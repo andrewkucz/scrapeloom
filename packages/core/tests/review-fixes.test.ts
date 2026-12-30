@@ -3,6 +3,7 @@ import { gzipSync } from "node:zlib";
 import { describe, expect, test } from "vite-plus/test";
 import {
   discoverEmbeddedData,
+  type Extractor,
   inspect,
   run,
   runWithReport,
@@ -358,17 +359,13 @@ describe("inspect", () => {
       content: `<body>${block(1)}${block(2)}${list(1)}${list(2)}</body>`,
       url: "https://x.example/",
     });
-    const second = report.suggestions.find(
-      (s) => s.title.includes("Table") && JSON.stringify(s.definition.example).includes("2a"),
-    );
-    expect(second).toBeDefined();
     const page = `<body>${block(1)}${block(2)}${list(1)}${list(2)}</body>`;
-    for (const candidate of report.lists) {
-      const output = await run(
+    const extract = (extract: Extractor) =>
+      run(
         {
           name: "l",
           source: { type: "html", url: "https://x.example/" },
-          extract: { css: candidate.selector, all: true },
+          extract,
           example: [],
         },
         {
@@ -382,6 +379,13 @@ describe("inspect", () => {
             ),
         },
       );
+    expect(report.tables).toHaveLength(2);
+    expect(await extract({ css: report.tables[1]!.selector, value: "table" })).toEqual([
+      { k: "2a" },
+      { k: "2b" },
+    ]);
+    for (const candidate of report.lists) {
+      const output = await extract({ css: candidate.selector, all: true });
       expect((output as unknown[]).length).toBe(candidate.count);
       expect(candidate.count).toBe(3);
     }

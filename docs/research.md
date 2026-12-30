@@ -231,22 +231,22 @@ Before designing ScrapeLoom's definition format, we studied five open-source scr
 
 ## Recommendations for ScrapeLoom (and status)
 
-| Recommendation                                                                        | Status                                                                                                  |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| JSON-only definitions with discriminated, exclusive extractor kinds                   | Done                                                                                                    |
-| Published JSON Schema generated from TS types                                         | Done (`@scrapeloom/core/schema.json`)                                                                   |
-| Semantic definition validation with JSON Pointers                                     | Done (`validateDefinition`)                                                                             |
-| Ordered fallbacks and a precise definition of "missing"                               | Done                                                                                                    |
-| Declarative pagination: next/increment/cursor with stop conditions and loop detection | Done                                                                                                    |
-| Dependent requests with RFC 6570 binding                                              | Done (`follow`, `variables`)                                                                            |
-| Named, cached sources                                                                 | Done (per run)                                                                                          |
-| Embedded framework state without eval                                                 | Done (acorn literal converter)                                                                          |
-| RSC normalization                                                                     | Done                                                                                                    |
-| Diagnostics, including fallback, missing, retry, pagination, and skipped payloads     | Done (`runWithReport`)                                                                                  |
-| Field-coverage statistics                                                             | Done (`runWithReport().fields`, plus `trace: true`)                                                     |
-| Browser rendering behind an adapter                                                   | Future (`@scrapeloom/browser`; core accepts any `fetch`)                                                |
-| Page inspection tooling (Fitter's `inspect`)                                          | Done (`inspect()`: lists, tables, pagination, embedded data, and suggestions verified against the page) |
-| XPath, RDFa, microformats (extruct parity)                                            | Done (`xpath` kind, `from: "rdfa"` (Lite), `from: "microformats"`)                                      |
-| Porting metascraper's rule ordering as definitions                                    | Done (`page-metadata` and friends in `@scrapeloom/definitions`)                                         |
-| Snapshot tests from examples (Scrapit's run reports, taken further)                   | Done (`@scrapeloom/core/testing`)                                                                       |
-| Per-host rate limiting                                                                | Future (currently a global `delay` and `concurrency`)                                                   |
+| Recommendation                                                                        | Status                                                                                                                      |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| JSON-only definitions with discriminated, exclusive extractor kinds                   | Done                                                                                                                        |
+| Published JSON Schema generated from TS types                                         | Done (`@scrapeloom/core/schema.json`)                                                                                       |
+| Semantic definition validation with JSON Pointers                                     | Done (`validateDefinition`)                                                                                                 |
+| Ordered fallbacks and a precise definition of "missing"                               | Done                                                                                                                        |
+| Declarative pagination: next/increment/cursor with stop conditions and loop detection | Done                                                                                                                        |
+| Dependent requests with RFC 6570 binding                                              | Done (`follow`, `variables`)                                                                                                |
+| Named, cached sources                                                                 | Done (per run)                                                                                                              |
+| Embedded framework state without eval                                                 | Done (acorn literal converter)                                                                                              |
+| RSC normalization                                                                     | Done                                                                                                                        |
+| Diagnostics, including fallback, missing, retry, pagination, and skipped payloads     | Done (`runWithReport`)                                                                                                      |
+| Field-coverage statistics                                                             | Done (`runWithReport().fields`, plus `trace: true`)                                                                         |
+| Browser rendering behind an adapter                                                   | Future (`@scrapeloom/browser`; core accepts any `fetch`)                                                                    |
+| Page inspection tooling (Fitter's `inspect`)                                          | Done (`inspect()`: lists, tables, pagination, embedded data, and suggestions for structured data verified against the page) |
+| XPath, RDFa, microformats (extruct parity)                                            | Done (`xpath` kind, `from: "rdfa"` (Lite), `from: "microformats"`)                                                          |
+| Porting metascraper's rule ordering as definitions                                    | Done (`page-metadata` and friends in `@scrapeloom/definitions`)                                                             |
+| Snapshot tests from examples (Scrapit's run reports, taken further)                   | Done (`@scrapeloom/core/testing`)                                                                                           |
+| Per-host rate limiting                                                                | Future (currently a global `delay` and `concurrency`)                                                                       |
