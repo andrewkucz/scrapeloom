@@ -43,11 +43,12 @@ export function SaveDialog({
   };
 
   return (
-    <Dialog title={heading} onClose={onClose}>
+    <Dialog title={heading} size="form" onClose={onClose}>
       <form className="form-stack" onSubmit={submit}>
         <label className="field">
           <span>Name</span>
           <input
+            type="text"
             value={details.title}
             onChange={(e) => setDetails({ ...details, title: e.target.value })}
             placeholder="Hacker News front page"

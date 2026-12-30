@@ -13,6 +13,7 @@ import { describe, formatBody, makePayload, toPrettyJson } from "./format.ts";
 import type {
   CapturedResponse,
   CuratedMatch,
+  HtmlPage,
   InspectRequest,
   InspectResult,
   Payload,
@@ -183,6 +184,25 @@ export function curatedMatches(url: string, report: InspectReport): CuratedMatch
   return matches;
 }
 
+function htmlPage(
+  report: InspectReport,
+  request: InspectRequest,
+  index: number,
+  page: CapturedResponse,
+): HtmlPage | null {
+  if (report.format !== "html" || report.botProtection || !page.body) return null;
+  const settings = requestSettings(request.request);
+  return {
+    payload: `response-${index}`,
+    source: {
+      type: "html",
+      // Braces would make the URL a template.
+      url: new URL(report.url).href.replace(/[{}]/g, encodeURIComponent),
+      ...(settings ? { request: settings } : {}),
+    },
+  };
+}
+
 export async function inspectPage(
   request: InspectRequest,
   signal: AbortSignal,
@@ -205,6 +225,7 @@ export async function inspectPage(
   return {
     report,
     payloads: [...pagePayloads(report, page), ...responsePayloads(responses)],
+    html: page ? htmlPage(report, request, responses.indexOf(page), page) : null,
     matches: curatedMatches(report.finalUrl || url, report),
     durationMs,
   };

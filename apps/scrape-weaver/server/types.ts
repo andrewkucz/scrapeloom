@@ -5,6 +5,7 @@ import type {
   DefinitionIssue,
   InspectReport,
   InspectSuggestion,
+  RequestDefinition,
   RunReport,
   ScraperCheckResult,
   ScraperDefinition,
@@ -96,9 +97,19 @@ export interface InspectRequest {
   limit: number;
 }
 
+/** The inspected page, when its HTML can be searched and picked from. */
+export interface HtmlPage {
+  /** The payload that holds its HTML. */
+  payload: string;
+  /** Reads the page in a definition, with the method and body it was inspected with. */
+  source: { type: "html"; url: string; request?: Pick<RequestDefinition, "method" | "body"> };
+}
+
 export interface InspectResult {
   report: InspectReport;
   payloads: Payload[];
+  /** `null` when the response is not HTML, or is a block page. */
+  html: HtmlPage | null;
   matches: CuratedMatch[];
   durationMs: number;
 }

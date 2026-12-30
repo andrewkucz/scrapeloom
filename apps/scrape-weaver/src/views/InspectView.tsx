@@ -10,7 +10,7 @@ import { ErrorBox, formatMs, HeadersEditor, headersRecord, plural } from "../com
 import { Detected, Suggestions } from "../components/InspectReport.tsx";
 import { JobStatus } from "../components/JobStatus.tsx";
 import { NetworkPanel } from "../components/NetworkPanel.tsx";
-import { PreviewPanel, VerdictPill } from "../components/PreviewPanel.tsx";
+import { PreviewPanel, VerdictAlert } from "../components/PreviewPanel.tsx";
 import { PayloadExplorer } from "../components/PayloadExplorer.tsx";
 import { load, useStoredState } from "../lib/storage.ts";
 import { AI_STATUS_KEY, useAi } from "../lib/ai.ts";
@@ -210,6 +210,8 @@ export function InspectView({
     [data, capture.data],
   );
 
+  const pageHtml = data?.html && data.payloads.find((p) => p.id === data.html!.payload)?.text;
+
   /** The prompt row holds its place while the server says whether AI is set up. */
   const showPrompt = aiEnabled || aiLoading;
   const aiPanel = (
@@ -389,22 +391,17 @@ export function InspectView({
       {report && data && !inspect.isPending && (
         <>
           <section className="summary panel">
-            <div className="summary-main">
-              <span className={`code-pill ${report.status < 400 ? "ok" : "danger"}`}>
-                {report.status}
-              </span>
-              <span className="code-pill accent">{report.format}</span>
-              {capture.data?.verdict && !capture.isPending && (
-                <VerdictPill verdict={capture.data.verdict} />
-              )}
-              <div className="summary-title">
-                <strong>{report.title ?? "Untitled"}</strong>
-                <a href={report.finalUrl} target="_blank" rel="noreferrer" className="muted">
-                  {report.finalUrl}
-                </a>
-              </div>
+            <div className="summary-title">
+              <strong>{report.title ?? "Untitled"}</strong>
+              <a href={report.finalUrl} target="_blank" rel="noreferrer" className="muted">
+                {report.finalUrl}
+              </a>
             </div>
             <div className="summary-meta muted">
+              <span className={`code-pill ${report.status < 400 ? "ok" : "danger"}`}>
+                {report.status}
+              </span>{" "}
+              <span className="code-pill">{report.format}</span>{" "}
               {report.contentType ?? "no content type"} · {formatMs(data.durationMs)} ·{" "}
               {plural(data.payloads.filter((p) => p.kind === "response").length, "request")}
             </div>
@@ -416,6 +413,10 @@ export function InspectView({
               {report.botProtection.reason}. Suggestions are based on the block page, not the real
               content. Try different request headers.
             </div>
+          )}
+
+          {capture.data?.verdict && !capture.isPending && !report.botProtection && (
+            <VerdictAlert verdict={capture.data.verdict} />
           )}
 
           <nav className="subtabs" aria-label="Inspect results">
@@ -452,6 +453,16 @@ export function InspectView({
               matches={data.matches}
               url={report.finalUrl}
               intent={intent}
+              html={
+                data.html && pageHtml
+                  ? {
+                      page: data.html,
+                      text: pageHtml,
+                      rendered: capture.data?.rendered?.html,
+                    }
+                  : null
+              }
+              onShow={setTab}
               onOpen={onOpen}
               onOpenDraft={onOpenDraft}
               {...(aiEnabled && !aiActive && last ? { onGenerate: () => generate(last) } : {})}
@@ -521,10 +532,10 @@ export function InspectView({
           )}
           <p className="muted">
             <code>inspect()</code> fetches the URL once, detects embedded framework state, JSON-LD,
-            microdata, Open Graph, React Server Components, lists, tables, pagination, feeds and
-            data endpoints, and proposes definitions that were <em>run against the page</em>, so
-            every example is real output. The Network tab loads the page in a browser to find the
-            API calls behind it.
+            microdata, Open Graph, React Server Components, feeds and data endpoints, and proposes
+            definitions that were <em>run against the page</em>, so every example is real output.
+            For anything else, search the page and pick it. The Network tab loads the page in a
+            browser to find the API calls behind it.
           </p>
           <div className="example-links">
             {(recent.length > 0 ? recent : EXAMPLES).map((url) => (

@@ -279,7 +279,7 @@
 }
 
 .pk-hit code,
-.pk-hit-text {
+.pk-hit .hit-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -94,7 +94,17 @@ export function CoverageBar({ value }: { value: number }) {
   );
 }
 
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+export function CopyButton({
+  text,
+  label = "Copy",
+  ghost = false,
+  title,
+}: {
+  text: string;
+  label?: string;
+  ghost?: boolean;
+  title?: string;
+}) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -104,7 +114,8 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   return (
     <button
       type="button"
-      className="small"
+      className={ghost ? "ghost small" : "small"}
+      title={title}
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => setCopied(true));
       }}

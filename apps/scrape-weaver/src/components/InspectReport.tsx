@@ -1,87 +1,29 @@
-import type { InspectReport, InspectSuggestion } from "@scrapeloom/core";
+import type { InspectReport } from "@scrapeloom/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
-import type { CuratedMatch, ScraperMatch } from "../../server/types.ts";
+import type { CuratedMatch, HtmlPage, ScraperMatch } from "../../server/types.ts";
 import { fetchCatalog } from "../api.ts";
-import { intentTerms, relevance, type Relevance } from "../lib/intent.ts";
+import { intentTerms, relevance } from "../lib/intent.ts";
+import { originOf } from "../lib/origin.ts";
 import { Link } from "../lib/router.tsx";
 import { getScraper, matchScrapers } from "../lib/scrapers.ts";
 import type { OpenInStudio } from "../Workbench.tsx";
 import { draftFromScraper, type StudioDraft } from "../views/StudioView.tsx";
 import { AiButton, AiCallout } from "./Ai.tsx";
-import { CodeEditor } from "./CodeEditor.tsx";
-import { CopyButton, Dialog, Empty, formatNumber, plural, StatusBadge } from "./common.tsx";
-
-const json = (value: unknown) => JSON.stringify(value, null, 2);
+import { Empty, formatNumber, plural, StatusBadge } from "./common.tsx";
+import { HtmlCard } from "./HtmlCard.tsx";
+import { SuggestionCard } from "./SuggestionCard.tsx";
 
 /** Compact single-line JSON for selectors and extractors. */
 const inline = (value: unknown) => JSON.stringify(value);
-
-function sourceType(definition: InspectSuggestion["definition"]): string {
-  const source = definition.source as { type?: string } | undefined;
-  return source?.type ?? "source";
-}
-
-export function SuggestionCard({
-  suggestion,
-  onOpen,
-  fit,
-}: {
-  suggestion: InspectSuggestion;
-  onOpen: (open: OpenInStudio) => void;
-  /** How well it fits what the user asked for, when they said. */
-  fit?: Relevance;
-}) {
-  const [viewing, setViewing] = useState(false);
-  const example = json(suggestion.definition.example ?? null);
-  const lines = example.split("\n");
-  const preview = lines.length > 14 ? `${lines.slice(0, 14).join("\n")}\n…` : example;
-  const text = json(suggestion.definition);
-  return (
-    <article className={fit && fit.score > 0 ? "card suggestion fits" : "card suggestion"}>
-      <header>
-        <span className="code-pill">{sourceType(suggestion.definition)}</span>
-        <h3>{suggestion.title}</h3>
-        {fit && fit.score > 0 && (
-          <span className="code-pill ok" title="Matches what you asked for">
-            {fit.matched.join(", ")}
-          </span>
-        )}
-      </header>
-      <p className="muted">{suggestion.description}</p>
-      <pre className="example-preview">{preview}</pre>
-      <footer>
-        <button
-          type="button"
-          className="primary small"
-          onClick={() => onOpen({ definition: suggestion.definition })}
-        >
-          Open in Studio
-        </button>
-        <button type="button" className="small" onClick={() => setViewing(true)}>
-          View definition
-        </button>
-        <CopyButton text={text} label="Copy JSON" />
-      </footer>
-      {viewing && (
-        <Dialog
-          title={suggestion.title}
-          subtitle="Verified against the inspected response; its example is real output."
-          onClose={() => setViewing(false)}
-          actions={<CopyButton text={text} />}
-        >
-          <CodeEditor className="dialog-editor" value={text} language="json" readOnly />
-        </Dialog>
-      )}
-    </article>
-  );
-}
 
 export function Suggestions({
   report,
   matches,
   url,
   intent,
+  html,
+  onShow,
   onOpen,
   onOpenDraft,
   onGenerate,
@@ -91,6 +33,9 @@ export function Suggestions({
   url: string;
   /** What the user said they want; ranks the suggestions. */
   intent: string;
+  /** The page's HTML, to find what no suggestion covers. `null` when there is none to search. */
+  html: { page: HtmlPage; text: string; rendered: string | undefined } | null;
+  onShow: (tab: "network" | "payloads") => void;
   onOpen: (open: OpenInStudio) => void;
   onOpenDraft: (draft: StudioDraft) => void;
   /** Starts AI generation, when it is available. */
@@ -100,6 +45,7 @@ export function Suggestions({
     queryKey: ["scrapers", "match", url],
     queryFn: ({ signal }) => matchScrapers(url, signal),
   });
+  const inspected = report.format === "html" ? "page" : "response";
   const ranked = useMemo(() => {
     const terms = intentTerms(intent);
     return report.suggestions
@@ -110,11 +56,11 @@ export function Suggestions({
           title: suggestion.title,
           description: suggestion.description,
           example: suggestion.definition.example,
-          extra: sourceType(suggestion.definition),
+          extra: `${suggestion.definition.source.type} ${originOf(suggestion.definition, inspected).label}`,
         }),
       }))
       .sort((a, b) => b.fit.score - a.fit.score || a.index - b.index);
-  }, [report.suggestions, intent]);
+  }, [report.suggestions, inspected, intent]);
   const anyFit = ranked.some((r) => r.fit.score > 0);
 
   return (
@@ -182,18 +128,29 @@ export function Suggestions({
             )}
           </h2>
         </div>
-        {report.suggestions.length === 0 ? (
+        {report.suggestions.length === 0 && (
           <Empty>No verified suggestions for this response.</Empty>
-        ) : (
+        )}
+        {(report.suggestions.length > 0 || html) && (
           <div className="card-grid">
             {ranked.map(({ suggestion, index, fit }) => (
               <SuggestionCard
                 key={index}
                 suggestion={suggestion}
+                inspected={inspected}
                 onOpen={onOpen}
                 {...(intent.trim() ? { fit } : {})}
               />
             ))}
+            {html && (
+              <HtmlCard
+                page={html.page}
+                html={html.text}
+                rendered={html.rendered}
+                onOpen={onOpen}
+                onShow={onShow}
+              />
+            )}
           </div>
         )}
       </section>
@@ -387,42 +344,10 @@ export function Detected({ report }: { report: InspectReport }) {
       </Block>,
     );
   }
-  if (report.lists.length > 0) {
-    blocks.push(
-      <Block key="lists" title="Repeated lists" count={report.lists.length}>
-        <Table
-          head={["Item selector", "Items", "Proposed fields", "Score"]}
-          rows={report.lists.map((l) => [
-            <Code>{l.selector}</Code>,
-            formatNumber(l.count),
-            Object.keys(l.fields).join(", ") || "—",
-            l.score.toFixed(1),
-          ])}
-        />
-      </Block>,
-    );
-  }
-  if (report.tables.length > 0) {
-    blocks.push(
-      <Block key="tables" title="Tables" count={report.tables.length}>
-        <Table
-          head={["Selector", "Rows", "Columns"]}
-          rows={report.tables.map((t) => [
-            <Code>{t.selector}</Code>,
-            formatNumber(t.rows),
-            t.columns.join(", ") || "—",
-          ])}
-        />
-      </Block>,
-    );
-  }
   if (report.pagination.length > 0) {
     blocks.push(
       <Block key="pagination" title="Pagination" count={report.pagination.length}>
-        <Table
-          head={["Next page", "Extractor"]}
-          rows={report.pagination.map((p) => [<Code>{p.url}</Code>, <Code>{inline(p.next)}</Code>])}
-        />
+        <Table head={["Next page"]} rows={report.pagination.map((p) => [<Code>{p.url}</Code>])} />
       </Block>,
     );
   }

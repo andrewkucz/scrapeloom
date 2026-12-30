@@ -4,7 +4,7 @@ import type { DefinitionFormat } from "../../../server/types.ts";
 import { BLANK_DEFINITION } from "../../lib/builder.ts";
 import { toText } from "../../lib/definitionText.ts";
 import { getAt, isObject, type JsonObject, parseText } from "../../lib/textEdits.ts";
-import { type BuilderState, BuilderContext, type PickRequest } from "./context.ts";
+import { type BuilderState, BuilderContext, type PickRequest, type PickStart } from "./context.ts";
 import {
   AdvancedSection,
   BasicsSection,
@@ -34,6 +34,8 @@ export function VisualBuilder({
   onOpenExamples,
   onBuildWithAi,
   runWith,
+  openPicker,
+  onPickerOpened,
 }: Omit<BuilderState, "definition" | "pick"> & {
   text: string;
   format: DefinitionFormat;
@@ -44,6 +46,9 @@ export function VisualBuilder({
   onBuildWithAi: () => void;
   /** What a run would use, to load the page the same way for the picker. */
   runWith: RunWith;
+  /** Opens the page picker here once, then calls `onPickerOpened`. */
+  openPicker: PickStart | null;
+  onPickerOpened: () => void;
 }) {
   const parsed = useMemo((): { definition: JsonObject } | { problem: string; blank: boolean } => {
     const blank = text.trim() === "";
@@ -59,6 +64,11 @@ export function VisualBuilder({
 
   const [picking, setPicking] = useState<PickRequest | null>(null);
   const page = usePickerPage(definition, runWith);
+  useEffect(() => {
+    if (!openPicker) return;
+    setPicking({ scope: ["extract"], start: openPicker });
+    onPickerOpened();
+  }, [openPicker, onPickerOpened]);
 
   const state = useMemo(
     (): BuilderState | null =>

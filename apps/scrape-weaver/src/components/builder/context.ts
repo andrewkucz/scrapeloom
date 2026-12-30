@@ -10,8 +10,17 @@ export interface EditOptions {
   notice?: string;
 }
 
+/** Where the page picker starts, when something was found on the page before opening it. */
+export interface PickStart {
+  /** Text to search for. */
+  search: string;
+  /** The element to have picked, and what to take from it (as in `builder.ts`). */
+  selector?: string;
+  take?: string;
+}
+
 /** What to open the page picker for: new fields in a part, or the selector of an extractor. */
-export type PickRequest = { scope: Path } | { target: Path; label: string };
+export type PickRequest = { scope: Path; start?: PickStart } | { target: Path; label: string };
 
 export interface BuilderState {
   definition: JsonObject;

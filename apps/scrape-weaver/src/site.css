@@ -199,6 +199,49 @@ a.tab:hover {
   }
 }
 
+.menu-root {
+  position: relative;
+}
+
+.menu-root > .menu {
+  top: calc(100% + 4px);
+  width: 264px;
+}
+
+.menu-caret {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+/* Inside the item, where the menu's edge can't crowd it. */
+.menu-root .menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu-label,
+.menu-hint {
+  display: block;
+  white-space: normal;
+}
+
+.menu-label > .ai-icon {
+  color: var(--accent);
+  vertical-align: -2px;
+}
+
+.menu-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.menu-item[aria-disabled="true"] {
+  cursor: default;
+}
+
+.menu-item[aria-disabled="true"] > .menu-label {
+  opacity: 0.5;
+}
+
 .menu-identity {
   display: flex;
   flex-direction: column;

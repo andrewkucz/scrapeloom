@@ -5,7 +5,7 @@ import { yaml } from "@codemirror/lang-yaml";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { lintGutter, setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { openSearchPanel, SearchQuery, setSearchQuery } from "@codemirror/search";
-import { Compartment, EditorState, type Extension } from "@codemirror/state";
+import { Annotation, Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
@@ -70,6 +70,9 @@ const theme = EditorView.theme({
   },
 });
 
+/** Marks text that came in through `value`, not from someone editing. */
+const replaced = Annotation.define<true>();
+
 function toDiagnostics(state: EditorState, issues: readonly EditorIssue[]): Diagnostic[] {
   const { doc } = state;
   return issues.map((issue) => {
@@ -86,6 +89,7 @@ function toDiagnostics(state: EditorState, issues: readonly EditorIssue[]): Diag
 interface Props {
   value: string;
   language: EditorLanguage;
+  /** Called for edits made in the editor, not when `value` changes. */
   onChange?: (value: string) => void;
   readOnly?: boolean;
   issues?: readonly EditorIssue[];
@@ -134,7 +138,10 @@ export function CodeEditor({
             EditorView.editable.of(!readOnly),
           ]),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChangeRef.current?.(update.state.doc.toString());
+            if (!update.docChanged || update.transactions.some((t) => t.annotation(replaced))) {
+              return;
+            }
+            onChangeRef.current?.(update.state.doc.toString());
           }),
         ],
       }),
@@ -150,7 +157,10 @@ export function CodeEditor({
   useEffect(() => {
     const editor = view.current;
     if (!editor || editor.state.doc.toString() === value) return;
-    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } });
+    editor.dispatch({
+      changes: { from: 0, to: editor.state.doc.length, insert: value },
+      annotations: replaced.of(true),
+    });
   }, [value]);
 
   useEffect(() => {

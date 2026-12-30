@@ -14,7 +14,7 @@ import {
   formatNumber,
   plural,
 } from "./common.tsx";
-import { SuggestionCard } from "./InspectReport.tsx";
+import { SuggestionCard } from "./SuggestionCard.tsx";
 import { JobStatus } from "./JobStatus.tsx";
 
 const KIND_LABELS: Record<NetworkKind, string> = {
@@ -399,7 +399,12 @@ function CallDetail({
         ) : (
           <div className="card-grid">
             {call.suggestions.map((suggestion, i) => (
-              <SuggestionCard key={i} suggestion={suggestion} onOpen={onOpen} />
+              <SuggestionCard
+                key={i}
+                suggestion={suggestion}
+                inspected="captured"
+                onOpen={onOpen}
+              />
             ))}
           </div>
         ))}

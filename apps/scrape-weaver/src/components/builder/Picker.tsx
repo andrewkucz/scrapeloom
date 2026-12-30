@@ -33,6 +33,7 @@ import {
 import { deepEqual, getAt, isObject, type Path } from "../../lib/textEdits.ts";
 import { Dialog, ErrorBox, plural } from "../common.tsx";
 import { JobStatus } from "../JobStatus.tsx";
+import { Match } from "../Match.tsx";
 import { type PickRequest, useBuilder } from "./context.ts";
 import { DataTree } from "./DataTree.tsx";
 import { PageFrame } from "./PageFrame.tsx";
@@ -158,6 +159,7 @@ function PagePicker({
   const markup = typeof content === "string" && getAt(definition, ["source", "type"]) === "html";
   const [document, setDocument] = useState<Document | null>(null);
   const [scope, setScope] = useState<Path>("scope" in request ? request.scope : ["extract"]);
+  const start = "scope" in request ? request.start : undefined;
   const targetPath = "target" in request ? request.target : null;
   const target = targetPath && getAt(definition, targetPath);
   const targetExtractor = isObject(target) ? target : null;
@@ -215,9 +217,17 @@ function PagePicker({
     }
   };
 
-  // Changing a selector starts from what it finds now.
+  // Changing a selector starts from what it finds now; a search from Inspect, from what was chosen.
   const started = useRef(false);
   useEffect(() => {
+    if (!started.current && start?.selector && document) {
+      started.current = true;
+      const [first] = queryAll(document, start.selector);
+      if (!first) return;
+      select(first, start.take);
+      setFocus({ element: first });
+      return;
+    }
     if (started.current || !targetExtractor || (markup && !document)) return;
     started.current = true;
     if (markup) {
@@ -332,7 +342,7 @@ function PagePicker({
   };
 
   // --- Search -----------------------------------------------------------------
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(start?.search ?? "");
   const deferred = useDeferredValue(query);
   const results = useMemo(() => {
     if (deferred.trim() === "") return null;
@@ -453,7 +463,7 @@ function PagePicker({
             <div className="pk-results">
               {bySelector.length > 0 && (
                 <button type="button" className="pk-hit" onClick={() => go(bySelector[0]!)}>
-                  <span className="pk-hit-text">
+                  <span className="hit-text">
                     {plural(bySelector.length, "element")} for this selector
                   </span>
                   <code>{deferred.trim()}</code>
@@ -713,20 +723,4 @@ function optionDetail(option: PickOption): string {
     case "objects":
       return `Each ${describeExtractor(option.item)}, to add more fields to`;
   }
-}
-
-/** The text around the first match, with the match marked. */
-function Match({ text, query }: { text: string; query: string }) {
-  const needle = query.trim().replace(/\s+/g, " ").toLowerCase();
-  const i = text.toLowerCase().indexOf(needle);
-  if (i === -1) return <span className="pk-hit-text">{text.slice(0, 100)}</span>;
-  const from = Math.max(0, i - 30);
-  return (
-    <span className="pk-hit-text">
-      {from > 0 && "…"}
-      {text.slice(from, i)}
-      <mark>{text.slice(i, i + needle.length)}</mark>
-      {text.slice(i + needle.length, i + needle.length + 80)}
-    </span>
-  );
 }

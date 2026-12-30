@@ -663,15 +663,6 @@
 }
 
 @media (max-width: 640px) {
-  /* The buttons go on their own line instead of wrapping one by one. */
-  .studio .editor-toolbar {
-    gap: 6px 4px;
-  }
-
-  .studio .editor-toolbar > .spacer {
-    flex-basis: 100%;
-  }
-
   /* iOS zooms into smaller text boxes. */
   .vb input[type="text"],
   .vb input[type="text"].mono,

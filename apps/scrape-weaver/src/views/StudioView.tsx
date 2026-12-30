@@ -12,12 +12,14 @@ import {
 } from "react";
 import type { DefinitionFormat, ScraperDetail } from "../../server/types.ts";
 import { ApiError, errorDetails, isCancellation, validateDefinition } from "../api.ts";
-import type { EditOptions } from "../components/builder/context.ts";
-import { AiButton } from "../components/Ai.tsx";
+import type { EditOptions, PickStart } from "../components/builder/context.ts";
+import { AiIcon } from "../components/Ai.tsx";
 import { VisualBuilder } from "../components/builder/VisualBuilder.tsx";
+import { Menu, type MenuItem } from "../components/Menu.tsx";
 import { PresetsDialog } from "../components/PresetsDialog.tsx";
 import { LibraryDialog } from "../components/LibraryDialog.tsx";
 import { SaveDialog } from "../components/SaveDialog.tsx";
+import { useAi } from "../lib/ai.ts";
 import { Link } from "../lib/router.tsx";
 import {
   createScraper,
@@ -96,6 +98,8 @@ export function draftFromScraper(scraper: ScraperDetail): StudioDraft {
 export interface StudioPreset {
   url?: string;
   inputs?: Record<string, unknown>;
+  /** Opens the page picker, starting here. */
+  pick?: PickStart;
   nonce: number;
 }
 
@@ -180,6 +184,10 @@ export function StudioView({
     }
   }, [definition]);
 
+  /** Where to open the page picker, until the visual builder has opened it. */
+  const [openPicker, setOpenPicker] = useState<PickStart | null>(null);
+  const onPickerOpened = useCallback(() => setOpenPicker(null), []);
+
   // A different definition: start from its examples, or from what another view handed over.
   const [appliedPreset, setAppliedPreset] = useState(preset?.nonce);
   const [loads, setLoads] = useState(0);
@@ -190,6 +198,9 @@ export function StudioView({
       setValues(toValues(definition?.inputs, preset.inputs ?? definition?.exampleInputs));
       setUrl(preset.url ?? definition?.exampleUrl ?? "");
       setMode(preset.inputs || !preset.url ? "inputs" : "url");
+      setOpenPicker(preset.pick ?? null);
+      setNotice(null);
+      if (preset.pick) setView("visual");
       return;
     }
     const loaded = appliedLoads.current !== loads;
@@ -248,7 +259,9 @@ export function StudioView({
       mode === "url"
         ? setProperty(next, format, "exampleUrl", url)
         : setProperty(next, format, "exampleInputs", fromValues(definition?.inputs, values));
-    if (next !== undefined) setText(next);
+    if (next === undefined) return;
+    setText(next);
+    setNotice(null);
   };
 
   // --- Format and library -----------------------------------------------------
@@ -303,6 +316,7 @@ export function StudioView({
     setLoads((n) => n + 1);
     setShowLibrary(false);
     setSaveError(null);
+    setNotice(null);
   };
 
   const parameterized = useMemo(() => parameterizeUrl(text, format), [text, format]);
@@ -356,6 +370,34 @@ export function StudioView({
         : null,
     );
   };
+  const ai = useAi();
+  const newItems: MenuItem[] = [
+    {
+      label: "Blank scraper",
+      onSelect: () => startFrom(BLANK_DEFINITION, "Started a new scraper."),
+    },
+    {
+      label: "From an example…",
+      hint: "A small working scraper for each common kind of source",
+      onSelect: () => setShowPresets(true),
+    },
+  ];
+  if (ai.enabled) {
+    newItems.push({
+      label: (
+        <>
+          <AiIcon /> With AI
+        </>
+      ),
+      hint:
+        ai.left === 0
+          ? "You have used today's AI generations"
+          : "Name a page and what you want from it; AI writes the definition",
+      disabled: ai.left === 0,
+      onSelect: onBuildWithAi,
+    });
+  }
+
   const onEditorKeyDown = (e: KeyboardEvent) => {
     if (view !== "visual" || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
     // Text boxes and code editors undo their own typing.
@@ -363,6 +405,9 @@ export function StudioView({
     e.preventDefault();
     step(e.shiftKey ? history.redo : history.undo);
   };
+
+  // Half-typed code can have any value as its name.
+  const displayName = typeof name === "string" && name.trim() !== "" ? name : "Untitled scraper";
 
   const report = run.data?.report;
   const resultOf = useCallback(
@@ -387,142 +432,149 @@ export function StudioView({
         className={view === "visual" ? "studio-editor visual panel" : "studio-editor panel"}
         onKeyDown={onEditorKeyDown}
       >
-        <div className="editor-toolbar">
-          <div className="segmented" role="group" aria-label="Edit with">
-            <button
-              type="button"
-              className={view === "visual" ? "active" : ""}
-              aria-pressed={view === "visual"}
-              onClick={() => setView("visual")}
-            >
-              Visual
-            </button>
-            <button
-              type="button"
-              className={view === "code" ? "active" : ""}
-              aria-pressed={view === "code"}
-              onClick={() => setView("code")}
-              title="Edit the definition as JSON or YAML"
-            >
-              Code
-            </button>
-          </div>
-          {view === "code" && (
-            <div className="segmented" role="group" aria-label="Definition format">
-              {(["json", "yaml"] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  className={format === f ? "active" : ""}
-                  aria-pressed={format === f}
-                  disabled={format !== f && loose === undefined}
-                  title={
-                    format !== f && loose === undefined
-                      ? "Fix the syntax first"
-                      : `Edit as ${f.toUpperCase()}`
-                  }
-                  onClick={() => switchFormat(f)}
+        <header className="editor-head">
+          <div className="editor-document">
+            <div className="definition-title">
+              {draft.scraper ? (
+                <Link
+                  className="definition-name"
+                  to={`/app/scrapers/${draft.scraper.id}`}
+                  title={`${draft.scraper.title}: open the scraper's page`}
                 >
-                  {f.toUpperCase()}
-                </button>
-              ))}
+                  {draft.scraper.title}
+                </Link>
+              ) : (
+                <span className="definition-name" title={displayName}>
+                  {displayName}
+                </span>
+              )}
+              <span className="definition-state">
+                {linked
+                  ? `Revision ${linked.revision} · ${unsaved ? "unsaved changes" : "saved"}`
+                  : "Not saved to your scrapers"}
+              </span>
             </div>
-          )}
-          <span className="definition-name">
-            {draft.scraper ? (
-              <Link to={`/app/scrapers/${draft.scraper.id}`} title="Open the scraper's page">
-                {draft.scraper.title}
-              </Link>
-            ) : (
-              <code>{name ?? "untitled"}</code>
-            )}
-            {linked && <span className="muted small-text"> r{linked.revision}</span>}
-            {unsaved && (
-              <span
-                className="muted"
-                title={linked ? "Changes not saved yet" : "Not saved to your scrapers"}
+            <div className="document-actions">
+              <Menu label="New" items={newItems} />
+              <button type="button" className="small" onClick={() => setShowLibrary(true)}>
+                Open…
+              </button>
+              <div className="save-group">
+                <button
+                  type="button"
+                  className={unsaved && linked ? "small primary" : "small"}
+                  onClick={() => void save()}
+                  disabled={saving || (linked !== undefined && !unsaved)}
+                  title={
+                    linked
+                      ? `Save revision ${linked.revision + 1} of "${linked.title}"`
+                      : "Save to your scrapers"
+                  }
+                >
+                  {saving ? "Saving…" : linked ? "Save" : "Save…"}
+                </button>
+                {linked && (
+                  <Menu
+                    label=""
+                    ariaLabel="More ways to save"
+                    className={unsaved ? "small primary" : "small"}
+                    items={[
+                      {
+                        label: "Save as new…",
+                        hint: "Makes another scraper and leaves this one as it was saved",
+                        onSelect: () => setSaveAsNew(true),
+                      },
+                    ]}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="editor-toolbar">
+            <div className="segmented" role="group" aria-label="Edit with">
+              <button
+                type="button"
+                className={view === "visual" ? "active" : ""}
+                aria-pressed={view === "visual"}
+                onClick={() => setView("visual")}
               >
-                {" "}
-                •
+                Visual
+              </button>
+              <button
+                type="button"
+                className={view === "code" ? "active" : ""}
+                aria-pressed={view === "code"}
+                onClick={() => setView("code")}
+                title="Edit the definition as JSON or YAML"
+              >
+                Code
+              </button>
+            </div>
+            {view === "code" && (
+              <div className="segmented" role="group" aria-label="Definition format">
+                {(["json", "yaml"] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    className={format === f ? "active" : ""}
+                    aria-pressed={format === f}
+                    disabled={format !== f && loose === undefined}
+                    title={
+                      format !== f && loose === undefined
+                        ? "Fix the syntax first"
+                        : `Edit as ${f.toUpperCase()}`
+                    }
+                    onClick={() => switchFormat(f)}
+                  >
+                    {f.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            )}
+            <span className="spacer" />
+            {view === "visual" && (
+              <span className="undo-buttons">
+                <button
+                  type="button"
+                  className="ghost small"
+                  disabled={!history.canUndo}
+                  onClick={() => step(history.undo)}
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  className="ghost small"
+                  disabled={!history.canRedo}
+                  onClick={() => step(history.redo)}
+                >
+                  Redo
+                </button>
               </span>
             )}
-          </span>
-          <span className="spacer" />
-          {view === "visual" && (
-            <span className="undo-buttons">
+            {view === "code" && parameterized !== undefined && (
               <button
                 type="button"
-                className="ghost small"
-                disabled={!history.canUndo}
-                onClick={() => step(history.undo)}
+                className="small make-input"
+                title="Replace the literal source URL with a {+url} template and a url input, so the definition works for any page like this one"
+                onClick={() => {
+                  const literal = definition?.source?.url;
+                  setText(parameterized);
+                  setNotice(null);
+                  if (typeof literal === "string") setValues((v) => ({ ...v, url: literal }));
+                  setMode("inputs");
+                }}
               >
-                Undo
+                Make URL an input
               </button>
-              <button
-                type="button"
-                className="ghost small"
-                disabled={!history.canRedo}
-                onClick={() => step(history.redo)}
-              >
-                Redo
-              </button>
-            </span>
-          )}
-          {view === "code" && parameterized !== undefined && (
-            <button
-              type="button"
-              className="small"
-              title="Replace the literal source URL with a {+url} template and a url input, so the definition works for any page like this one"
-              onClick={() => {
-                const literal = definition?.source?.url;
-                setText(parameterized);
-                if (typeof literal === "string") setValues((v) => ({ ...v, url: literal }));
-                setMode("inputs");
-              }}
-            >
-              Make URL an input
-            </button>
-          )}
-          <button
-            type="button"
-            className={unsaved && linked ? "small primary" : "small"}
-            onClick={() => void save()}
-            disabled={saving || (linked !== undefined && !unsaved)}
-            title={
-              linked
-                ? `Save revision ${linked.revision + 1} of "${linked.title}"`
-                : "Save to your scrapers"
-            }
-          >
-            {saving ? "Saving…" : linked ? "Save" : "Save…"}
-          </button>
-          {linked && (
-            <button type="button" className="small" onClick={() => setSaveAsNew(true)}>
-              Save as new…
-            </button>
-          )}
-          <button type="button" className="small" onClick={() => setShowLibrary(true)}>
-            Open…
-          </button>
-          <button
-            type="button"
-            className="small"
-            onClick={() => startFrom(BLANK_DEFINITION, "Started a new scraper.")}
-          >
-            New
-          </button>
-          <button type="button" className="small" onClick={() => setShowPresets(true)}>
-            Examples…
-          </button>
-          <AiButton
-            small
-            title="Name a page and what you want from it; AI writes the definition"
-            onClick={onBuildWithAi}
-          >
-            New with AI
-          </AiButton>
-          <CopyButton text={text} />
-        </div>
+            )}
+            <CopyButton
+              ghost
+              text={text}
+              title={`Copy the definition as ${format.toUpperCase()}`}
+            />
+          </div>
+        </header>
         {saveError !== null && (
           <div className="warning-box save-error">
             {conflict ? (
@@ -558,6 +610,8 @@ export function StudioView({
             onOpenExamples={() => setShowPresets(true)}
             onBuildWithAi={onBuildWithAi}
             runWith={runWith}
+            openPicker={openPicker}
+            onPickerOpened={onPickerOpened}
           />
         ) : (
           <CodeEditor

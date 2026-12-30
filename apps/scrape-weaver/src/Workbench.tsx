@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { DefinitionFormat } from "../server/types.ts";
 import { Brand } from "./components/Brand.tsx";
+import type { PickStart } from "./components/builder/context.ts";
 import { UserMenu } from "./components/UserMenu.tsx";
 import type { SessionUser } from "./lib/auth.ts";
 import { BLANK_DEFINITION } from "./lib/builder.ts";
@@ -59,6 +60,8 @@ export interface OpenInStudio {
   definition: unknown;
   url?: string;
   inputs?: Record<string, unknown>;
+  /** Opens the page picker right away, starting here. */
+  pick?: PickStart;
 }
 
 /**
@@ -92,12 +95,12 @@ export function Workbench({ user }: { user: SessionUser }) {
   }, []);
 
   const openInStudio = useCallback(
-    ({ definition, url, inputs }: OpenInStudio) => {
+    ({ definition, url, inputs, pick }: OpenInStudio) => {
       setDraft((current) => {
         const format: DefinitionFormat = current.format;
         return { text: toText(definition, format), format };
       });
-      setPreset({ url, inputs, nonce: Date.now() });
+      setPreset({ url, inputs, pick, nonce: Date.now() });
       navigate("/app/studio");
     },
     [setDraft],

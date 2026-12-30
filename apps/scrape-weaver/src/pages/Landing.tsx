@@ -6,7 +6,7 @@ const FEATURES = [
   {
     title: "Inspect",
     to: "/app/inspect",
-    body: "Say what you want from a page and AI writes a scraper, running it until it works. Or see everything ScrapeLoom can extract from a URL yourself: structured data, embedded state, lists, tables, and verified definitions ready to run.",
+    body: "Say what you want from a page and AI writes a scraper, running it until it works. Or see everything ScrapeLoom can extract from a URL yourself: structured data, embedded state, feeds, data endpoints, and verified definitions ready to run.",
     points: [
       "Scrapers built with AI",
       "Verified suggestions",

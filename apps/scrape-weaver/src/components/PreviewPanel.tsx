@@ -22,12 +22,13 @@ const VERDICT_TONES: Record<PageVerdictKind, "ok" | "warn" | "danger"> = {
   error: "danger",
 };
 
-/** A small pill for the verdict, for the Inspect summary. */
-export function VerdictPill({ verdict }: { verdict: PageVerdict }) {
+/** Says so when the page turned a browser away or answered with an error. Nothing otherwise. */
+export function VerdictAlert({ verdict }: { verdict: PageVerdict }) {
+  if (verdict.kind !== "blocked" && verdict.kind !== "error") return null;
   return (
-    <span className={`code-pill ${VERDICT_TONES[verdict.kind]}`} title={verdict.message}>
-      {VERDICT_LABELS[verdict.kind]}
-    </span>
+    <div className="warning-box">
+      <strong>{VERDICT_LABELS[verdict.kind]}.</strong> {verdict.message}
+    </div>
   );
 }
 

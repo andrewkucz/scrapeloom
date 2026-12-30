@@ -699,18 +699,14 @@ input[type="checkbox"] {
   margin-bottom: 16px;
 }
 
-.summary-main {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .summary-title {
+  /* A long address is cut before it pushes the details to their own line. */
+  flex: 1 1 300px;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
-  margin-left: 4px;
 }
 
 .summary-title strong {
@@ -718,6 +714,7 @@ input[type="checkbox"] {
 }
 
 .summary-title a {
+  max-width: 100%;
   font-size: 12.5px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1129,18 +1126,107 @@ mark {
   overflow: hidden;
 }
 
+.editor-head {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.editor-document {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 12px;
+}
+
+.definition-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.definition-name,
+.definition-state {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.definition-name {
+  width: fit-content;
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.definition-state {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+a.definition-name:hover {
+  color: var(--accent);
+}
+
+.document-actions,
+.save-group {
+  display: flex;
+  flex: none;
+}
+
+.document-actions {
+  gap: 6px;
+}
+
+/* Wide enough for "Saving…", so saving moves nothing. */
+.save-group > button {
+  min-width: 68px;
+}
+
+.save-group > button:not(:last-child) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.save-group > .menu-root > button {
+  height: 100%;
+  margin-left: -1px;
+  padding-inline: 7px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.save-group .menu-caret {
+  margin-left: 0;
+}
+
+.save-group > .menu-root > button.primary {
+  border-left-color: color-mix(in srgb, var(--primary-text) 35%, var(--primary));
+}
+
 .editor-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  container-type: inline-size;
 }
 
-.definition-name code {
-  font-weight: 600;
-  color: var(--text-h);
+/* Only code has this button. Where it doesn't fit, it goes under the others, and the margin keeps
+   it there, so Copy stays where it is in the visual builder. */
+@container (max-width: 520px) {
+  .editor-toolbar > .make-input {
+    order: 1;
+    margin-right: 50%;
+  }
+}
+
+/* Wide enough for "Copied", so copying doesn't move its neighbours. */
+.editor-toolbar > button:last-child {
+  min-width: 64px;
+  margin-right: -6px;
 }
 
 .definition-editor {
@@ -1530,6 +1616,22 @@ mark {
     display: none;
   }
 
+  /* The name gets a line of its own, with the actions under it. */
+  .editor-document {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .save-group {
+    margin-left: auto;
+  }
+
+  .document-actions > .menu-root > .menu {
+    right: auto;
+    left: 0;
+    transform-origin: top left;
+  }
+
   .url-form {
     flex-wrap: wrap;
   }
@@ -1815,6 +1917,96 @@ a.button.primary {
 
 .card.suggestion.fits {
   border-color: var(--ok);
+}
+.card.suggestion > header,
+.card.html-card > header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.card.suggestion > header h3,
+.card.html-card > header h3 {
+  flex: none;
+}
+.card.suggestion > header p,
+.card.html-card > header p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.suggestion-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+}
+.card.suggestion footer {
+  margin-top: 0;
+}
+.origin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 7px;
+  border-color: var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.origin:hover:not(:disabled) {
+  color: var(--text-h);
+}
+.origin-details {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+.origin-details p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* For what no suggestion covers: dashed, as it holds no data yet. */
+.card.html-card {
+  border-style: dashed;
+}
+.html-card .search {
+  flex: none;
+}
+.html-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.html-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 8px;
+  background: none;
+  border-color: transparent;
+  text-align: left;
+  font-size: 12.5px;
+}
+.html-hit code,
+.html-hit .hit-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.html-hit code {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.html-card-status {
+  overflow-wrap: anywhere;
+}
+/* Stays in the page while empty, so what it says next is announced. */
+.html-card-status:empty {
+  margin-top: -10px;
 }
 
 /* ---- Saved scrapers ------------------------------------------------------- */
@@ -2438,8 +2630,14 @@ button.ai-button:not(.primary):hover:not(:disabled) {
 }
 .dialog.dialog-form {
   width: min(640px, calc(100vw - 32px));
-  height: auto;
+  /* Not `auto`, which stretches a modal to the height of the window. */
+  height: fit-content;
   max-height: calc(100vh - 48px);
+}
+.dialog-form .dialog-inner {
+  height: auto;
+  /* Less the dialog's borders, so its body is what scrolls. */
+  max-height: calc(100vh - 50px);
 }
 .dialog-form .dialog-body {
   overflow: auto;
