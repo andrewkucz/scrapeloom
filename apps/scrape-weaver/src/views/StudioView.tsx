@@ -451,7 +451,7 @@ export function StudioView({
               <span className="definition-state">
                 {linked
                   ? `Revision ${linked.revision} · ${unsaved ? "unsaved changes" : "saved"}`
-                  : "Not saved to your scrapers"}
+                  : "Draft · unsaved"}
               </span>
             </div>
             <div className="document-actions">
