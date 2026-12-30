@@ -117,7 +117,7 @@ export function Workbench({ user }: { user: SessionUser }) {
   return (
     <div className="app">
       <header className="top">
-        <Brand to="/app" tag="workbench" />
+        <Brand to="/app" />
         <nav className="tabs" aria-label="Views">
           {VIEWS.map((name) => (
             <Link
