@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /** A form generated from a definition's `inputs` JSON Schema. */
 
 export interface InputProperty {
@@ -106,6 +108,8 @@ export function InputsForm({
   values: InputValues;
   onChange: (values: InputValues) => void;
 }) {
+  // The Studio stays mounted behind other pages, so two of these forms can exist at once.
+  const formId = useId();
   const properties = Object.entries(schema?.properties ?? {});
   const required = new Set(schema?.required ?? []);
   if (properties.length === 0) {
@@ -120,7 +124,7 @@ export function InputsForm({
         .map(([name, property]) => {
           const type = primaryType(property);
           const value = values[name];
-          const id = `input-${name}`;
+          const id = `${formId}-${name}`;
           return (
             <div className="field" key={name}>
               <label htmlFor={id}>

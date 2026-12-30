@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ScraperDetail, Visibility } from "../../server/types.ts";
 import { errorDetails } from "../api.ts";
+import { CheckExplanation, CheckOptions } from "../components/CheckOptions.tsx";
 import { CodeEditor } from "../components/CodeEditor.tsx";
 import {
   CopyButton,
@@ -12,6 +13,7 @@ import {
   formatMs,
   StatusBadge,
 } from "../components/common.tsx";
+import { Menu, MoreIcon } from "../components/Menu.tsx";
 import { HealthPanel } from "../components/RunResults.tsx";
 import { SaveDialog } from "../components/SaveDialog.tsx";
 import { Link, navigate } from "../lib/router.tsx";
@@ -31,6 +33,7 @@ import {
   VISIBILITY_LABELS,
 } from "../lib/scrapers.ts";
 import { CheckStrip, intervalLabel } from "../components/ScraperBits.tsx";
+import { TryPanel } from "../components/TryPanel.tsx";
 import { draftFromScraper, type StudioDraft } from "./StudioView.tsx";
 
 export function ScraperDetailView({
@@ -138,12 +141,29 @@ export function ScraperDetailView({
               Edit details
             </button>
           )}
-          <button type="button" onClick={() => void fork()} disabled={busy === "fork"}>
-            {scraper.mine ? "Duplicate" : "Fork"}
-          </button>
-          {scraper.mine && (
-            <button type="button" className="ghost danger-text" onClick={remove}>
-              Delete
+          {scraper.mine ? (
+            <Menu
+              label={<MoreIcon />}
+              ariaLabel="More actions"
+              className="icon-button"
+              caret={false}
+              items={[
+                {
+                  label: "Duplicate",
+                  hint: "Makes a private copy",
+                  disabled: busy === "fork",
+                  onSelect: () => void fork(),
+                },
+                {
+                  label: <span className="danger-text">Delete…</span>,
+                  disabled: busy === "delete",
+                  onSelect: remove,
+                },
+              ]}
+            />
+          ) : (
+            <button type="button" onClick={() => void fork()} disabled={busy === "fork"}>
+              Fork
             </button>
           )}
         </div>
@@ -153,6 +173,8 @@ export function ScraperDetailView({
 
       <div className="scraper-columns">
         <div className="stack">
+          {/* Another revision may take other inputs, so it starts over. */}
+          <TryPanel key={`${scraper.id}:${scraper.revision}`} scraper={scraper} />
           {scraper.mine && (
             <HealthSection
               scraper={scraper}
@@ -186,7 +208,7 @@ export function ScraperDetailView({
           />
           <section className="panel stack">
             <h2>Revisions</h2>
-            <ul className="plain-list revision-list">
+            <ul className="revision-list">
               {scraper.revisions.map((revision) => (
                 <li key={revision.revision}>
                   <button
@@ -195,7 +217,9 @@ export function ScraperDetailView({
                     onClick={() => setViewRevision(revision.revision)}
                   >
                     <span className="code-pill">r{revision.revision}</span>
-                    <span>{revision.message || <span className="muted">No message</span>}</span>
+                    <span className="revision-message">
+                      {revision.message || <span className="muted">No message</span>}
+                    </span>
                     <span className="muted small-text">{timeAgo(revision.createdAt)}</span>
                   </button>
                 </li>
@@ -307,42 +331,23 @@ function HealthSection({
             ))}
           </select>
         </label>
-        <label className="field inline">
-          <span>Compare</span>
-          <select
-            value={scraper.schedule.mode}
-            onChange={(e) =>
-              onChange({ checkMode: e.target.value as "shape" | "subset" | "exact" })
-            }
-            title="shape: same structure and types; subset: the example's values appear; exact: identical output"
-          >
-            <option value="shape">shape</option>
-            <option value="subset">subset</option>
-            <option value="exact">exact</option>
-          </select>
-        </label>
-        <label className="field inline">
-          <span>Min coverage</span>
-          <input
-            type="number"
-            min={0}
-            max={1}
-            step={0.05}
-            placeholder="none"
-            value={minCoverage}
-            onChange={(e) => setMinCoverage(e.target.value)}
-            onBlur={() => {
-              const value = minCoverage === "" ? null : Number(minCoverage);
-              if (value !== scraper.schedule.minCoverage) onChange({ minCoverage: value });
-            }}
-          />
-        </label>
+        <CheckOptions
+          mode={scraper.schedule.mode}
+          onModeChange={(checkMode) => onChange({ checkMode })}
+          minCoverage={minCoverage}
+          onMinCoverageChange={setMinCoverage}
+          onMinCoverageBlur={() => {
+            const value = minCoverage === "" ? null : Number(minCoverage);
+            if (value !== scraper.schedule.minCoverage) onChange({ minCoverage: value });
+          }}
+        />
         {scraper.schedule.interval !== null && scraper.schedule.nextAt !== null && (
           <span className="muted small-text">
             {intervalLabel(scraper.schedule.interval)}, next {timeAgo(scraper.schedule.nextAt)}
           </span>
         )}
       </div>
+      <CheckExplanation mode={scraper.schedule.mode} minCoverage={minCoverage} />
       {scraper.checks.length === 0 ? (
         <Empty>
           No checks yet. A check runs the definition with its <code>exampleInputs</code> (or{" "}
@@ -410,7 +415,7 @@ const data = await run(definition, { inputs: ${JSON.stringify((scraper.definitio
     <section className="panel stack">
       <h2>Sharing</h2>
       {scraper.mine ? (
-        <div className="segmented" role="group" aria-label="Visibility">
+        <div className="segmented equal" role="group" aria-label="Visibility">
           {(Object.keys(VISIBILITY_LABELS) as Visibility[]).map((value) => (
             <button
               key={value}

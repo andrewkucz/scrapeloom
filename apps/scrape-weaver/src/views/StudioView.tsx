@@ -27,6 +27,7 @@ import {
   updateScraper,
   useInvalidateScrapers,
 } from "../lib/scrapers.ts";
+import { CheckExplanation, type CheckMode, CheckOptions } from "../components/CheckOptions.tsx";
 import { CodeEditor, type EditorIssue } from "../components/CodeEditor.tsx";
 import {
   CopyButton,
@@ -218,10 +219,7 @@ export function StudioView({
 
   // --- Run and check ----------------------------------------------------------
   const [trace, setTrace] = useStoredState("playground:trace", true);
-  const [checkMode, setCheckMode] = useStoredState<"shape" | "subset" | "exact">(
-    "playground:checkMode",
-    "shape",
-  );
+  const [checkMode, setCheckMode] = useStoredState<CheckMode>("playground:checkMode", "shape");
   const [minCoverage, setMinCoverage] = useStoredState<string>("playground:minCoverage", "");
   const [headers, setHeaders] = useStoredState<[string, string][]>("playground:headers", []);
   const [showHeaders, setShowHeaders] = useState(false);
@@ -745,6 +743,12 @@ export function StudioView({
               {run.isPending ? "Running…" : "▶ Run"}
             </button>
             <div className="check-group">
+              <CheckOptions
+                mode={checkMode}
+                onModeChange={setCheckMode}
+                minCoverage={minCoverage}
+                onMinCoverageChange={setMinCoverage}
+              />
               <button
                 type="button"
                 disabled={check.isPending}
@@ -753,28 +757,9 @@ export function StudioView({
               >
                 {check.isPending ? "Checking…" : "Health check"}
               </button>
-              <select
-                value={checkMode}
-                onChange={(e) => setCheckMode(e.target.value as typeof checkMode)}
-                aria-label="Comparison mode"
-              >
-                <option value="shape">shape</option>
-                <option value="subset">subset</option>
-                <option value="exact">exact</option>
-              </select>
-              <input
-                type="number"
-                min={0}
-                max={1}
-                step={0.05}
-                placeholder="min cov."
-                value={minCoverage}
-                onChange={(e) => setMinCoverage(e.target.value)}
-                aria-label="Minimum coverage"
-                title="Minimum field coverage (0–1); below it the check is degraded"
-              />
             </div>
           </div>
+          <CheckExplanation mode={checkMode} minCoverage={minCoverage} />
         </div>
 
         <div className="panel results">

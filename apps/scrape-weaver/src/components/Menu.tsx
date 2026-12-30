@@ -8,17 +8,31 @@ export interface MenuItem {
   onSelect: () => void;
 }
 
+/** Three dots, for a menu of less common actions. */
+export function MoreIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+      <circle cx="3" cy="8" r="1.4" />
+      <circle cx="8" cy="8" r="1.4" />
+      <circle cx="13" cy="8" r="1.4" />
+    </svg>
+  );
+}
+
 /** A button that opens a menu of actions. */
 export function Menu({
   label,
   ariaLabel,
   className = "small",
+  caret = true,
   items,
 }: {
   label: ReactNode;
   /** The button's name, when its label is only a symbol. */
   ariaLabel?: string;
   className?: string;
+  /** The arrow after the label. */
+  caret?: boolean;
   items: readonly MenuItem[];
 }) {
   const [open, setOpen] = useState(false);
@@ -86,9 +100,11 @@ export function Menu({
         }}
       >
         {label}
-        <svg className="menu-caret" viewBox="0 0 10 6" width="9" height="6" aria-hidden="true">
-          <path d="m1 1 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
+        {caret && (
+          <svg className="menu-caret" viewBox="0 0 10 6" width="9" height="6" aria-hidden="true">
+            <path d="m1 1 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+        )}
       </button>
       {open && (
         <div

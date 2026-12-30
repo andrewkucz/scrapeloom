@@ -1263,6 +1263,13 @@ a.definition-name:hover {
   color: var(--accent);
 }
 
+/* Fills its container, with every option the same width. */
+.segmented.equal {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
 .studio-side {
   display: flex;
   flex-direction: column;
@@ -1301,7 +1308,8 @@ a.definition-name:hover {
 .check-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 6px 12px;
   margin-left: auto;
 }
 
@@ -1311,8 +1319,47 @@ a.definition-name:hover {
   font-size: 12.5px;
 }
 
-.check-group input {
-  width: 92px;
+.min-coverage {
+  width: 76px;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+}
+
+.link-button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.check-guide {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  line-height: 1.55;
+}
+
+.check-guide p,
+.check-guide h3,
+.check-guide dl,
+.check-guide dd {
+  margin: 0;
+}
+
+.check-guide section,
+.check-guide dl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.check-guide dt {
+  font-weight: 600;
+  color: var(--accent);
 }
 
 .inputs-form {
@@ -2102,9 +2149,44 @@ tr.clickable:hover td {
   border-radius: 8px;
   overflow: hidden;
 }
+.icon-button {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-inline: 8px;
+}
+.scraper-head .panel-actions {
+  align-items: stretch;
+}
 .revision-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   max-height: 320px;
   overflow: auto;
+}
+.revision-list > li + li {
+  border-top: 1px solid var(--border);
+}
+.revision-list .library-open {
+  width: 100%;
+  border-radius: 0;
+}
+.revision-list .library-open:focus-visible {
+  outline-offset: -2px;
+}
+.revision-list .library-open > .small-text {
+  white-space: nowrap;
+}
+.revision-message {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.scraper-try .result-editor {
+  flex: none;
+  height: 360px;
 }
 .share-row {
   display: grid;
